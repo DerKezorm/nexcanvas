@@ -1,0 +1,125 @@
+{
+  "fassung": "0.10.0",
+  "testschluessel": "tests/conftest.py (NEXCANVAS_SECRET_KEY)",
+  "anbieter": {
+    "kuerzel": "sso",
+    "issuer": "https://sso.example.com",
+    "client_id": "nexcanvas-bestand",
+    "client_geheimnis": "bestand-client"
+  },
+  "oeffentliche_adresse": "https://canvas.example.com",
+  "konten": [
+    {
+      "name": "anna",
+      "passwort": "Bestand-anna-26",
+      "email": "",
+      "operator": true,
+      "zweiter_faktor": "anna",
+      "wiederherstellungscodes": [
+        "hry7e-nv4bj",
+        "sz8fp-w5ckt",
+        "29gqx-6dmu3",
+        "ahry7-env4b",
+        "jsz8f-pw5ck",
+        "t29gq-x6dmu",
+        "3ahry-7env4",
+        "bjsz8-fpw5c"
+      ],
+      "api_token": "nxa_bestand-api-anna-3",
+      "bild": true,
+      "anzeigename": "Anna Beispiel",
+      "fall": "operator from the setup, display name, second factor, own picture, API token (nexdeck)"
+    },
+    {
+      "name": "ben",
+      "passwort": "Bestand-ben-26",
+      "email": "ben@example.net",
+      "sitzung": "bestand-sitzung-ben-5",
+      "fall": "invited with an address into a space (write), open browser session"
+    },
+    {
+      "name": "cara",
+      "passwort": "Bestand-cara-26",
+      "email": "familie@example.net",
+      "doppelte_adresse": true,
+      "fall": "address shared with dora (two invitations to one address)"
+    },
+    {
+      "name": "dora",
+      "passwort": "Bestand-dora-26",
+      "email": "Familie@Example.net",
+      "doppelte_adresse": true,
+      "fall": "address shared with cara, other case, read right in the space"
+    },
+    {
+      "name": "fritz",
+      "passwort": "Bestand-fritz26",
+      "email": "fritz@example.org",
+      "email_source": "provider",
+      "anbieter": {
+        "sub": "bestand-fritz",
+        "preferred_username": "fritz",
+        "name": "Fritz Beispiel",
+        "email": "fritz@example.org"
+      },
+      "api_token": "nxa_bestand-api-fritz-16",
+      "fall": "password and a linked provider; took the provider's address; API token for a year"
+    },
+    {
+      "name": "emil.sso",
+      "email": "emil@sso.example.com",
+      "anbieter": {
+        "sub": "bestand-emil",
+        "preferred_username": "Emil.SSO",
+        "name": "Emil Beispiel",
+        "email": "emil@sso.example.com"
+      },
+      "fall": "provider only, invited into a space, name from preferred_username"
+    },
+    {
+      "name": "gesperrt",
+      "passwort": "Bestand-sperr26",
+      "email": "gesperrt@example.com",
+      "gesperrt": true,
+      "fall": "blocked by the operator: hears so only after the right password"
+    }
+  ],
+  "offene_einladung": {
+    "schluessel": "bestand-einladung-gast-24",
+    "email": "gast@example.org"
+  },
+  "offene_einladung_raum": {
+    "schluessel": "bestand-einladung-gast-raum-25",
+    "raum": 1,
+    "recht": "read"
+  },
+  "board": {
+    "id": "Zz6qticrlw4O",
+    "titel": "Plan",
+    "seite": "bestand-seite-plan-23",
+    "raum": 1,
+    "zuletzt": "ben",
+    "autoren": [
+      "anna",
+      "ben"
+    ]
+  },
+  "mitteilungen": {
+    "cara": {
+      "raum": 2,
+      "von": "anna"
+    },
+    "fritz": {
+      "raum": 3,
+      "von": "anna"
+    }
+  },
+  "mailserver": {
+    "smtp_host": "smtp.example.com",
+    "smtp_port": 465,
+    "smtp_security": "tls",
+    "smtp_user": "canvas@example.com",
+    "smtp_from": "canvas@example.com",
+    "smtp_password": "bestand-mail-26"
+  }
+}
