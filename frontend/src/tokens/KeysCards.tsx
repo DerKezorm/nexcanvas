@@ -5,15 +5,17 @@
  * "API-Schlüssel aller Konten" in Server › Accounts. The routes are the module's under `/api/connections`; nexcanvas'
  * older ways (`/api/api-tokens`, `/api/admin/api-tokens`) stay for scripts.
  *
- * Where MCP docks (phase C): the card "KI-Werkzeuge (MCP)" (`ToolsCard`) after `ApiKeysCard` in `ConnectionKeys`, and
- * the operator's MCP settings in `Interfaces` (`after={{ mcp: … }}`), once the server names a kind "mcp"
- * (`services/schluessel_store.CONFIG`).
+ * The module mcp (1.1.5) adds the card "KI-Werkzeuge (MCP)" (`ToolsCard`, place 6 after "API-Schlüssel"): MCP keys made
+ * by hand and programs connected by OAuth, "Rechte je Werkzeug" at each, "Wartende Rückfragen" below; and the
+ * operator's MCP settings after the switch "MCP-Zugang" in "Schnittstellen" (`after.mcp`).
  */
 import { useTranslation } from 'react-i18next'
 
 import { api } from '../api/client'
+import { mcpRequest, useMcpWords } from '../mcp/words'
 import { useAuth } from '../state/auth'
-import { AllKeysCard, ApiKeysCard, InterfacesCard, type AdminKey, type AppWords, type KeyRequest } from '../vendor/nexschluessel'
+import { McpOperatorSettings, PendingRequests, ToolRights } from '../vendor/nexmcp'
+import { AllKeysCard, ApiKeysCard, InterfacesCard, ToolsCard, type AdminKey, type AppWords, type KeyRequest } from '../vendor/nexschluessel'
 
 /** nexcanvas' client for the cards (its tab header, its errors with their codes). */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -30,28 +32,48 @@ function useWords(): AppWords {
   return { areas: t('tokens.spaces') }
 }
 
-/** My account › Connections, place 5: "API-Schlüssel". */
+/** My account › Connections, places 5 and 6: "API-Schlüssel", then "KI-Werkzeuge (MCP)". */
 export function ConnectionKeys() {
   const { t, i18n } = useTranslation()
   const { me } = useAuth()
+  const words = useWords()
+  const tools = useMcpWords()
   return (
-    <ApiKeysCard
-      request={keyRequest}
-      things={t('settings.things')}
-      thingsDative={t('settings.thingsDative')}
-      words={useWords()}
-      docsHref={DOCS}
-      securityHref="/settings/security"
-      operator={me?.role === 'operator'}
-      language={i18n.language}
-    />
+    <>
+      <ApiKeysCard
+        request={keyRequest}
+        things={t('settings.things')}
+        thingsDative={t('settings.thingsDative')}
+        words={words}
+        docsHref={DOCS}
+        securityHref="/settings/security"
+        operator={me?.role === 'operator'}
+        language={i18n.language}
+      />
+      <ToolsCard
+        request={keyRequest}
+        words={words}
+        language={i18n.language}
+        extra={(key) => <ToolRights request={mcpRequest} keyId={key.id} words={tools} language={i18n.language} />}
+      >
+        <PendingRequests request={mcpRequest} words={tools} language={i18n.language} viewHref={(entry) => `/mcp/requests/${entry.id}`} />
+      </ToolsCard>
+    </>
   )
 }
 
-/** Server › Connections: "Schnittstellen". */
+/** Server › Connections: "Schnittstellen", with the operator's MCP settings after "MCP-Zugang". */
 export function Interfaces() {
   const { i18n } = useTranslation()
-  return <InterfacesCard request={keyRequest} docsHref={DOCS} language={i18n.language} />
+  const tools = useMcpWords()
+  return (
+    <InterfacesCard
+      request={keyRequest}
+      docsHref={DOCS}
+      language={i18n.language}
+      after={{ mcp: <McpOperatorSettings request={mcpRequest} words={tools} language={i18n.language} /> }}
+    />
+  )
 }
 
 /** Server › Accounts, place 4: "API-Schlüssel aller Konten". */

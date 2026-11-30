@@ -1109,5 +1109,23 @@
     "someSpaces_one": "ein Bereich",
     "someSpaces_other": "{{count}} Bereiche",
     "allSpaces": "alle"
+  },
+  "mcp": {
+    "dialog": {
+      "read": "Nur lesen",
+      "readHint": "Bereiche und Boards auflisten, Boards lesen und durchsuchen.",
+      "write": "Lesen und schreiben",
+      "writeHint": "Dazu Notizen auf Boards legen, Boards anlegen, umbenennen und in den Papierkorb legen."
+    },
+    "tools": {
+      "list_spaces": "Bereiche auflisten",
+      "list_boards": "Boards auflisten",
+      "read_board": "Board lesen",
+      "search_boards": "Boards durchsuchen",
+      "add_note": "Notiz auf ein Board legen",
+      "create_board": "Board anlegen",
+      "rename_board": "Board umbenennen",
+      "trash_board": "Board in den Papierkorb legen"
+    }
   }
 }

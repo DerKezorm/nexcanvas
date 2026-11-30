@@ -12,6 +12,7 @@ import { FormerAddress, SettingsPage } from './pages/SettingsPage'
 import { TemplatesPage } from './pages/TemplatesPage'
 import { useAuth } from './state/auth'
 import { NotFoundPage } from './components/NotFound'
+import { Consent, Request } from './mcp/Pages'
 
 /** Everything behind the sign-in: without an account the page goes to the sign-in, and comes back after. An account
  * that still has to set up its second factor (the operator requires one) reaches its own account page only; before,
@@ -74,6 +75,9 @@ export default function App() {
         <Route path="files" element={<FilesPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="settings/:tab" element={<SettingsPage />} />
+        {/* AI programs (module mcp): the consent a connecting program sends its account to, one waiting request. */}
+        <Route path="oauth/authorize" element={<Consent />} />
+        <Route path="mcp/requests/:id" element={<Request />} />
         {/* The addresses of 0.10.0: "Mein Konto" with its tabs and "Über nexcanvas" are areas of the settings now. */}
         <Route path="account" element={<FormerAddress path="/account" />} />
         <Route path="about" element={<FormerAddress path="/about" />} />

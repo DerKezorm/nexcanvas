@@ -1109,5 +1109,23 @@
     "someSpaces_one": "one space",
     "someSpaces_other": "{{count}} spaces",
     "allSpaces": "all"
+  },
+  "mcp": {
+    "dialog": {
+      "read": "Read only",
+      "readHint": "List spaces and boards, read and search boards.",
+      "write": "Read and write",
+      "writeHint": "Also put notes on boards, make boards, rename them and put them into the trash."
+    },
+    "tools": {
+      "list_spaces": "List spaces",
+      "list_boards": "List boards",
+      "read_board": "Read a board",
+      "search_boards": "Search boards",
+      "add_note": "Put a note on a board",
+      "create_board": "Create a board",
+      "rename_board": "Rename a board",
+      "trash_board": "Put a board into the trash"
+    }
   }
 }
