@@ -102,6 +102,42 @@ A card that shows the boards changed last asks `/api/v1/dashboard` now and then 
 `recent` boards with their pictures: the picture of each is `picture` after the server's address, fetched with the
 same header. A click opens `url`.
 
+## AI tools (MCP)
+
+AI programs (any MCP client) talk to nexcanvas at `POST /api/mcp`: JSON-RPC 2.0 over HTTP
+without streams, protocol versions `2025-06-18`, `2025-03-26` and `2024-11-05`. "MCP access" is off until the
+operator switches it on under **Server › Connections › Interfaces**; while it is off, `/api/mcp` answers 404.
+
+A program signs in one of two ways, both under **My account › Connections › AI tools (MCP)**:
+
+- **Connect**: the program registers itself and sends you to nexcanvas (OAuth with PKCE, metadata at
+  `/.well-known/oauth-authorization-server`, the routes under `/api/oauth/`). You choose "read only" or "read and
+  write" and the spaces it may see. The operator can turn connecting off.
+- **An MCP key** (`nxm_…`) you make by hand, with the same choice, running out after 30, 90 or 365 days or never.
+  An API key (`nxa_…`) never opens `/api/mcp`.
+
+A client with a key asks the address `https://canvas.example.com/api/mcp` with the header
+`Authorization: Bearer nxm_…`; the card shows both to copy right after the key was made.
+
+A key acts as its account and never sees more: only the spaces it was given, never the operator's view of other
+people's spaces. Content under a hidden frame is left out unless the account may look inside in the browser.
+
+| Tool | Level | What |
+|---|---|---|
+| `list_spaces` | read | the spaces with your right, how many boards, the templates of each |
+| `list_boards` | read | boards, changed last first; in one space or with words in the name |
+| `read_board` | read | a board with the things on it: kind, text, colour, place, size, the frame each lies in |
+| `search_boards` | read | words in board names and in the texts on boards |
+| `add_note` | write | a sticky note or a text, into a frame or at a free place; open boards show it at once |
+| `create_board` | write | a new board in a space, empty or from an own template of the space or the server |
+| `rename_board` | write | a new name for a board |
+| `trash_board` | write | the board into the trash of its space; always waits for your yes |
+| `request_status` | read | what came of a request that waited for a yes |
+
+Each tool can be set to allow, ask or deny per key ("Rights per tool"). A call that asks waits up to 24 hours under
+"Waiting requests" and on its own page `/mcp/requests/<id>`; where your account has a confirmed mail address and the
+server a mail server, a mail tells you. Putting a board into the trash takes a second yes.
+
 ## The promise
 
 What is under `/api/v1` stays as it is: new fields may come, nothing is renamed or taken away. A change that would

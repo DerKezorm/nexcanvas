@@ -150,7 +150,7 @@ nexcanvas is made to be reachable from outside, for yourself on the road or for 
    the address as `http://` and warns that the redirect address would not match; that warning points here.
 4. **A second factor or a passkey**: set up your own under My account › Security. Or sign in through an OpenID
    Connect provider (Server › Sign-in); accounts are linked only by the provider's identity, never by a mail address.
-5. **Leave the switches closed you do not need**: public pages and API keys are off until you open them (Server › General › Features for all accounts, Server ›
+5. **Leave the switches closed you do not need**: public pages, API keys and MCP access are off until you open them (Server › General › Features for all accounts, Server ›
    Connections › Interfaces).
 6. **Optionally keep the operator's settings at home**: `NEXCANVAS_OPERATOR_NETWORKS: "192.168.0.0/16"` refuses them
    from anywhere else (behind a proxy only together with `NEXCANVAS_TRUSTED_PROXIES`).
@@ -210,6 +210,13 @@ n8n and your own scripts can read nexcanvas with an API key: the boards, numbers
 picture of each board. Off until the operator switches it on (Server › Connections › Interfaces); every account then
 makes its own keys under My account › Connections › API keys. Reading only.
 The routes are in [docs/api.md](docs/api.md).
+
+AI programs (any MCP client) work with boards over MCP at `/api/mcp`: list, read and search boards
+(hidden frames stay hidden), put a note on a board (whoever has it open sees it at once), make and rename boards, and
+put a board into the trash, which always waits for a yes. Off until the operator switches "MCP access" on (Server ›
+Connections › Interfaces); then an account connects a program with "Connect" or makes an MCP key under My account ›
+Connections › AI tools (MCP), where it also sets the right per tool. A key acts as its account and never sees more,
+see [docs/api.md](docs/api.md#ai-tools-mcp).
 
 ## Security in short
 
