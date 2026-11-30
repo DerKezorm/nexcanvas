@@ -291,7 +291,7 @@ def test_a5_a_new_account_under_the_id_of_a_deleted_one_knows_none_of_its_browse
 
 
 def test_a5_any_way_a_password_or_block_changes_forgets_the_browsers(client: TestClient, operator: Account) -> None:
-    """Also where no session is ended on the way (a block from the directory service, a password set by a service)."""
+    """Also where no session is ended on the way (a block written straight, a password set by a service)."""
     make_account("anna")
     for change in ("password", "block"):
         browser = _known("anna")

@@ -3,8 +3,8 @@ shipped languages, every sentence belongs to a code something still sends, and n
 underscores gone.
 
 The codes are read from the source: ``error("code", ...)``, the typed errors (``BoardError("code")`` and the like),
-the middleware's refusals, the keeper check and the sign-in redirects (``?error=code``). A code built at run time or
-passed on from the directory service is named in ``BUILT`` with where it comes from.
+the middleware's refusals, the keeper check and the sign-in redirects (``?error=code``). A code built at run time is
+named in ``BUILT`` with where it comes from.
 """
 
 from __future__ import annotations
