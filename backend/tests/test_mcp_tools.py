@@ -337,6 +337,48 @@ def test_add_note_refuses_what_is_too_long_empty_or_unseen(client: TestClient, o
     assert made["kind"] == "note"
 
 
+def test_a_board_starts_from_a_template_nexcanvas_comes_with(client: TestClient, operator: Account,
+                                                             space: int) -> None:
+    """FRAGEN M1: the shipped templates (built in the browser, copied for the server) by their name in German or
+    English or by their id; the space's own of the same name still comes first."""
+    tester = me("tester")
+    with SessionLocal() as db:
+        row = db.get(Account, tester.id)
+        assert row is not None
+        row.language = "de"
+        db.commit()
+    names = call("list_spaces", tester)["shipped_templates"]
+    assert len(names) == len(mcp_tools._shipped()) and {"Ablaufdiagramm", "Wochenplan", "Leer"} <= set(names)
+
+    def texts(made: dict[str, Any]) -> set[str]:
+        return {item.get("text") for item in call("read_board", tester, board_id=made["id"])["items"]} - {None, ""}
+
+    german = call("create_board", tester, space_id=space, title="Woche", template="  wochenplan ")
+    english = call("create_board", tester, space_id=space, title="Week", template="Week plan")
+    by_id = call("create_board", tester, space_id=space, title="Ablauf", template="flowchart")
+    both = call("create_board", tester, space_id=space, title="Retro", template="Retro")
+    assert {"Diese Woche", "Mo", "So"} <= texts(german) and {"This week", "Mon", "Sun"} <= texts(english)
+    assert {"Ablauf", "Ja", "Nein"} <= texts(by_id), "by its id: in the account's language"
+    assert "Lief gut" in texts(both), "the same name in both languages: the account's"
+    with SessionLocal() as db:
+        db.add(BoardTemplate(space_id=space, name="Wochenplan", content={"items": [note("tmpl0001", 0, 0, "Eigen")],
+                                                                          "lines": []}))
+        db.commit()
+    assert texts(call("create_board", tester, space_id=space, title="Eigen", template="Wochenplan")) == {"Eigen"}
+    with pytest.raises(LookupError):
+        call("create_board", tester, space_id=space, title="X", template="templates")
+
+
+def test_every_shipped_template_makes_a_board_in_both_languages(client: TestClient, operator: Account,
+                                                               space: int) -> None:
+    """The copy is what the browser builds; the server takes each of them as it takes a new board."""
+    tester = me("tester")
+    for key, entry in mcp_tools._shipped().items():
+        for language in mcp_tools.SHIPPED_LANGUAGES:
+            made = call("create_board", tester, space_id=space, title=key, template=entry["name"][language])
+            assert made["items"] == len(entry["content"][language]["items"]), (key, language)
+
+
 def test_create_rename_and_trash_like_the_interface(client: TestClient, operator: Account, space: int) -> None:
     tester = me("tester")
     with SessionLocal() as db:

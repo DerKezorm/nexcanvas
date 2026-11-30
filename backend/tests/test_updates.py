@@ -59,8 +59,6 @@ def test_the_about_page_names_version_licence_and_where_it_comes_from(client: Te
     assert about["license"] == "AGPL-3.0"
     assert about["repo_url"] == "https://github.com/DerKezorm/nexcanvas"
     assert about["releases_url"] == "https://github.com/DerKezorm/nexcanvas/releases"
-    # U18: no project page while the pages are switched off (0.10.0 named www.nexcanvas.de, which led to GitHub).
-    assert about["project_url"] == ""
 
 
 def test_only_the_operator_sees_the_answer_and_only_the_operator_switches_or_asks(

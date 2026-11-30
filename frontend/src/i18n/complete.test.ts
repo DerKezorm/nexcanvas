@@ -81,13 +81,13 @@ describe('what is new', () => {
 
   it('call the program version Version in German, in released entries too', () => {
     expect(german.filter((text) => PROGRAM_FASSUNG.test(text))).toEqual([])
-    // Floor: the entries are read at all.
-    expect(german.length).toBeGreaterThan(20)
+    // Floor: the entries are read at all (the history starts with 0.10.0, the older ones were dropped).
+    expect(german.length).toBeGreaterThan(3)
   })
 
   it('say trash in English', () => {
     expect(english.filter((text) => /\bbins?\b/i.test(text))).toEqual([])
-    expect(english.length).toBeGreaterThan(20)
+    expect(english.length).toBeGreaterThan(3)
   })
 
   it('never name a companion app that is not released, not even in a roundabout way', () => {

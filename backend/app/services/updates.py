@@ -24,7 +24,7 @@ from . import settings_service
 REPO = "DerKezorm/nexcanvas"
 REPO_URL = f"https://github.com/{REPO}"
 RELEASES_URL = f"{REPO_URL}/releases"
-#: The project page; empty while the project pages are switched off (no row, U18).
+#: nexcanvas has no project page any more (www.nexcanvas.de is gone): no row on "About".
 PROJECT_URL = ""
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 KEY = "update_check"

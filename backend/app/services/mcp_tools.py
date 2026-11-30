@@ -25,10 +25,13 @@ bounds), ``TOOL_DESCRIPTIONS`` a short English sentence each, ``TOOL_GROUPS`` th
 
 from __future__ import annotations
 
+import functools
+import json
 import logging
 import math
 import unicodedata
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from pycrdt import Map
@@ -36,7 +39,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import MANAGE, READ, WRITE, Account, Board, BoardTemplate, Media, Space, Visit, utcnow
-from . import boards, hiding, live, rich, rights
+from . import boards, hiding, live, mailer, rich, rights
 from .names import CONTROL_TEXT, has_control
 
 logger = logging.getLogger("nexcanvas.mcp")
@@ -300,7 +303,8 @@ def _item_view(item: dict[str, Any], frames: list[dict[str, Any]], media: dict[s
 
 def list_spaces(db: Session, account: Account) -> dict[str, Any]:
     """The spaces the account may read, with its right, the number of boards and the names of the templates a new
-    board there may start from."""
+    board there may start from: the space's own, the server's and the ones that come with nexcanvas (in the account's
+    language)."""
     names = _readable(db, account)
     counts: dict[int, int] = {}
     own: dict[int, list[str]] = {}
@@ -319,7 +323,9 @@ def list_spaces(db: Session, account: Account) -> dict[str, Any]:
          "boards": counts.get(space_id, 0), "templates": own.get(space_id, [])}
         for space_id, name in sorted(names.items(), key=lambda pair: pair[1].casefold())
     ]
-    return {"spaces": spaces, "server_templates": server}
+    language = _language(db, account)
+    shipped = [entry["name"][language] for entry in _shipped().values()]
+    return {"spaces": spaces, "server_templates": server, "shipped_templates": shipped}
 
 
 def list_boards(db: Session, account: Account, space_id: int | None = None, query: str | None = None,
@@ -590,26 +596,54 @@ async def add_note(db: Session, account: Account, board_id: str, text: str, kind
     return out
 
 
-def _template(db: Session, space_id: int, name: Any) -> BoardTemplate:
+#: The templates that come with nexcanvas, built in the browser; a copy per language for programs (FRAGEN M1), kept
+#: current by ``frontend/src/board/serverTemplates.test.ts``.
+SHIPPED_TEMPLATES = Path(__file__).resolve().parent.parent / "data" / "shipped_templates.json"
+SHIPPED_LANGUAGES = ("de", "en")
+
+
+@functools.cache
+def _shipped() -> dict[str, dict[str, Any]]:
+    return json.loads(SHIPPED_TEMPLATES.read_text("utf-8"))
+
+
+def _language(db: Session, account: Account) -> str:
+    """The language the account reads, as its mails speak it; English where nexcanvas ships no template words."""
+    chosen = mailer.mail_language(db, account.id)
+    return chosen if chosen in SHIPPED_LANGUAGES else "en"
+
+
+def _template(db: Session, account: Account, space_id: int, name: Any) -> dict[str, Any]:
+    """The content of a template by its name: the space's own first, then the server's (as the space's list shows
+    them), then one that comes with nexcanvas, by its name in German or English or by its id. A shipped template is
+    built in the language its name was given in, or the account's when it was named by its id or by a name that is
+    the same in both."""
     if not isinstance(name, str) or not name.strip() or len(name) > MAX_TEMPLATE_NAME:
         raise LookupError("template")
     wanted = " ".join(name.split()).casefold()
     rows = db.scalars(select(BoardTemplate).where((BoardTemplate.space_id.is_(None))
                                                   | (BoardTemplate.space_id == space_id))
                       .order_by(BoardTemplate.id))
-    # The space's own before the server's, as the space's list shows them first.
     matches = sorted((row for row in rows if row.name.casefold() == wanted), key=lambda row: row.space_id is None)
-    if not matches:
-        raise LookupError("template")
-    return matches[0]
+    if matches:
+        return matches[0].content
+    for key, entry in _shipped().items():
+        named = [code for code in SHIPPED_LANGUAGES if entry["name"][code].casefold() == wanted]
+        if not named and key.casefold() != wanted:
+            continue
+        # By its id (often the English name too) or a name both languages share: the account's language.
+        by_id = key.casefold() == wanted
+        language = named[0] if len(named) == 1 and not by_id else _language(db, account)
+        return json.loads(json.dumps(entry["content"][language]))
+    raise LookupError("template")
 
 
 def create_board(db: Session, account: Account, space_id: int, title: str,
                  template: str | None = None) -> dict[str, Any]:
-    """A new board in a space where the account may write, empty or from one of the templates of that space or the
-    server (by name, as ``list_spaces`` names them)."""
+    """A new board in a space where the account may write, empty or from a template of that space, the server or
+    nexcanvas itself (by name, as ``list_spaces`` names them)."""
     space = _space(db, account, space_id, WRITE)
-    content = _template(db, space.id, template).content if template is not None else None
+    content = _template(db, account, space.id, template) if template is not None else None
     if not isinstance(title, str):
         raise Refused("A board needs a name of 1 to 200 characters.")
     try:
@@ -693,7 +727,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
 
 TOOL_DESCRIPTIONS: dict[str, str] = {
     "list_spaces": "The spaces you may read, with your right in each, how many boards they hold and the templates a "
-                   "new board there can start from.",
+                   "new board there can start from: the space's own, the server's and the ones nexcanvas comes "
+                   "with (shipped_templates).",
     "list_boards": "Boards you may read, the ones changed last first; in one space or with words in their name.",
     "read_board": "A board with the things on it: kind, text, colour, place and size, the frame each lies in. Pictures "
                   "and files give their name only. Content of hidden frames you may not open is left out.",
