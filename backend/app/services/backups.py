@@ -47,4 +47,8 @@ report_failed_restore = restore.report_failed_restore
 run_forever = plan.run_forever
 warn_at_start = space.warn_at_start
 
+#: A backup "before an update" was made at this start (``main._backup_before_update``): the schema change that follows
+#: needs no second one (``db._add_missing_columns``).
+made_before_update = False
+
 configure()

@@ -116,6 +116,32 @@ async def _sweep_forever(stop: asyncio.Event) -> None:
             continue
 
 
+def _backup_before_update() -> None:
+    """A new version starting on data of an older one: a backup first, the way back if the new version goes wrong
+    (FRAGEN B9, as nexnotes). Data from before 0.11.0 knows no version yet and gets one too; a fresh data folder has
+    nothing to keep."""
+    from sqlalchemy import inspect
+
+    from .db import engine
+
+    if not inspect(engine).has_table("settings"):
+        return
+    with SessionLocal() as db:
+        known = str(settings_service.get(db, "running_version") or "")
+    if known == __version__:
+        return
+    before = known or "a version before 0.11.0"
+    logger.info("nexcanvas %s starts on data of %s; a backup comes first", __version__, before)
+    backups.create(kind=backups.UPDATE, note=f"before {__version__}")
+    backups.made_before_update = True
+
+
+def _remember_version() -> None:
+    with SessionLocal() as db:
+        if settings_service.get(db, "running_version") != __version__:
+            settings_service.save(db, {"running_version": __version__})
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     logs.setup()
@@ -125,9 +151,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     backups.tidy_at_start()
     backups.warn_at_start()
     backups.apply_pending()
+    _backup_before_update()
     init_db()
     # A restore that failed at this start: the operator hears of it on the page (the old data runs on).
     backups.report_failed_restore()
+    _remember_version()
     # The single sign-in provider of the settings becomes the entry "oidc" of the list, once (backup first).
     oidc_store.migrate_settings()
     # The TLS context of the calls to providers and authentik, read once here outside the event loop (vendor/nexoidc).

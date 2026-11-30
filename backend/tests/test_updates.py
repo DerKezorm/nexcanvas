@@ -13,6 +13,7 @@ from typing import Self
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete
 
 from app import __version__
 from app.models import Account
@@ -208,3 +209,42 @@ def test_the_question_goes_to_the_releases_of_nexcanvas_and_carries_nothing_else
     assert "cookie" not in seen[0].headers and "authorization" not in seen[0].headers
     # The module's neutral name, without the version of this server (U10).
     assert seen[0].headers["user-agent"] == "nex-update-check"
+
+
+# --- FRAGEN B9: a new version makes a backup before it changes anything (as nexnotes) -------------------------------
+
+
+def test_a_new_version_makes_a_backup_before_it_starts_on_older_data(client: TestClient, operator: Account) -> None:
+    from app import main
+    from app.db import SessionLocal
+    from app.services import backups, settings_service
+
+    def made() -> list[str]:
+        return [entry.note for entry in backups.entries() if entry.kind == backups.UPDATE]
+
+    # The tests' data is of this version: no backup.
+    main._backup_before_update()
+    assert made() == []
+    with SessionLocal() as db:
+        settings_service.save(db, {"running_version": "0.9.0"})
+    main._backup_before_update()
+    assert made() == [f"before {__version__}"]
+    main._remember_version()
+    with SessionLocal() as db:
+        assert settings_service.get(db, "running_version") == __version__
+    main._backup_before_update()
+    assert len(made()) == 1
+
+
+def test_data_from_before_the_version_was_kept_gets_a_backup_too(client: TestClient, operator: Account) -> None:
+    from app import main
+    from app.db import SessionLocal
+    from app.models import Setting
+    from app.services import backups
+
+    with SessionLocal() as db:
+        db.execute(delete(Setting).where(Setting.key == "running_version"))
+        db.commit()
+    main._backup_before_update()
+    assert [entry.note for entry in backups.entries() if entry.kind == backups.UPDATE] == [f"before {__version__}"]
+    assert backups.made_before_update is True

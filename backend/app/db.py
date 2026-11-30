@@ -147,10 +147,12 @@ def _add_missing_columns() -> list[str]:
         if column.name not in {existing["name"] for existing in inspector.get_columns(table.name)}
     ]
     if missing:
-        # A schema change is the moment a backup is worth most: the way back if the new version goes wrong.
+        # A schema change is the moment a backup is worth most: the way back if the new version goes wrong. A new
+        # version made one already at this start (``main._backup_before_update``).
         from .services import backups
 
-        backups.create(kind=backups.UPDATE, note="before adding columns")
+        if not backups.made_before_update:
+            backups.create(kind=backups.UPDATE, note="before adding columns")
     added: list[str] = []
     with engine.begin() as connection:
         if missing and inspector.has_table("settings"):

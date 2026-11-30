@@ -32,11 +32,12 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import delete  # noqa: E402
 
+from app import __version__  # noqa: E402
 from app.db import SessionLocal, init_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import MEMBER, OPERATOR, Account, Base, Setting  # noqa: E402
 from app.security import SESSION_COOKIE, brake, hash_password, start_session  # noqa: E402
-from app.services import live, totp, updates  # noqa: E402
+from app.services import backups, live, totp, updates  # noqa: E402
 
 DATA_DIR = _DATA
 MEDIA = Path(_DATA) / "media"
@@ -54,7 +55,10 @@ def clean_db(schema: None) -> Iterator[None]:
         for table in reversed(Base.metadata.sorted_tables):
             db.execute(delete(table))
         db.execute(delete(Setting))
+        # Data of this version: a start of the app in a test is no update (``main._backup_before_update``).
+        db.add(Setting(key="running_version", value=__version__))
         db.commit()
+    backups.made_before_update = False
     assert MEDIA.resolve().is_relative_to(Path(_DATA).resolve())
     shutil.rmtree(MEDIA, ignore_errors=True)
     MEDIA.mkdir(parents=True)

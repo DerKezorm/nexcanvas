@@ -80,6 +80,9 @@ DEFAULTS: dict[str, Any] = {
     "mail_last_error_at": "",
     #: "Passkeys allowed" (the shared account module): sign in with a fingerprint, face or the device's PIN.
     "passkeys_allowed": True,
+    #: The version that last started on this data (``main._remember_version``); empty on data from before 0.11.0. A
+    #: start of another version makes a backup first (``main._backup_before_update``, FRAGEN B9, as nexnotes).
+    "running_version": "",
 }
 
 
