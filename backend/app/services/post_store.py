@@ -155,17 +155,16 @@ class PostStore:
             self._pending = []
 
     def recipient(self, account: object) -> Recipient | None:
-        """Where nexcanvas writes to an account: its address that counts, in the account's language where the post
-        module writes it, else as nexcanvas' mails go (``mailer.language_for``), by its shown name, in the server's time
-        zone (nexcanvas has none per account)."""
+        """Where nexcanvas writes to an account: its address that counts, in the account module's chain (konten
+        1.2.0, ``mailer.mail_language``: own, browser's, the operator's own and browser's), by its shown name, in the
+        server's time zone (nexcanvas has none per account)."""
         from ..models import Account
         from . import mailer
 
         row = self.db.get(Account, int(account)) if str(account).isdigit() else None  # type: ignore[call-overload]
         if row is None or not row.email or not row.email_confirmed or row.deleted_at is not None:
             return None
-        own = (row.language or "").split("-")[0].lower()
-        language = own if own in nexpost.letters.LANGUAGES else mailer.language_for(self.db, row)
+        language = mailer.mail_language(self.db, row.id)
         return Recipient(row.email, language, row.display_name or row.name, "")
 
     @staticmethod

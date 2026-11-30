@@ -26,7 +26,7 @@ import { usePasswordConfirm } from '../../lib/passwordConfirm'
 import { go } from '../../lib/providers'
 import { useAuth } from '../../state/auth'
 import { SignOutCard, UnconfirmedEmailBox } from '../../vendor/nexkonten/AccountCards'
-import { DISPLAY_NAME_MAX, EMAIL_MAX, fieldLabel, FIELDS, PAGES, passwordChanged, screenFields, SECOND_FACTOR_STATE, showUnconfirmed, USERNAME_MAX } from '../../vendor/nexkonten/konten'
+import { DISPLAY_NAME_MAX, EMAIL_MAX, fieldLabel, FIELDS, languageField, PAGES, passwordChanged, screenFields, SECOND_FACTOR_STATE, showUnconfirmed, USERNAME_MAX } from '../../vendor/nexkonten/konten'
 import { Badge, Box, Card, CheckboxRow, ConfirmDialog, Field, Notice, Row, Rows, SelectField } from '../../vendor/nexui'
 import { pagePart } from './accountPages'
 import { Notice as Done, PasskeysBox, RemainingAccess, SecondFactorOffNotice, SessionsBox } from './SecurityBoxes'
@@ -77,6 +77,7 @@ export function AccountTab({ part }: { part?: AccountPart } = {}) {
   }, [])
 
   if (!me) return null
+  const language = languageField(me.language, languages, t)
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     setBusy(true)
@@ -275,15 +276,13 @@ export function AccountTab({ part }: { part?: AccountPart } = {}) {
               <Field label={t(FIELDS.password.label)} value={own} onChange={(event) => setOwn(event.target.value)} type="password" autoComplete="current-password" />
             </ConfirmDialog>
           )}
+          {/* konten 1.2.0: the language the account keeps, "" as "As the browser", never the page's own. */}
           <SelectField
-            label={t(pagePart('profile', 'language').title)}
-            value={me.language}
-            hints={[t('me.looks.languageHint')]}
+            label={t(FIELDS.language.label)}
+            value={language.value}
+            hints={[t(FIELDS.language.hint)]}
             data-testid="language-select"
-            options={[
-              { value: '', label: t('me.looks.browser') },
-              ...languages.map((option) => ({ value: option.code, label: option.added ? `${option.name} ${t('me.looks.byOperator')}` : option.name })),
-            ]}
+            options={language.choices}
             onChange={(event) => {
               const code = event.target.value
               void run(async () => {

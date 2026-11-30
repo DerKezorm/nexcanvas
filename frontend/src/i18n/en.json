@@ -993,11 +993,6 @@
     "picture": {
       "saved": "Profile picture saved.",
       "removed": "Profile picture removed."
-    },
-    "looks": {
-      "languageHint": "(on all your devices)",
-      "browser": "As the browser",
-      "byOperator": "(by the operator)"
     }
   },
   "twofactor": {

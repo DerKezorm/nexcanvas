@@ -125,7 +125,7 @@ def line_of(name: str, args: dict[str, Any], caller: Any) -> str:
 
     with SessionLocal() as db:
         account = db.get(Account, int(caller.account_id))
-        words = LINES.get(mailer.language_for(db, account), LINES["en"])
+        words = LINES.get(mailer.mail_language(db, account.id if account is not None else None), LINES["en"])
         try:
             seen = key_account(caller)
         except LookupError:
@@ -213,7 +213,7 @@ def notify(event: str, request: Any) -> None:
             return
         if not mailer.configured(db):
             return
-        language = mailer.language_for(db, account)
+        language = mailer.mail_language(db, account.id if account is not None else None)
         words = WAITING_WORDS.get(language, WAITING_WORDS["en"])
         tool = next((found for found in TOOLS if found.name == request.tool), None)
         what = request.summary or (tool.description.split(".")[0] if tool else request.tool)

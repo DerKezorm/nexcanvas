@@ -173,3 +173,26 @@ Betreiberrechten, API-Token öffnet `/api/mcp`, versteckte Rahmen offen, Verlauf
 | `npm run build` | gebaut; `index` 823 kB, Warnung wie bisher |
 | `sync.py check` ui, konten, post, oidc, log, sicherung, sprachen, schluessel, updates, wasneu, mcp | ok |
 | Playwright | nicht gelaufen (Bauphase); kein Spec betroffen (`e2e/nexoidc.spec.ts` berührt MCP nicht) |
+
+### Nachzug konten 1.2.0 und post 1.2.0 (30.11.2026)
+
+Aus `bauplaene` `ef5c941` (GitHub), je `tools/sync.py copy`, `check` aller elf Module grün. Wie nexnotes `4db83b6`
+und `e774118`.
+
+| Was | Wo in nexcanvas |
+|---|---|
+| Browsersprache am Konto | die eigene Spalte `accounts.browser_language` (seit 0.3.0), Werte bleiben; `KontenStore` liest sie, schreibt sie mit `add_account` und `set_browser_language`; `first_operator` = ältester Betreiber, weder gesperrt noch gelöscht |
+| bei jeder Anmeldung | `auth.sign_in` (Passwort, Code-Schritt, Passkey, Anbieter, nach Einrichtung und Einladung) gibt `Accept-Language` an `profiles.note_browser_language`; `mailer.note_browser_language` ist weg |
+| Einrichtung, Einladung | `setup(browser=)`, `accept_invite(browser=)` |
+| Mail-Sprache | `mailer.mail_language(db, account_id)` = `language_for(*mail_languages(store, account))` für Kontenmails (`kontenpost`), Briefe (`PostStore.recipient`) und MCP-Rückfragen (`mcp.py`); Einladung `mailer.invite_language` (Konto mit der Adresse, sonst eigene Sprache der Einladenden, Seite, Rest ihrer Kette); Testmail `language_for` mit `sender_languages`. Französisch zählt jetzt mit (Texte im Post-Modul) |
+| Feld Sprache im Profil | `languageField` des Moduls in `AccountTab.tsx`; eigene Texte `me.looks.*` sind weg |
+
+Tests: Vertragstest `tests/nexkonten/test_nexkonten_language.py` (Adapter `sign_in_speaking`,
+`accept_invite_speaking`, `mail_language`), Vitest-Vorlage `src/nexkonten.language.test.tsx`, in
+`test_mail_language.py` die Kette, Einrichtung, Einladung, „Neue Anmeldung“ in der Browsersprache und die Briefe,
+`test_bestand.py` die Spalte von 0.10.0. Gegenproben: Anmeldung ohne `note_browser_language`, Store ohne die Spalte,
+Briefe ohne Kette, Feld mit `i18n.language` je rot (RC 1). `browser=` an der Einladung allein fängt kein Test: die
+Anmeldung gleich danach hält dieselbe Sprache fest.
+
+Läufe: Backend `pytest -q` 1252 bestanden, 12 übersprungen (wie Phase C); `ruff check .`, `tsc -b`, `npm run lint`
+sauber; `vitest run` 56 Dateien, 560 Tests grün; `npm run build` gebaut.

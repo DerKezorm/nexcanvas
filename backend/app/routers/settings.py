@@ -188,7 +188,7 @@ def mail_test(payload: TestMailIn, operator: OperatorAccount, db: DbSession) -> 
     # In the language of whoever receives it, as the invitation: an account with this address, else the operator's
     # own language, else the page's, else English.
     known = db.scalar(select(AccountRow).where(func.lower(AccountRow.email) == to.lower()).limit(1))
-    language = mailer.language_for(db, known, *mailer.languages(operator, payload.language))
+    language = mailer.language_for(db, known, *mailer.sender_languages(operator, payload.language))
     try:
         # The post module's test mail (post 1.1.0): the app's logo, the same in every app.
         nexpost.outbox.test_mail(PostStore(db), to, language=language)

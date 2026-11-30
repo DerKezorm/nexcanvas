@@ -682,3 +682,23 @@ def test_mcp_comes_off_and_an_api_token_of_0_10_0_never_opens_it(bestand, konto)
     assert chef.put("/api/connections/interfaces", json={"mcp": True}).status_code == 200
     assert browser().post("/api/mcp", headers=bearer, json=hallo).status_code == 401
     assert browser().get("/api/v1/dashboard", headers=bearer).status_code == 200
+
+
+def test_the_languages_of_0_10_0_stay_and_the_mails_speak_them(bestand):
+    """konten 1.2.0: nexcanvas kept the browser's language at the account since 0.3.0 (``browser_language``); the
+    module takes that very column. A language an account chose stays, a kept browser language stays and the mails of
+    the account module speak it, and an account with neither gets the operator's language as before."""
+    from app.services import mailer
+
+    # What 0.10.0 wrote at a sign-in from a French browser (the fixture's sign-ins sent no header).
+    with engine.begin() as verbindung:
+        verbindung.exec_driver_sql("UPDATE accounts SET browser_language = 'fr' WHERE name = 'ben'")
+    # Another start, as after the next update: it leaves the column as it is.
+    with TestClient(app, base_url=ADRESSE_DER_APP, headers=TAB):
+        pass
+    with SessionLocal() as db:
+        zeilen = {row.name: row for row in db.query(Account)}
+        assert (zeilen["anna"].language, zeilen["ben"].browser_language) == ("de", "fr")
+        assert mailer.mail_language(db, zeilen["ben"].id) == "fr"
+        assert mailer.mail_language(db, zeilen["cara"].id) == "de", "nothing kept: the operator's German"
+        assert mailer.mail_language(db, zeilen["anna"].id) == "de"

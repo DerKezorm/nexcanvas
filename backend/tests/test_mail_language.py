@@ -1,11 +1,12 @@
-"""Mails in the language of whoever receives them: the receiver's account language,
-else their browser's at the last sign-in; else whoever sends the mail off (their account, their page, their browser);
-else the instance's (the first operator's has no language of its own); else English. ``de-AT`` counts as
-``de``. Since the shared post module the letters are its (``vendor/nexpost``, the same in every nex app); the texts are
+"""Mails in the language of whoever receives them, as the account module says since konten 1.2.0: the receiver's
+own language, else their browser's at the last sign-in; for a mail somebody sends off, else theirs (their account,
+their page, their browser); else the server's (the oldest active operator's own, then browser's); else English. The
+first the post module has texts for counts (de, en, fr); ``de-AT`` counts as ``de``. Since the shared post module the letters are its (``vendor/nexpost``, the same in every nex app); the texts are
 compared word for word where a word is the proof."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from email.message import EmailMessage
 
@@ -16,7 +17,7 @@ from app.db import SessionLocal
 from app.models import Account
 from app.services import mailer, settings_service
 
-from .conftest import PASSWORD, make_account
+from .conftest import PASSWORD, SETUP_CODE, make_account
 from .oidc_helpers import FakeProvider, configure, fresh_browser, sign_in_via_oidc
 from .oidc_helpers import provider as oidc_provider
 
@@ -77,11 +78,23 @@ def _body(message: EmailMessage) -> str:
     return str(plain.get_content() if plain is not None else message.get_content())
 
 
-def test_mail_language_takes_the_first_it_has_and_a_region_counts_as_its_language() -> None:
-    assert mailer.mail_language("de-AT") == "de"
-    assert mailer.mail_language("", None, "fr", "DE_ch", "en") == "de"
-    assert mailer.mail_language("fr", "") == "en"
-    assert mailer.mail_language() == "en"
+def test_a_mail_somebody_sends_off_puts_the_sender_between_the_receiver_and_the_server(
+        client: TestClient, operator: Account) -> None:
+    """konten 1.2.0: the receiver's own language and browser's come first, then whoever sends it off, then the
+    server's (the oldest active operator's), the first the post module has texts for (de, en, fr), else English."""
+    make_account("zoe")
+    _set("zoe", browser_language="fr")
+    _set("tester", language="de")
+    with SessionLocal() as db:
+        zoe = db.query(Account).filter_by(name="zoe").one()
+        assert mailer.language_for(db, zoe, "en") == "fr"
+        assert mailer.mail_language(db, zoe.id) == "fr"
+        assert mailer.language_for(db, None, "en-GB") == "en"
+        assert mailer.language_for(db, None, "", "pl") == "de", "Polish has no mail texts: the server's German"
+        assert mailer.mail_language(db, None) == "de"
+    _set("tester", language="", browser_language="")
+    with SessionLocal() as db:
+        assert mailer.mail_language(db, None) == "en"
 
 
 @pytest.mark.parametrize(("receiver", "browser", "inviter", "page", "expect"), [
@@ -89,7 +102,8 @@ def test_mail_language_takes_the_first_it_has_and_a_region_counts_as_its_languag
     ("", "de", "en", "en", "lädt dich"),
     ("", "", "de", "en", "lädt dich"),
     ("", "", "", "de-AT", "lädt dich"),
-    ("", "", "", "fr", "invites you"),
+    ("", "", "", "fr", "vous invite"),
+    ("", "", "", "pl", "invites you"),
     ("en", "de", "de", "de", "invites you"),
 ])
 def test_an_invitation_speaks_the_language_of_whoever_receives_it(
@@ -242,3 +256,71 @@ def test_a_sign_in_through_oidc_notes_the_browsers_language(
     with SessionLocal() as db:
         row = db.query(Account).filter_by(email="alex@example.com").one()
         assert row.browser_language == "de"
+
+
+def test_the_setup_keeps_the_browsers_language_beside_the_one_chosen(client: TestClient) -> None:
+    """konten 1.2.0: the setup hands the request's Accept-Language to the module (``setup(browser=)``)."""
+    made = client.post("/api/setup", json={"code": SETUP_CODE, "display_name": "Boss", "name": "boss",
+                                           "password": "a long enough password", "language": "en"},
+                       headers={"Accept-Language": "fr-CH,fr;q=0.9"})
+    assert made.status_code == 200, made.text
+    assert (_get("boss").language, _get("boss").browser_language) == ("en", "fr")
+
+
+def test_an_invitation_keeps_the_browsers_language_of_the_new_account(
+        client: TestClient, operator: Account) -> None:
+    """konten 1.2.0: accepting an invitation hands the request's Accept-Language to the module
+    (``accept_invite(browser=)``); the new account keeps no language of its own."""
+    space = client.post("/api/spaces", json={"name": "Ideen"}).json()["id"]
+    link = client.post(f"/api/spaces/{space}/invites", json={"role": "read"}).json()["link"]
+    token = link.rsplit("/", 1)[-1]
+    with fresh_browser(client) as browser:
+        made = browser.post(f"/api/invite/{token}", json={"display_name": "Zoe", "name": "zoe",
+                                                          "password": "a long enough password"},
+                            headers={"Accept-Language": "de-CH,de;q=0.9"})
+        assert made.status_code == 200, made.text
+    assert (_get("zoe").language, _get("zoe").browser_language) == ("", "de")
+
+
+def test_new_sign_in_speaks_the_browser_of_an_account_without_a_language(
+        client: TestClient, operator: Account, sent: list[EmailMessage]) -> None:
+    """The bug of 29.11.2026 (found in nexmail): "New sign-in" went out in English to an account that kept no
+    language of its own but signed in from a German browser."""
+    from sqlalchemy import select
+
+    from app.models_accounts import MailOutbox
+
+    make_account("zoe")
+    _set("zoe", email="zoe@example.com")
+    with SessionLocal() as db:
+        row = db.query(Account).filter_by(name="zoe").one()
+        row.email_confirmed = True
+        row.email_proven = True
+        db.commit()
+    _set("tester", language="en")
+    with fresh_browser(client) as browser:
+        answer = browser.post("/api/auth/login", json={"name": "zoe", "password": PASSWORD},
+                              headers={"Accept-Language": "de-DE,de;q=0.9,en;q=0.8", "User-Agent": "Firefox"})
+        assert answer.status_code == 200, answer.text
+    with SessionLocal() as db:
+        letters = [json.loads(row.letter) for row in db.scalars(select(MailOutbox).order_by(MailOutbox.id))]
+    subjects = [letter["subject"] for letter in letters if letter["to"] == "zoe@example.com"]
+    subjects += [str(message["Subject"]) for message in sent if message["To"] == "zoe@example.com"]
+    assert subjects == ["Neue Anmeldung bei nexcanvas"]
+
+
+def test_the_letters_of_nexcanvas_take_the_same_chain(client: TestClient, operator: Account) -> None:
+    """post 1.2.0: ``Store.recipient`` (the letters of nexcanvas itself) speaks as the mails of the account module."""
+    from app.services.post_store import PostStore
+
+    zoe = make_account("zoe")
+    _set("zoe", email="zoe@example.com")
+    _set("tester", language="de")
+    with SessionLocal() as db:
+        assert PostStore(db).recipient(zoe.id).language == "de", "nothing kept: the operator's"  # type: ignore[union-attr]
+    _set("zoe", browser_language="fr")
+    with SessionLocal() as db:
+        assert PostStore(db).recipient(zoe.id).language == "fr"  # type: ignore[union-attr]
+    _set("zoe", language="en")
+    with SessionLocal() as db:
+        assert PostStore(db).recipient(zoe.id).language == "en"  # type: ignore[union-attr]

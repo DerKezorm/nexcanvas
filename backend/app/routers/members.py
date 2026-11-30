@@ -403,9 +403,10 @@ def _create(db: DbSession, request: Request, by: AccountRow, space: Space | None
     if payload.send:
         # At once, through the shared post module (``outbox.deliver_now``): the one who invites sees the server's
         # answer. Named as others see the inviter, with the space; in the language of whoever receives it: an account
-        # that has the address already, else the inviter's, else the language of the inviter's page.
+        # that has the address already, else the inviter's own, the inviter's page, the rest of the inviter's chain
+        # (konten 1.2.0: browser's, the operator's own and browser's).
         known = db.scalar(select(AccountRow).where(func.lower(AccountRow.email) == email.lower()).limit(1))
-        language = mailer.language_for(db, known, *mailer.languages(by, payload.language))
+        language = mailer.invite_language(db, by, payload.language, known)
         try:
             letter = nexpost.letters.compose(
                 "invite", email, language=language,
@@ -549,6 +550,7 @@ def accept(token: Token, payload: AcceptIn, request: Request, response: Response
         accepted = konten_invites.accept_invite(
             store, token, display_name=payload.display_name or "", username=name, email=email,
             password=payload.password, language="", mail=kontenpost.can_mail(db), older_request=older,
+            browser=request.headers.get("accept-language", ""),
             proven=bool(mailed_to and email.lower() == mailed_to.lower()),
         )
     except nexkonten.AccountError as exc:
