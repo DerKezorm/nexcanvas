@@ -118,7 +118,8 @@ describe('password confirmation', () => {
     await submit(box.querySelector('form')!)
     expect(sent('POST', '/api/setup').map((call) => call.body)).toEqual([
       // The username follows the display name until somebody types into it (the shared account module).
-      { display_name: 'Robin', name: 'robin', email: '', password: 'twelve chars', password_confirm: 'twelve chars', code: 'AB12-CD34', language: 'en' },
+      // "Nach neuen Versionen sehen" ticked from the start (module updates, U1).
+      { display_name: 'Robin', name: 'robin', email: '', password: 'twelve chars', password_confirm: 'twelve chars', code: 'AB12-CD34', language: 'en', update_check: true },
     ])
   })
 
