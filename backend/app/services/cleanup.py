@@ -8,7 +8,7 @@ import logging
 from datetime import timedelta
 
 from pycrdt import Doc, Map
-from sqlalchemy import or_, select
+from sqlalchemy import select
 
 from ..db import SessionLocal
 from ..models import Board, BoardVersion, Media, Space, utcnow
@@ -52,12 +52,7 @@ def run_once() -> None:
         for board in db.scalars(select(Board).where(Board.deleted_at < now - timedelta(days=BIN_DAYS))):
             db.delete(board)
             logger.info("Board deleted after 30 days in the trash id=%s", board.id)
-        # A space from the directory service goes when the directory service says so ("gone"): by the clock here it went
-        # up to a day early, and a restore there then brought back an empty space. One the directory service no longer
-        # gives this app was put into the trash here by the operator: the directory service says nothing about it, so
-        # the clock here counts.
-        for space in db.scalars(select(Space).where(Space.deleted_at < now - timedelta(days=BIN_DAYS), or_(
-                Space.external_id == "", Space.suite_dropped_at.is_not(None)))):
+        for space in db.scalars(select(Space).where(Space.deleted_at < now - timedelta(days=BIN_DAYS))):
             db.delete(space)
             logger.info("Space deleted after 30 days in the trash id=%s", space.id)
         db.commit()

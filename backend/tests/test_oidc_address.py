@@ -106,16 +106,6 @@ def test_the_settings_take_no_address_the_sign_in_module_refuses(
     assert _address() == ""
 
 
-def test_the_modules_route_for_the_address_is_kept_in_nexsuite_while_coupled(
-    client: TestClient, operator: Account
-) -> None:
-    with SessionLocal() as db:
-        settings_service.save(db, {"suite_state": "connected"})
-    refused = client.post("/api/oidc/authentik/address", json={"public_url": "https://new.example.com"})
-    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "managed_by_suite"
-    assert _address() == ""
-
-
 def test_the_blueprint_names_no_address_it_guessed(client: TestClient, operator: Account) -> None:
     answer = client.get("/api/oidc/authentik/blueprint")
     assert answer.status_code == 409 and answer.json()["detail"]["code"] == "public_url_needed"

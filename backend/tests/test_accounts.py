@@ -88,11 +88,14 @@ def test_an_expired_session_is_gone(client: TestClient) -> None:
 
 def test_the_brake_holds_a_guesser_back(client: TestClient) -> None:
     make_account("anna")
+    # The shared account module's brake (konten 0.3.10): five failures free at the account, the fifth starts the wait.
     for _ in range(5):
         assert client.post("/api/auth/login", json={"name": "anna", "password": "wrong password"}).status_code == 401
     held = client.post("/api/auth/login", json={"name": "anna", "password": PASSWORD})
-    # Even the right password waits: otherwise the brake would tell when a guess was right.
-    assert held.status_code == 429 and int(held.headers["Retry-After"]) > 0
+    # While only the account's count waits, even the right password is answered like a wrong one (401, not 429):
+    # the brake never tells when a guess was right, nor that the name is one.
+    assert held.status_code == 401 and held.json()["detail"]["code"] == "wrong_credentials"
+    assert "retry-after" not in held.headers
 
 
 def test_the_account_locks_after_ten_failures_from_anywhere(client: TestClient) -> None:
@@ -144,8 +147,8 @@ def test_password_sign_in_off_keeps_the_operator_in(client: TestClient) -> None:
     refused = client.post("/api/auth/login", json={"name": "anna", "password": PASSWORD})
     assert refused.status_code == 403 and refused.json()["detail"]["code"] == "password_login_off"
     assert client.post("/api/auth/login", json={"name": "boss", "password": PASSWORD}).status_code == 200
-    assert client.get("/api/auth/methods").json() == {"password": False, "providers": [], "suite": False,
-                                                      "suite_url": ""}
+    assert client.get("/api/auth/methods").json() == {"password": False, "providers": [], "passkeys": True,
+                                                      "forgot_mail": False}
 
 
 def test_changing_the_password_ends_the_other_sessions(client: TestClient) -> None:
@@ -191,15 +194,27 @@ def test_the_operator_manages_accounts(client: TestClient, operator: Account) ->
     anna_client = TestClient(client.app, headers={"X-Nexcanvas-Client": "tab-anna00000"})
     sign_in(anna_client, anna)
     assert anna_client.get("/api/accounts").status_code == 403
-    assert client.put(f"/api/accounts/{anna.id}/password", json={"password": GOOD, "current_password": PASSWORD}).status_code == 204
-    # A new password from the operator ends the account's sessions.
+    # The operator no longer sets passwords (the shared account module): the old route says so for one version, and
+    # a link lets the person set a new one; using it ends the account's sessions.
+    gone = client.put(f"/api/accounts/{anna.id}/password", json={"password": GOOD, "current_password": PASSWORD})
+    assert gone.status_code == 410 and gone.json()["detail"]["code"] == "use_reset_link"
+    made = client.post(f"/api/accounts/{anna.id}/reset-link", json={"current_password": PASSWORD})
+    assert made.status_code == 201 and made.json()["sent"] is False
+    assert anna_client.get("/api/auth/me").status_code == 200
+    token = made.json()["link"].rsplit("/", 1)[1]
+    assert anna_client.post(f"/api/reset/{token}", json={"password": GOOD}).status_code == 204
     assert anna_client.get("/api/auth/me").status_code == 401
     sign_in(anna_client, anna)
     assert client.post(f"/api/accounts/{anna.id}/sign-out").status_code == 204
     assert anna_client.get("/api/auth/me").status_code == 401
     assert client.put(f"/api/accounts/{anna.id}/role", json={"role": "operator", "current_password": PASSWORD}).json()["role"] == OPERATOR
     assert client.request("DELETE", f"/api/accounts/{anna.id}", json={"current_password": PASSWORD}).status_code == 204
-    assert [row["name"] for row in client.get("/api/accounts").json()] == ["tester"]
+    # Deleted for 30 days to bring back (the shared account module): listed with its day, out everywhere.
+    listed = {row["name"]: row for row in client.get("/api/accounts").json()}
+    assert listed["anna"]["deleted_at"] is not None and listed["anna"]["purge_at"] is not None
+    sign_in(anna_client, anna)
+    assert anna_client.get("/api/auth/me").status_code == 401
+    assert client.post(f"/api/accounts/{anna.id}/restore", json={"current_password": PASSWORD}).status_code == 200
 
 
 def test_changes_without_the_tab_header_are_refused_even_with_a_session(client: TestClient) -> None:

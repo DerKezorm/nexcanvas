@@ -16,12 +16,14 @@ from sqlalchemy import func, select
 from ..config import get_settings
 from ..deps import DbSession, OperatorAccount, unknown_proxy_seen
 from ..errors import error
-from ..models import SIGN_IN_PASSWORD
 from ..models import Account as AccountRow
 from ..security import encrypt_secret
-from ..services import accounts, mailer, settings_service, suite
+from ..services import accounts, mailer, settings_service
 from ..services.oidc_store import SqlStore
-from ..vendor.nexoidc import authentik, providers
+from ..services.post_store import PostStore
+from ..vendor import nexpost
+from ..vendor.nexoidc import authentik
+from . import server_signin
 
 logger = logging.getLogger("nexcanvas.settings")
 
@@ -41,6 +43,13 @@ class SettingsOut(BaseModel):
     smtp_user: str
     smtp_password_set: bool
     smtp_from: str
+    #: The shared post module: the name the mail goes out under, the last mail that went out and the last error.
+    smtp_sender_name: str = ""
+    mail_last_ok_at: str = ""
+    mail_last_error: str = ""
+    mail_last_error_at: str = ""
+    #: "Passkeys allowed" (the shared account module), on from the start.
+    passkeys_allowed: bool = True
     api_tokens_allowed: bool
     team_leads_edit: bool
     upload_max_mb: int
@@ -68,6 +77,11 @@ class SettingsIn(BaseModel):
     #: Empty removes the password; left out keeps it.
     smtp_password: str | None = Field(default=None, max_length=500)
     smtp_from: str | None = Field(default=None, max_length=255)
+    smtp_sender_name: str | None = Field(default=None, max_length=100)
+    passkeys_allowed: bool | None = None
+    #: The operator's own password, for turning "Require a second factor" off (the shared account module,
+    #: ``signin.change``); not a setting.
+    current_password: str = Field(default="", max_length=200)
     api_tokens_allowed: bool | None = None
     team_leads_edit: bool | None = None
     upload_max_mb: int | None = Field(default=None, ge=1, le=100_000)
@@ -96,6 +110,11 @@ def _view(db: DbSession) -> SettingsOut:
         smtp_user=values["smtp_user"],
         smtp_password_set=bool(values["smtp_password_enc"]),
         smtp_from=values["smtp_from"],
+        smtp_sender_name=str(values.get("smtp_sender_name") or ""),
+        mail_last_ok_at=str(values.get("mail_last_ok_at") or ""),
+        mail_last_error=str(values.get("mail_last_error") or ""),
+        mail_last_error_at=str(values.get("mail_last_error_at") or ""),
+        passkeys_allowed=bool(values.get("passkeys_allowed", True)),
         api_tokens_allowed=bool(values["api_tokens_allowed"]),
         team_leads_edit=bool(values["team_leads_edit"]),
         upload_max_mb=settings_service.upload_max_mb(db),
@@ -114,17 +133,22 @@ def read(request: Request, _operator: OperatorAccount, db: DbSession) -> Setting
 
 @router.put("", response_model=SettingsOut)
 def save(payload: SettingsIn, request: Request, operator: OperatorAccount, db: DbSession) -> SettingsOut:
+    # The sign-in switches go through the shared account module (``signin.change``): "Sign-in with a password" off
+    # only with an active provider, "Require a second factor" on only with an own factor and off only with the own
+    # password, "Passkeys allowed".
+    switches = {
+        name: value
+        for name, value in (("password_login", payload.password_login),
+                            ("factor_required", payload.two_factor_required),
+                            ("passkeys_allowed", payload.passkeys_allowed))
+        if value is not None
+    }
+    if switches:
+        server_signin.change(db, request, operator, current_password=payload.current_password, **switches)
     changes: dict[str, Any] = {}
-    sent = {key for key, value in payload.model_dump(exclude_unset=True).items()
-            if value is not None and key != "confirm_address"}
-    mail_managed = bool(settings_service.get(db, "suite_mail")) and any(k.startswith("smtp_") for k in sent)
-    # The public address too: the directory service knows the app by it, and the return address of the sign-in hangs on
-    # it. What team leads may as well: the directory service keeps the teams and has its own switch for it.
-    kept_there = {"password_login", "two_factor_required", "public_url", "team_leads_edit"}
-    if suite.connected(db) and (sent & kept_there or mail_managed):
-        raise error("managed_by_suite", "This is kept in nexsuite now.", 409)
     for key, value in payload.model_dump(exclude_unset=True).items():
-        if value is None or key == "confirm_address":
+        if value is None or key in ("confirm_address", "current_password", "password_login", "two_factor_required",
+                                    "passkeys_allowed"):
             continue
         if key == "public_url":
             try:
@@ -141,16 +165,8 @@ def save(payload: SettingsIn, request: Request, operator: OperatorAccount, db: D
             value = value.strip()
             if value and not accounts.EMAIL_PATTERN.match(value):
                 raise error("invalid_email", "This is not a mail address.", 422)
-        elif key == "two_factor_required" and value and operator.sign_in == SIGN_IN_PASSWORD and not (
-            operator.totp_secret_enc
-        ):
-            # Else the operator would be the first one sent to the account page, with nothing else in reach.
-            raise error("own_second_factor_first", "Set up your own second factor first.", 409)
-        elif key == "password_login" and not value:
-            if not providers.public_list(SqlStore(db)):
-                # Without an active provider nobody but the operator could sign in any more, and invitations would
-                # fail.
-                raise error("provider_first", "Set up a sign-in provider first.", 409)
+        elif key == "smtp_sender_name":
+            value = " ".join(str(value).split())
         elif key == "upload_max_mb":
             value = min(int(value), get_settings().upload_max_mb)
         elif key == "smtp_password":
@@ -174,7 +190,12 @@ def mail_test(payload: TestMailIn, operator: OperatorAccount, db: DbSession) -> 
     known = db.scalar(select(AccountRow).where(func.lower(AccountRow.email) == to.lower()).limit(1))
     language = mailer.language_for(db, known, *mailer.languages(operator, payload.language))
     try:
-        mailer.send_test(db, to, language)
-    except mailer.MailError as exc:
-        # No mail server is a setting, not a failing server: no gateway error, no ERROR in the log.
-        raise error(exc.code, str(exc), 409 if exc.code == "mail_off" else 502) from exc
+        # The post module's test mail (post 1.1.0): the app's logo, the same in every app.
+        nexpost.outbox.test_mail(PostStore(db), to, language=language)
+    except nexpost.MailError as exc:
+        # No mail server is a setting, not a failing server: no gateway error, no ERROR in the log. The server's
+        # answer can quote addresses; only its kind goes to the log.
+        if exc.code != "mail_off":
+            logger.warning("Mail not sent kind=test code=%s", exc.code)
+        code = mailer.old_code(exc.code)
+        raise error(code, str(exc), 409 if code == "mail_off" else 502, mail_code=exc.code) from exc

@@ -62,10 +62,6 @@ async def upload(request: Request, operator: OperatorAccount) -> dict[str, str]:
     """For a move to a new server: the archive joins the list, to be checked and restored like any other. Asks for the
     password first: a restore of it brings back other passwords and keys, and a stolen session must not lay one out."""
     with SessionLocal() as db:
-        # Connected, nothing is restored here at all (see ``restore``), so there is nothing to bring in for.
-        from ..services import suite
-
-        suite.refuse_if_managed(db)
         confirm_operator(request, db, operator, _header_password(request))
     received = backups.temporary_upload()
     size = 0
@@ -105,11 +101,6 @@ def restore(name: BackupName, body: PasswordIn, request: Request, operator: Oper
     """Checks, keeps the current state as a backup, and restarts; the restore happens at the next start. Asks for
     the password again: going back brings back old passwords and keys (review before 1.0.0)."""
     with SessionLocal() as db:
-        # An older state would turn the connection back while the directory service still holds the app: disconnect
-        # first.
-        from ..services import suite
-
-        suite.refuse_if_managed(db)
         confirm_operator(request, db, operator, body.password)
     try:
         brief = backups.stage_restore(name)
@@ -129,12 +120,6 @@ def download(name: BackupName, body: DownloadIn, request: Request, operator: Ope
     """The archive holds everything: the database, every note, ``secret.key``. A stolen session alone must not be
     enough to carry it away, so the password is asked again and counted like a sign-in."""
     with SessionLocal() as db:
-        # The archive holds secret.key and the emergency account's password hash and second factor: connected, only
-        # the emergency account carries it away.
-        from ..services import suite
-
-        suite.refuse_unless_keeper(db, operator, "backups_emergency_only",
-                                   "While connected to nexsuite, only the emergency account handles backups.")
         confirm_operator(request, db, operator, body.password)
     try:
         path = backups.path_of(name)
@@ -149,10 +134,6 @@ def download(name: BackupName, body: DownloadIn, request: Request, operator: Ope
 def delete(name: BackupName, body: PasswordIn, request: Request, operator: OperatorAccount) -> None:
     """Asks for the password again: a stolen session must not throw every copy away (review before 1.0.0)."""
     with SessionLocal() as db:
-        from ..services import suite
-
-        suite.refuse_unless_keeper(db, operator, "backups_emergency_only",
-                                   "While connected to nexsuite, only the emergency account handles backups.")
         confirm_operator(request, db, operator, body.password)
     try:
         backups.remove(name)

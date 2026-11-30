@@ -1,6 +1,6 @@
 """nexcanvas' side of the shared sign-in module ``vendor/nexoidc``: the ``Store`` over its tables, the start-up
 configuration, the address an account takes from a provider, and the migration from the single provider of the
-settings to the list (also of an installation coupled to the directory service at that moment).
+settings to the list.
 
 The module (the shared blueprint "Anmeldung mit OIDC und authentik") runs the protocol, decides who an identity is
 and keeps the provider list; it never sees a database. What is nexcanvas' own lives here: accounts and their names,
@@ -9,17 +9,19 @@ the client secrets with the server secret.
 
 A ``SqlStore`` works inside one SQLAlchemy session, one request. The module commits when an outcome is settled and
 rolls back when it refuses after a write (a consumed invitation comes back that way). A store made with ``hold``
-only flushes where the module commits: its caller commits once, together with what it writes itself (connecting to
-the directory service, the migration).
+only flushes where the module commits: its caller commits once, together with what it writes itself (the migration).
+
+Names, display names, pictures and addresses of new accounts come from the shared account module
+(``vendor/nexkonten``, oidc 1.1.0 and later): the same rules for an account through a provider as for one with a
+password.
 """
 
 from __future__ import annotations
 
 import logging
-import re
 import unicodedata
 
-from sqlalchemy import delete, event, func, select, update
+from sqlalchemy import delete, event, func, inspect, select, update
 from sqlalchemy.orm import Session
 
 from .. import __version__
@@ -37,20 +39,19 @@ from ..models import (
 )
 from ..models import Invite as InviteRow
 from ..security import decrypt_secret, encrypt_secret
-from ..vendor import nexoidc
+from ..vendor import nexkonten, nexoidc
 from ..vendor.nexoidc import (
-    MANAGED_NEXSUITE,
     AccountState,
     Invite,
     Link,
     Provider,
     ProviderValues,
-    coupling,
     migrate,
-    protocol,
     secret_context,
 )
 from . import accounts, settings_service
+from .konten_store import KontenStore
+from .konten_store import provider_picture as konten_provider_picture
 
 logger = logging.getLogger("nexcanvas.oidc")
 
@@ -59,9 +60,6 @@ APP_NAME = "nexcanvas"
 LOGIN_PAGE = "/login"
 ACCOUNT_PAGE = "/account"
 HOME = "/"
-#: Longest account name (``accounts.NAME_PATTERN``).
-NAME_MAX = 64
-_NUMBERED = re.compile(r"^(.*?)(-\d+)$")
 #: Where ``Account.email`` came from when a provider gave it.
 FROM_PROVIDER = "provider"
 
@@ -101,15 +99,9 @@ def configure() -> None:
 
 
 def clean_name(raw: str) -> str:
-    """An account name from what the provider suggests: lower case, nexcanvas' characters, at most 64; a number at
-    the end (``max-2``) survives the cut. Empty when nothing usable is left."""
-    cleaned = re.sub(r"[^a-z0-9._-]", "-", raw.strip().lower()).strip("-._")
-    if len(cleaned) > NAME_MAX:
-        numbered = _NUMBERED.match(cleaned)
-        suffix = numbered.group(2) if numbered else ""
-        stem = numbered.group(1) if numbered else cleaned
-        cleaned = stem[: NAME_MAX - len(suffix)].rstrip("-._") + suffix
-    return cleaned if accounts.NAME_PATTERN.match(cleaned) else ""
+    """An account name from what the provider suggests, by the rules of the shared account module (the same as for
+    a name somebody types)."""
+    return nexkonten.names.clean_username(raw)
 
 
 def provider_only(account: Account) -> bool:
@@ -134,34 +126,16 @@ def address_taken(db: Session, address: str, own_id: int) -> bool:
     return found is not None
 
 
-def take_address(db: Session, account: Account, address: str) -> bool:
-    """The provider's address becomes the account's own (followed, or taken from the offer). False when another
-    account has it."""
-    if address_taken(db, address, account.id):
-        logger.warning("Provider address not taken, another account has it name=%s address=%s",
-                       account.name, protocol.masked(address))
-        return False
-    account.email = address
-    account.email_source = FROM_PROVIDER
-    account.provider_email = ""
-    return True
-
-
-def from_provider(db: Session, account: Account, raw: str | None) -> None:
-    """What a provider says about the address at a sign-in or a link (the caller commits). ``email_verified`` is
-    never read (the shared sign-in module): the address finds nobody, it is only what the account is mailed at. An
-    account through providers only follows it; every other account is offered it on its account page and takes it
-    only when it says so. Never an address another account has."""
+def from_provider(db: Session, account: Account, raw: str | None, provider: str = "") -> None:
+    """What a provider says about the address at a sign-in or a link (the caller commits), by the shared account
+    module (``nexkonten.profiles.provider_email``): ``email_verified`` is never read, the address finds nobody. An
+    account through providers only follows it (it does not count for signing in); every other account is offered it
+    on its account page and takes it only when it says so (with its password). Never an address another account
+    has."""
     address = clean_address(raw)
     if not address:
         return
-    if account.email and account.email.lower() == address.lower():
-        account.provider_email = ""
-        return
-    if provider_only(account):
-        take_address(db, account, address)
-        return
-    account.provider_email = address
+    nexkonten.profiles.provider_email(KontenStore(db), account.id, address, provider=provider)
 
 
 def offered_address(db: Session, account: Account) -> str:
@@ -175,19 +149,13 @@ def offered_address(db: Session, account: Account) -> str:
 
 
 def _own_links(db: Session, account_id: int) -> bool:
-    """The account still has a link to a provider of its own (the coupled directory service entry does not count: the
-    address of an account in the directory service is the directory service's)."""
-    found = db.scalar(
-        select(OidcLink.id)
-        .join(OidcProvider, OidcProvider.id == OidcLink.provider_id)
-        .where(OidcLink.account_id == account_id, OidcProvider.managed != MANAGED_NEXSUITE)
-        .limit(1)
-    )
+    """The account still has a link to a provider."""
+    found = db.scalar(select(OidcLink.id).where(OidcLink.account_id == account_id).limit(1))
     return found is not None
 
 
 def has_own_links(db: Session, account_id: int) -> bool:
-    """The account can sign in through a provider of its own (not the coupled directory service entry)."""
+    """The account can sign in through a provider."""
     return _own_links(db, account_id)
 
 
@@ -300,10 +268,6 @@ class SqlStore:
         self.db.execute(delete(OidcProvider).where(OidcProvider.id == provider_id))
         self.db.flush()
 
-    def _coupled_entry(self, provider_id: int) -> bool:
-        row = self.db.get(OidcProvider, provider_id)
-        return row is not None and row.managed == MANAGED_NEXSUITE
-
     # --- Links -----------------------------------------------------------------------------------------------------
 
     @staticmethod
@@ -338,17 +302,15 @@ class SqlStore:
         removed = bool(result.rowcount)  # type: ignore[attr-defined]
         if removed:
             self.db.flush()
-            if not self._coupled_entry(provider_id):
-                links_gone(self.db, account_id)
+            links_gone(self.db, account_id)
         return removed
 
     def drop_links(self, provider_id: int) -> int:
         touched(self.db)
         holders = set(self.db.scalars(select(OidcLink.account_id).where(OidcLink.provider_id == provider_id)))
-        coupled = self._coupled_entry(provider_id)
         result = self.db.execute(delete(OidcLink).where(OidcLink.provider_id == provider_id))
         self.db.flush()
-        for account_id in holders if not coupled else ():
+        for account_id in holders:
             links_gone(self.db, account_id)
         return int(result.rowcount or 0)  # type: ignore[attr-defined]
 
@@ -365,14 +327,13 @@ class SqlStore:
             self._address(provider_id, account_id, email)
 
     def _address(self, provider_id: int, account_id: int, email: str | None) -> None:
-        """What the provider says about the address treats it (``from_provider``). Not for the coupled
-        the directory service entry: the address of an account in the directory service comes with the directory
-        (``services/suite.py``)."""
-        if not email or self._coupled_entry(provider_id):
+        """What the provider says about the address treats it (``from_provider``)."""
+        if not email:
             return
         account = self.db.get(Account, account_id)
         if account is not None:
-            from_provider(self.db, account, email)
+            entry = self.db.get(OidcProvider, provider_id)
+            from_provider(self.db, account, email, provider=entry.label if entry is not None else "")
 
     # --- Accounts --------------------------------------------------------------------------------------------------
 
@@ -383,8 +344,8 @@ class SqlStore:
         return AccountState(
             id=row.id,
             name=row.name,
-            # Blocked by the operator, or by the directory service while connected: no way in through a provider either.
-            blocked=row.blocked_at is not None,
+            # Blocked or deleted by the operator: no way in through a provider either.
+            blocked=row.blocked_at is not None or row.deleted_at is not None,
             has_password=row.sign_in == SIGN_IN_PASSWORD and bool(row.password_hash),
             has_second_factor=bool(row.totp_secret_enc),
         )
@@ -393,33 +354,64 @@ class SqlStore:
         return clean_name(raw)
 
     def name_taken(self, name: str) -> bool:
-        return accounts.by_name(self.db, name) is not None
+        """Taken by the rules of the shared account module: another account's name of now or of before, or a name of
+        an account deleted for good."""
+        return nexkonten.names.username_taken(KontenStore(self.db), name)
 
-    def create_account(self, name: str, *, invite: Invite | None, email: str | None) -> int:
-        row = Account(name=name, role=MEMBER, sign_in=SIGN_IN_OIDC, password_hash="", whats_new_seen=__version__)
+    def create_account(
+        self, name: str, *, invite: Invite | None, email: str | None, display_name: str = "", picture: str = ""
+    ) -> int:
+        """A new account through a provider only (no password).
+
+        - **Display name:** the provider's (claim ``name``), else the invitation's, else empty; one another account
+          shows stays empty (unique, the account module).
+        - **Address:** the invitation's (the one who invited typed it; it counts, proven when the link went by mail),
+          else the provider's when no other account has it: then it follows the provider and does not count. It
+          never finds an account.
+        - **Rights:** the invitation's right in its space (``accounts.redeem``).
+        - **Picture:** comes through ``provider_picture``, not here."""
+        store = KontenStore(self.db)
+        invitation = invite.rights if invite is not None and isinstance(invite.rights, InviteRow) else None
+        shown = nexkonten.names.provider_display_name(store, display_name or "")
+        if not shown and invitation is not None:
+            shown = nexkonten.names.provider_display_name(store, invitation.display_name or "")
+        address = ""
+        if invitation is not None and invitation.email and not address_taken(self.db, invitation.email, 0):
+            address = invitation.email
+        row = Account(
+            name=name,
+            display_name=shown,
+            role=MEMBER,
+            sign_in=SIGN_IN_OIDC,
+            password_hash="",
+            email=address,
+            email_confirmed=True,
+            email_proven=bool(address and invitation is not None and invitation.mailed),
+            whats_new_seen=__version__,
+            # A new account through a provider starts with "system" too (konten 1.1.0, E45).
+            theme="system",
+        )
         self.db.add(row)
         self.db.flush()
-        address = clean_address(email)
-        if address:
-            # Through the provider only: the account follows its address (never one another account has).
-            take_address(self.db, row, address)
-        if invite is not None and isinstance(invite.rights, InviteRow):
-            invitation = invite.rights
-            if not row.email and invitation.email and not address_taken(self.db, invitation.email, row.id):
-                # The address the invitation went to, when the provider gave none: as with a password.
-                row.email = invitation.email
+        if not address and clean_address(email):
+            nexkonten.profiles.provider_email(store, row.id, clean_address(email))
+            self.db.refresh(row)
+        if invitation is not None:
             accounts.redeem(self.db, invitation, row, consumed=True, commit=False)
-        logger.info("Account created name=%s role=%s sign_in=oidc", row.name, MEMBER)
+        logger.info("Account created name=%s role=%s sign_in=oidc", row.name, row.role)
         return row.id
+
+    def provider_picture(self, account_id: int, picture: str, issuer: str) -> None:
+        """After every sign-in through a provider that sends a picture: an account **without** a picture gets the
+        provider's, in a thread of its own (a fetch takes up to five seconds). An own picture is never replaced."""
+        row = self.db.get(Account, account_id)
+        if row is None or row.avatar_at is not None:
+            return
+        konten_provider_picture(row.id, picture, issuer)
 
     # --- Invitations -----------------------------------------------------------------------------------------------
 
     def find_invite(self, key: str) -> Invite | None:
-        from . import suite
-
-        if suite.connected(self.db):
-            # Connected, accounts come from the directory service: an old invitation is no way in.
-            return None
         row = accounts.find_invite(self.db, key)
         return Invite(key=key, id=row.id, rights=row) if row is not None else None
 
@@ -504,91 +496,18 @@ def legacy_plan(db: Session) -> migrate.Plan | None:
     return migrate.plan(_legacy(settings_service.get_all(db)), subjects, trusts_second_factor=TRUSTED_BEFORE)
 
 
-def _coupled_now(db: Session) -> bool:
-    from . import suite
-
-    return suite.connected(db)
-
-
 def migration_due(db: Session) -> bool:
     if settings_service.get(db, MIGRATED) or db.scalar(select(func.count()).select_from(OidcProvider)):
         return False
-    if _coupled_now(db):
-        return bool(settings_service.get(db, "oidc_issuer") and settings_service.get(db, "oidc_client_id"))
     return legacy_plan(db) is not None
-
-
-#: Persons of the directory service a coupled 0.3 left with more than one account claiming them (never settled under
-#: 0.3): ``{person: [account ids]}``, decided by the first directory fetch.
-UNSETTLED = "suite_unsettled"
-
-
-def _persons_of_0_3(db: Session) -> tuple[list[tuple[int, str]], dict[str, list[int]]]:
-    """Who 0.3 had as each person: the pairs to link at once, and the persons claimed by several accounts. A person
-    goes to the one account marked with it (``suite_person``, the operator's choice when connecting) or to the one
-    unmarked account not blocked that holds it; with more than one, or only blocked ones, nobody wins by order: the
-    directory's sign-in name decides later (``suite.settle_unsettled``), as 0.3's own sync did first."""
-    holders: dict[str, list[Account]] = {}
-    for row in db.scalars(select(Account).where(Account.oidc_subject != "").order_by(Account.id)):
-        holders.setdefault(row.oidc_subject, []).append(row)
-    people: list[tuple[int, str]] = []
-    unsettled: dict[str, list[int]] = {}
-    for subject, rows in holders.items():
-        marked = [row for row in rows if row.suite_person == subject]
-        if len(marked) == 1:
-            people.append((marked[0].id, subject))
-            continue
-        unmarked = [row for row in rows if not row.suite_person]
-        if len(marked) > 1:
-            unsettled[subject] = [row.id for row in marked]
-        elif len(unmarked) == 1 and unmarked[0].blocked_at is None:
-            people.append((unmarked[0].id, subject))
-        elif unmarked:
-            unsettled[subject] = [row.id for row in unmarked]
-    return people, unsettled
-
-
-def _apply_coupled(db: Session) -> coupling.Coupling | None:
-    """An installation connected to the directory service at the moment of the update: the own provider from before
-    connecting (``suite_saved``) becomes the entry ``oidc`` with the own links (``oidc_subject_local``), set aside at
-    once; the directory service (the settings now) becomes the coupled entry with the accounts' persons
-    (``oidc_subject``)."""
-    from . import suite
-
-    values = settings_service.get_all(db)
-    saved = values.get("suite_saved") if isinstance(values.get("suite_saved"), dict) else {}
-    own = _legacy(saved) if saved and saved.get("oidc_issuer") and saved.get("oidc_client_id") else None
-    nexsuite = _legacy({**values, "oidc_provider_name": "nexsuite"})
-    people, unsettled = _persons_of_0_3(db)
-    own_subjects = [
-        (row.id, row.oidc_subject_local)
-        for row in db.scalars(select(Account).where(Account.oidc_subject_local != "").order_by(Account.id))
-    ]
-    # The anchor first: the commit of ``apply_coupled`` is the first one that could write the way back.
-    settings_service.save(db, {ANCHOR: migrate.anchor_of(own)}, commit=False)
-    if unsettled:
-        # Settled at the first fetch of the directory (``suite._apply``), by the person's sign-in name only.
-        settings_service.save(db, {UNSETTLED: unsettled}, commit=False)
-        logger.warning("OIDC: %d persons of nexsuite have more than one account here; the directory decides",
-                       len(unsettled))
-    return migrate.apply_coupled(
-        SqlStore(db, hold=True),
-        nexsuite=nexsuite,
-        own=own,
-        people=people,
-        own_subjects=own_subjects,
-        trusts_second_factor=TRUSTED_BEFORE,
-        label=suite.ENTRY_LABEL,
-    )
 
 
 def migrate_settings(*, backup: bool = True) -> Provider | None:
     """The whole start-up of the sign-in: once, at the first start with the list, the provider of the settings becomes
-    the entry ``oidc`` with a link per stored subject (``/api/oidc/callback`` keeps signing in; connected to the
-    directory service, the directory service becomes the coupled entry and the own provider waits set aside; a backup
-    goes first, the way back). At every start, what 0.3 changed in its settings and its column while the app ran there
+    the entry ``oidc`` with a link per stored subject (``/api/oidc/callback`` keeps signing in; a backup goes first,
+    the way back). At every start, what 0.3 changed in its settings and its column while the app ran there
     is taken over (``migrate.resync``); then the way back is written again, always, and its fingerprint stored. The
-    entry ``oidc`` is returned when this start made it (the coupled one while connected), else None."""
+    entry ``oidc`` is returned when this start made it, else None."""
     _drop_held_copy()
     migrated = _migrate_once(backup)
     up_again(backup=backup)
@@ -621,17 +540,11 @@ def _migrate_once(backup: bool) -> bool:
     with SessionLocal() as db:
         if not migration_due(db):
             return False
-        if _coupled_now(db):
-            joined = _apply_coupled(db)
-            # One transaction with the list: the coupling is kept for uncoupling, or nothing is.
-            settings_service.save(db, {MIGRATED: True, "suite_coupling": joined.as_dict() if joined else None})
-            logger.warning("OIDC: the coupled installation moved to the provider list")
-        else:
-            # The anchor first: the commit inside ``apply`` writes the way back, and it must see it.
-            plan = legacy_plan(db)
-            settings_service.save(db, {ANCHOR: migrate.anchor_of(read_legacy(db)[0])}, commit=False)
-            migrate.apply(SqlStore(db, hold=True), plan)
-            settings_service.save(db, {MIGRATED: True})
+        # The anchor first: the commit inside ``apply`` writes the way back, and it must see it.
+        plan = legacy_plan(db)
+        settings_service.save(db, {ANCHOR: migrate.anchor_of(read_legacy(db)[0])}, commit=False)
+        migrate.apply(SqlStore(db, hold=True), plan)
+        settings_service.save(db, {MIGRATED: True})
     return True
 
 
@@ -650,24 +563,22 @@ def read_legacy(db: Session) -> tuple[migrate.Legacy, list[tuple[int, str]]]:
     return _legacy(settings_service.get_all(db)), subjects
 
 
-def _coupled_entries(db: Session) -> bool:
-    return db.scalar(select(OidcProvider.id).where(OidcProvider.managed == MANAGED_NEXSUITE).limit(1)) is not None
-
-
 def mirror_way_back(db: Session) -> None:
     """The way back to 0.3: what the old settings and the column show is ``migrate.way_back``'s (one rule in the
     module: the entry ``oidc`` and the stored anchor decide). nexcanvas writes it in the old form, stores the anchor
     that comes back, and then the fingerprint of what it reads back (``resync`` compares it at the next start). Called
     at every commit that touched the entry, a link or an account (``_write_the_way_back``) and at every start.
-    **Not** before the migration (the settings and the column are still 0.3's own and wait to be read) and **not**
-    coupled to the directory service (they say what 0.3 would have written, ``services/suite.py``; the anchor stays as
-    it is). Flushes; the caller commits."""
+    **Not** before the migration (the settings and the column are still 0.3's own and wait to be read). Flushes; the
+    caller commits."""
     db.flush()
-    if not settings_service.get(db, MIGRATED) or _coupled_entries(db):
+    if not settings_service.get(db, MIGRATED):
         return
     store = SqlStore(db)
     entry = store.provider_by_slug(nexoidc.LEGACY_SLUG)
-    links = [(link.account_id, link.subject) for link in store.links_of_provider(entry.id)] if entry else []
+    # An account deleted for 30 days to bring back is out: 0.3 knows no such thing, so its link is not shown there.
+    deleted = set(db.scalars(select(Account.id).where(Account.deleted_at.is_not(None))))
+    links = [(link.account_id, link.subject) for link in store.links_of_provider(entry.id)
+             if link.account_id not in deleted] if entry else []
     mirror = migrate.way_back(entry, links, str(settings_service.get(db, ANCHOR) or "") or None)
     secret = mirror.legacy.client_secret
     kept = str(settings_service.get(db, "oidc_client_secret_enc") or "")
@@ -700,18 +611,11 @@ def up_again(*, backup: bool = True) -> None:
     """At every start after the migration: take over what 0.3 changed since the fingerprint of the last time (and
     nothing else; a backup goes first when there is something), then write the way back again, always, also without
     a single provider, and store the new fingerprint. Without a stored fingerprint (the first start of this version)
-    nothing is taken over. Coupled to the directory service nothing is taken over either: the list changes through the
-    coupling only; the start says so (info) instead of the module's warning at every start, and the anchor stays."""
+    nothing is taken over."""
     with SessionLocal() as db:
         legacy, subjects = read_legacy(db)
         previous = str(settings_service.get(db, FINGERPRINT) or "") or None
-        coupled = _coupled_entries(db)
         found = migrate.changes_since(previous, legacy, subjects)
-    if coupled:
-        _keep_anchor_coupled()
-        if found.any:
-            logger.info("OIDC: coupled to nexsuite, what 0.3 changed in its sign-in settings is not taken over")
-        return
     if found.any and backup:
         from . import backups
 
@@ -730,20 +634,16 @@ def up_again(*, backup: bool = True) -> None:
         db.commit()
 
 
-def _keep_anchor_coupled() -> None:
-    """Coupled the anchor outlives the coupling: the stored one stays; a database that has none (migrated before
-    1.0.10) gets it closed, as ``resync`` would derive it for the entry of the directory service."""
-    with SessionLocal() as db:
-        if not settings_service.get(db, ANCHOR):
-            settings_service.save(db, {ANCHOR: migrate.CLOSED})
-
-
 @event.listens_for(Session, "before_flush")
 def _note_changes(session: Session, _context: object, _instances: object) -> None:
     """A change the store does not make itself: an entry or a link changed by the ORM, an account deleted (its links
     go with it). The column of 0.3 is not watched: nothing here writes it but the mirror; a change there is 0.3's."""
     for item in (*session.new, *session.dirty, *session.deleted):
         if isinstance(item, OidcProvider | OidcLink) or (isinstance(item, Account) and item in session.deleted):
+            session.info[TOUCHED] = True
+            return
+        if isinstance(item, Account) and inspect(item).attrs.deleted_at.history.has_changes():
+            # Deleted for 30 days, or brought back: its link leaves or comes back to the way back.
             session.info[TOUCHED] = True
             return
 

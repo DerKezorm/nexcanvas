@@ -18,7 +18,7 @@ from ..deps import Account, DbSession
 from ..errors import error
 from ..models import MANAGE, OPERATOR, SPACE_ROLES, Board, Membership, Space, Team, TeamGrant, TeamMember
 from ..models import Account as AccountRow
-from ..services import rights, spaces, suite
+from ..services import rights, spaces
 
 logger = logging.getLogger("nexcanvas.spaces")
 
@@ -69,11 +69,6 @@ def _view(db: DbSession, account: AccountRow, space: Space) -> dict[str, Any]:
         "boards": int(count or 0),
         # Everybody who gets in, through an own right or a team, each once.
         "people": len({person.id for _m, person in rows} | in_teams),
-        # Its rights come from the directory service: changed there, not here.
-        "managed": bool(space.external_id) and suite.connected(db),
-        # The directory service no longer gives this app the space: only the operator sees it, and may put it into the
-        # trash.
-        "dropped": suite.dropped(db, space),
         "teams": [{"id": team.id, "name": team.name, "color": team.color, "role": grant.role} for grant, team in teams],
         "members": [
             {
@@ -97,7 +92,6 @@ def listing(account: Account, db: DbSession) -> list[dict[str, Any]]:
 
 @router.post("", status_code=201, summary="Make a space; the own account manages it")
 def create(payload: SpaceIn, account: Account, db: DbSession) -> dict[str, Any]:
-    suite.refuse_if_managed(db)
     try:
         space = spaces.create(db, account, payload.name, payload.color)
     except spaces.SpaceError as exc:
@@ -107,7 +101,6 @@ def create(payload: SpaceIn, account: Account, db: DbSession) -> dict[str, Any]:
 
 @router.patch("/{space_id}", summary="Rename or recolour a space (managers)")
 def change(space_id: SpaceId, payload: SpaceChange, account: Account, db: DbSession) -> dict[str, Any]:
-    suite.refuse_if_space_managed(db, space_id, account)
     try:
         space = rights.check(db, account, space_id, MANAGE)
         spaces.change(db, space, payload.name, payload.color)
@@ -118,9 +111,6 @@ def change(space_id: SpaceId, payload: SpaceChange, account: Account, db: DbSess
 
 @router.delete("/{space_id}", status_code=204, summary="Move a space with its boards to the trash (managers)")
 def trash(space_id: SpaceId, account: Account, db: DbSession) -> None:
-    # A space the directory service no longer gives this app: the operator puts it into the trash here.
-    if not (suite.dropped(db, db.get(Space, space_id)) and rights.operator_powers(account)):
-        suite.refuse_if_space_managed(db, space_id, account)
     try:
         space = rights.check(db, account, space_id, MANAGE)
     except rights.RightsError as exc:
@@ -135,11 +125,9 @@ def bin_listing(account: Account, db: DbSession) -> list[dict[str, Any]]:
     if account.role != OPERATOR:
         query = query.join(Membership, Membership.space_id == Space.id).where(
             Membership.account_id == account.id, Membership.role == MANAGE)
-    connected = suite.connected(db)
-    # The operator sees every space in the bin; one deleted in the directory service says so and comes back there.
+    # The operator sees every space in the bin.
     return [
-        {"id": space.id, "name": space.name, "color": space.color, "deleted_at": space.deleted_at.isoformat(),
-         "in_suite": bool(space.external_id) and connected and space.suite_dropped_at is None}
+        {"id": space.id, "name": space.name, "color": space.color, "deleted_at": space.deleted_at.isoformat()}
         for space in db.scalars(query.order_by(Space.deleted_at.desc()))
     ]
 
@@ -151,9 +139,6 @@ def restore(space_id: SpaceId, account: Account, db: DbSession) -> dict[str, Any
     allowed = account.role == OPERATOR or (membership is not None and membership.role == MANAGE)
     if space is None or space.deleted_at is None or not allowed:
         raise error("not_found", "Not found.", 404)
-    # One the operator put into the trash after the directory service let it go comes back the same way.
-    if not (suite.dropped(db, space) and rights.operator_powers(account)):
-        suite.refuse_if_space_managed(db, space.id)
     space.deleted_at = None
     db.commit()
     return _view(db, account, space)
@@ -163,7 +148,6 @@ def restore(space_id: SpaceId, account: Account, db: DbSession) -> dict[str, Any
 def give_team(
     space_id: SpaceId, team_id: SpaceId, payload: TeamRight, account: Account, db: DbSession
 ) -> dict[str, Any]:
-    suite.refuse_if_space_managed(db, space_id, account)
     try:
         space = rights.check(db, account, space_id, MANAGE)
     except rights.RightsError as exc:
@@ -182,7 +166,6 @@ def give_team(
 
 @router.delete("/{space_id}/teams/{team_id}", summary="Take a team's right in the space away (managers)")
 def take_team(space_id: SpaceId, team_id: SpaceId, account: Account, db: DbSession) -> dict[str, Any]:
-    suite.refuse_if_space_managed(db, space_id, account)
     try:
         space = rights.check(db, account, space_id, MANAGE)
     except rights.RightsError as exc:

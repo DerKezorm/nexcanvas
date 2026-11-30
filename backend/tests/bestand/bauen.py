@@ -293,7 +293,8 @@ def bauen(ziel: Path) -> None:
                                                                  role="read"))
     emil_ich = wer(emil)
     assert emil_ich["sign_in"] == "oidc", emil_ich
-    konten.append({"name": emil_ich["name"], "email": emil_ich["email"], "anbieter": emil_person,
+    konten.append({"name": emil_ich["name"], "email": emil_ich["email"], "email_source": "provider",
+                   "anbieter": emil_person,
                    "fall": "provider only, invited into a space, name from preferred_username"})
 
     # --- Blocked by the operator -----------------------------------------------------------------------------------

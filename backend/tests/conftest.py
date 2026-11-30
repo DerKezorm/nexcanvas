@@ -22,7 +22,7 @@ os.environ["NEXCANVAS_ARGON2_PARALLELISM"] = "1"
 # Never GitHub from a test: port 9 refuses at once.
 os.environ["NEXCANVAS_UPDATE_URL"] = "http://127.0.0.1:9/releases/latest"
 os.environ["NEXCANVAS_SECRET_KEY"] = "test-secret-key-for-the-test-run-only"
-SETUP_CODE = "test-setup-code"
+SETUP_CODE = "test-setup-code-of-the-tests"
 os.environ["NEXCANVAS_SETUP_TOKEN"] = SETUP_CODE
 
 import shutil  # noqa: E402

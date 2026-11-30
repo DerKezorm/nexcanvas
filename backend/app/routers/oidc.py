@@ -3,7 +3,7 @@
 The protocol, who an identity is, the provider list and the button live in the shared module ``vendor/nexoidc``
 (the blueprint "Anmeldung mit OIDC und authentik", the same in every nex app); this router puts nexcanvas around it:
 sessions, the sign-in brake, the password asked again before linking, the second factor, the page a direct link
-asked for (``next``), the coupling to the directory service, and the error answers.
+asked for (``next``), and the error answers.
 
 The return leg is a browser redirect, not an API answer: the provider sends the browser back with GET, and a human
 sees whatever comes out. So every outcome of a callback ends in a redirect: to ``/`` (or the page asked for) with the
@@ -33,16 +33,14 @@ Paths (all below ``/api/oidc``):
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Annotated, Any
-from urllib.parse import quote
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Path, Query, Request, Response
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
@@ -50,6 +48,7 @@ from ..config import get_settings
 from ..db import SessionLocal
 from ..deps import (
     Account,
+    DbSession,
     OperatorAccount,
     client_ip,
     confirm_operator,
@@ -61,25 +60,27 @@ from ..errors import error
 from ..models import SIGN_IN_PASSWORD, SpaceNotice
 from ..models import Account as AccountRow
 from ..security import SESSION_COOKIE, brake, session_account
-from ..services import accounts, logs, suite, totp
+from ..services import accounts, kontenpost, logs, totp
+from ..services.konten_store import KontenStore
 from ..services.landing import safe_next
-from ..services.oidc_store import SqlStore, offered_address, take_address
-from ..vendor.nexoidc import MANAGED_NEXSUITE, OidcError, ProviderInvalid, attempt, authentik, flow, providers
+from ..services.oidc_store import SqlStore, offered_address
+from ..vendor import nexkonten
+from ..vendor.nexkonten import profiles
+from ..vendor.nexoidc import OidcError, ProviderInvalid, authentik, flow, providers
 from ..vendor.nexoidc import accounts as oidc_accounts
 from ..vendor.nexoidc.config import current
-from .auth import PENDING_COOKIE, OperatorConfirmIn, secure_cookie, sign_in
+from .accounts import OperatorConfirmIn
+from .auth import PENDING_COOKIE, _confirmed_without_password, account_view, fail, secure_cookie, sign_in
 
 router = APIRouter(prefix="/api/oidc", tags=["oidc"])
 logger = logging.getLogger("nexcanvas.oidc")
 
-#: Where the sign-in page asks for the code of nexcanvas' own second factor after a provider that is not trusted.
-CODE_STEP = "/login?step=code"
 #: The notice an account gets under "New for you" when the operator unlinked it from a provider.
 NOTICE_UNLINKED = "operator_unlinked"
+#: Where the sign-in page asks for the code of nexcanvas' own second factor after a provider that is not trusted.
+CODE_STEP = "/login?step=code"
 #: Codes that cost nothing to produce (a forged return, a braked sender): they do not count against the sender.
 FREE_REFUSALS = ("oidc_state_mismatch", "too_many_attempts", "oidc_not_configured")
-#: How long a sign-in waits for the directory fetch for a person not here yet; a fetch gives up after 10 s.
-SYNC_WAIT_SECONDS = 12.0
 #: The page a direct link asked for travels next to the attempt (the module's cookie knows nothing of it), at the same
 #: path and for as long; it is checked by ``safe_next`` going in and coming back.
 NEXT_COOKIE = "nexcanvas_oidc_next"
@@ -161,19 +162,6 @@ def _form_error(exc: ProviderInvalid) -> Exception:
     return error(exc.code, exc.message, 422, field=exc.field)
 
 
-def _refused_as(code: str, cookie: str | None, request: Request, landing: str | None) -> RedirectResponse:
-    """A refusal with one of nexcanvas' own codes (the coupling: ``managed_by_suite``, ``suite_no_account``): the
-    module's way back with its cookie handling, the code of the app in the address."""
-    target = flow.refused(OidcError("oidc_link_mismatch" if code == "managed_by_suite" else "oidc_no_account", code),
-                          cookie)
-    page = target.location.split("?", 1)[0]
-    return _redirect(flow.Redirect(f"{page}?error={code}", target.cookie), request, landing=landing)
-
-
-def _coupled(s: SqlStore) -> bool:
-    return suite.connected(s.db) or providers.coupled(s)
-
-
 # --- The provider list -------------------------------------------------------------------------------------------
 
 
@@ -187,8 +175,7 @@ def public_providers() -> list[dict[str, str]]:
 @router.get("/admin/providers", summary="The provider list for the operator (never a secret)")
 def admin_providers(_operator: OperatorAccount, request: Request) -> list[dict[str, Any]]:
     with store() as s:
-        coupled = providers.coupled(s)
-        return [providers.admin_view(entry, _base(request), len(s.links_of_provider(entry.id)), coupled=coupled)
+        return [providers.admin_view(entry, _base(request), len(s.links_of_provider(entry.id)))
                 for entry in s.list_providers()]
 
 
@@ -255,6 +242,16 @@ def remove_provider(provider_id: Annotated[int, Path(ge=1)], operator: OperatorA
 # --- Start and return --------------------------------------------------------------------------------------------
 
 
+def ask_again(url: str) -> str:
+    """The provider's address with ``prompt=login`` and ``max_age=0`` (OpenID Connect Core 3.1.2.1): a fresh sign-in,
+    not the provider's running session. The shared module builds the address; the app only adds to its query."""
+    parts = urlsplit(url)
+    query = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True)
+             if key not in ("prompt", "max_age")]
+    query += [("prompt", "login"), ("max_age", "0")]
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
 def _brake_key(request: Request) -> str:
     return "oidc:" + client_ip(request)
 
@@ -266,6 +263,9 @@ async def start(
     invite: Annotated[str | None, Query(max_length=64, pattern=r"^[A-Za-z0-9_-]+$")] = None,
     # No length rule here: a ``next`` too long or not one of ours is dropped by ``safe_next``, never a JSON refusal.
     next_path: Annotated[str | None, Query(alias="next")] = None,
+    # The operator signs in again for an operator act (``deps.confirm_operator``): the provider is asked to ask for
+    # the credentials again instead of passing a running session through.
+    fresh: bool = False,
 ) -> RedirectResponse:
     # Public: this is the sign-in button. Failures land on the sign-in page with a code. ``next`` is the page the
     # button was pressed for (a direct link); only a page of nexcanvas' own goes along.
@@ -277,6 +277,8 @@ async def start(
             target = await flow.begin(s, slug, request_base=_base(request), invite=invite)
         except OidcError as exc:
             return _redirect(flow.refused(exc, None), request, landing=landing)
+    if fresh:
+        target = replace(target, location=ask_again(target.location))
     response = _redirect(target, request)
     cookie = target.cookie
     if landing:
@@ -289,15 +291,6 @@ async def start(
     return response
 
 
-async def _directory_once(subject: str) -> None:
-    """A person made in the directory service a moment ago: the directory once, off the event loop and not waited on for
-    longer than a fetch may take."""
-    try:
-        await asyncio.wait_for(run_in_threadpool(suite.sync_for_unknown, subject), SYNC_WAIT_SECONDS)
-    except TimeoutError:
-        logger.info("Directory fetch for a new person took too long; the sign-in goes on without it")
-
-
 async def _returned(slug: str, request: Request) -> RedirectResponse:
     """The return from the provider. The order is the module's: the provider's own error, our cookie and state, the
     single use of the state, then the provider; nothing is written before all that passed."""
@@ -308,37 +301,13 @@ async def _returned(slug: str, request: Request) -> RedirectResponse:
         try:
             if brake.wait_seconds(key):
                 raise OidcError("too_many_attempts", "sender is braked")
-            started = attempt.read(cookie)
-            if started is not None and started.purpose == attempt.LINK and _coupled(s):
-                # Started before connecting and come back after: no link while the directory service keeps who is who.
-                # Said before the provider is asked: the own entries are set aside now.
-                logger.warning("OIDC linking refused: connected to nexsuite meanwhile")
-                return _refused_as("managed_by_suite", cookie, request, None)
             arrival = await flow.finish(s, slug, cookie=cookie, params=dict(request.query_params))
             if arrival.started.purpose == "link":
-                if suite.connected(s.db) or arrival.provider.managed == MANAGED_NEXSUITE:
-                    # Started before connecting and come back after: no link while the directory service keeps who is
-                    # who.
-                    logger.warning("OIDC linking refused: connected to nexsuite meanwhile")
-                    return _refused_as("managed_by_suite", cookie, request, None)
                 current_account = session_account(s.db, request.cookies.get(SESSION_COOKIE))
                 oidc_accounts.link(s, arrival, current_account.id if current_account else None)
                 brake.succeeded(key)
                 return _redirect(flow.arrived(arrival, flow.linked_page(arrival.provider.slug)), request)
-            coupled_entry = arrival.provider.managed == MANAGED_NEXSUITE
-            if coupled_entry and s.find_link(arrival.provider.id, arrival.identity.subject) is None:
-                # A person made in the directory service a moment ago: the directory once, which links its new account.
-                await _directory_once(arrival.identity.subject)
-                s.db.expire_all()
-            try:
-                signed = oidc_accounts.sign_in(s, arrival)
-            except OidcError as exc:
-                if coupled_entry and exc.code == "oidc_no_account":
-                    # Connected, accounts come from the directory service, found by the person only; never by an
-                    # address.
-                    logger.warning("OIDC sign-in refused: nexsuite gives this app no account for the person")
-                    return _refused_as("suite_no_account", cookie, request, landing)
-                raise
+            signed = oidc_accounts.sign_in(s, arrival)
         except OidcError as exc:
             if exc.code not in FREE_REFUSALS:
                 brake.failed(key)
@@ -360,7 +329,7 @@ async def _returned(slug: str, request: Request) -> RedirectResponse:
         # The module logged the sign-in with its provider already; ``sign_in`` adds nexcanvas' own line, the session
         # and the browser's language for mails.
         # A provider that checks the second factor itself has checked it: this sign-in is not sent to set one up.
-        sign_in(s.db, request, response, row, provider_checked=arrival.provider.trusts_second_factor)
+        sign_in(s.db, request, response, row, provider_checked=arrival.provider.trusts_second_factor, tell=True)
         return response
 
 
@@ -400,9 +369,6 @@ async def link_start(
         wait = brake.wait_seconds(_brake_key(request))
         if wait:
             raise error("too_many_attempts", "Too many attempts. Try again later.", 429, retry_after=wait)
-        if _coupled(s):
-            # Connected, the provider is the directory service and the link is the person: nothing to link here.
-            raise error("managed_by_suite", "This is kept in nexsuite now.", 409)
         if row.sign_in != SIGN_IN_PASSWORD:
             raise error("oidc_only_account", "This account has no password; it signs in through a provider.", 409)
         reauth_guard(request, row)
@@ -424,10 +390,6 @@ async def link_start(
 @router.delete("/{slug}/link", status_code=204, summary="Unlink the own account from a provider")
 def unlink(slug: Annotated[str, Path(max_length=40)], account: Account) -> None:
     with store() as s:
-        if _coupled(s):
-            # Connected, the link is the person in the directory service; unlinked, the next sync would make a second
-            # account.
-            raise error("managed_by_suite", "This is kept in nexsuite now.", 409)
         entry = s.provider_by_slug(slug)
         if entry is None:
             raise error("oidc_not_configured", "This provider is not set up.", 404)
@@ -437,28 +399,39 @@ def unlink(slug: Annotated[str, Path(max_length=40)], account: Account) -> None:
             raise error(exc.code, exc.message, 409) from exc
 
 
+class TakeAddressIn(BaseModel):
+    #: The own password (an account without one: a fresh sign-in at its provider).
+    password: str = Field(default="", max_length=200)
+
+
 @router.post("/me/address", summary="Take the address a provider knows the own account by")
-def take_offered_address(account: Account) -> dict[str, str]:
-    with store() as s:
-        row = s.db.get(AccountRow, account.id)
-        assert row is not None
-        offer = offered_address(s.db, row)
-        if not offer:
-            raise error("no_offer", "There is no address to take.", 409)
-        if not take_address(s.db, row, offer):
-            raise error("email_taken", "Another account has this address.", 409)
-        s.db.commit()
-        logger.info("Account took its provider's address name=%s", row.name)
-        return {"email": row.email}
+def take_offered_address(
+    request: Request, account: Account, db: DbSession, payload: TakeAddressIn | None = None
+) -> dict[str, Any]:
+    """A change of address through the shared module (``profiles.take_offered_email``): with the own password, and
+    with a mail server the address waits for its link."""
+    row = db.get(AccountRow, account.id)
+    assert row is not None
+    store = KontenStore(db)
+    if not offered_address(db, row):
+        raise error("no_offer", "There is no address to take.", 409)
+    try:
+        fresh = _confirmed_without_password(request, db, row)
+        changed = profiles.take_offered_email(store, row.id, password=payload.password if payload else "",
+                                              actor_confirmed=fresh, mail=kontenpost.can_mail(db))
+    except nexkonten.AccountError as exc:
+        db.rollback()
+        raise fail(exc) from exc
+    kontenpost.queue(db, changed.mail)
+    kontenpost.queue(db, changed.notice)
+    logger.info("Account took its provider's address name=%s", row.name)
+    db.refresh(row)
+    return account_view(row, db)
 
 
 @router.delete("/me/address", status_code=204, summary="Do not offer the provider's address any more")
-def decline_offered_address(account: Account) -> None:
-    with store() as s:
-        row = s.db.get(AccountRow, account.id)
-        assert row is not None
-        row.provider_email_off = row.provider_email
-        s.db.commit()
+def decline_offered_address(account: Account, db: DbSession) -> None:
+    profiles.dismiss_offered_email(KontenStore(db), account.id)
 
 
 @router.delete("/admin/accounts/{account_id}/links/{provider_id}", status_code=204,
@@ -475,8 +448,6 @@ def operator_unlink(
         entry = s.get_provider(provider_id)
         if s.db.get(AccountRow, account_id) is None or entry is None:
             raise error("not_found", "Not found.", 404)
-        if _coupled(s):
-            raise error("managed_by_suite", "This is kept in nexsuite now.", 409)
         try:
             removed = oidc_accounts.unlink(s, account_id, provider_id)
         except OidcError as exc:
@@ -497,7 +468,6 @@ def operator_unlink(
 @router.post("/authentik/setup", summary="Set up provider and application in authentik with a one-time token")
 async def authentik_setup(payload: SetupIn, operator: OperatorAccount, request: Request) -> dict[str, Any]:
     # Always 200 with the steps that ran, a failed one included: the page says why in the operator's language.
-    # Coupled, the module touches nothing and says so (reason ``coupled``); the page locks the card as well.
     logger.info("authentik setup started by=%s", operator.name)
     with store() as s:
         result = await authentik.setup(
@@ -515,9 +485,7 @@ def authentik_address(_operator: OperatorAccount, request: Request) -> dict[str,
 
 @router.post("/authentik/address", summary="Save the public address, asking first when it changes what authentik knows")
 def authentik_save_address(payload: AddressIn, operator: OperatorAccount, request: Request) -> dict[str, Any]:
-    # Kept in the directory service while connected, as in the settings (``PUT /api/settings``).
     with store() as s:
-        suite.refuse_if_managed(s.db)
         try:
             view = authentik.save_public_url(s, payload.public_url, _base(request), confirm=payload.confirm)
         except ValueError as exc:

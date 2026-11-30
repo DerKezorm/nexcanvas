@@ -42,6 +42,9 @@ class NoticeView:
     actor: str
     subject: str
     created_at: datetime
+    #: The accounts behind ``actor`` and ``subject`` (the names are theirs of now): a username can change.
+    actor_id: int | None = None
+    subject_id: int | None = None
 
 
 def invite(db: Session, space: Space, target: Account | None, role: str, by: Account) -> None:
@@ -69,13 +72,14 @@ def invite(db: Session, space: Space, target: Account | None, role: str, by: Acc
 
 
 def tell(db: Session, space: Space, kind: str, actor: Account, subject: str, role: str = "",
-         also: tuple[int, ...] = ()) -> None:
-    """A notice about what the operator did, for every member of the space and for ``also`` (the account concerned)."""
+         also: tuple[int, ...] = (), *, subject_id: int | None = None) -> None:
+    """A notice about what the operator did, for every member of the space and for ``also`` (the account concerned,
+    ``subject_id``; ``subject`` its name now, kept as text for when it is gone)."""
     members = set(db.scalars(select(Membership.account_id).where(Membership.space_id == space.id)))
     members |= rights.team_members_of(db, space.id)
     for account_id in (members | set(also)) - {actor.id}:
         db.add(SpaceNotice(account_id=account_id, space_id=space.id, space_name=space.name, kind=kind, role=role,
-                           actor=actor.name, actor_id=actor.id, subject=subject))
+                           actor=actor.name, actor_id=actor.id, subject=subject, subject_id=subject_id))
 
 
 def open_for(db: Session, account_id: int) -> list[NoticeView]:
@@ -85,11 +89,24 @@ def open_for(db: Session, account_id: int) -> list[NoticeView]:
         .where(SpaceNotice.account_id == account_id, SpaceNotice.done_at.is_(None), SpaceNotice.created_at > since)
         .order_by(SpaceNotice.created_at.desc(), SpaceNotice.id.desc())
     )
+    rows = list(rows)
+    names = _names_now(db, {row.actor_id for row in rows} | {row.subject_id for row in rows})
     return [
-        NoticeView(id=row.id, kind=row.kind, space=row.space_name, role=row.role, actor=row.actor,
-                   subject=row.subject, created_at=row.created_at)
+        NoticeView(id=row.id, kind=row.kind, space=row.space_name, role=row.role,
+                   actor=names.get(row.actor_id, row.actor) if row.actor_id else row.actor,
+                   subject=names.get(row.subject_id, row.subject) if row.subject_id else row.subject,
+                   created_at=row.created_at, actor_id=row.actor_id, subject_id=row.subject_id)
         for row in rows
     ]
+
+
+def _names_now(db: Session, ids: set[int | None]) -> dict[int | None, str]:
+    """The usernames of now of the accounts a notice names: a notice from before a rename shows the new name. An
+    account gone for good is not found, and the notice keeps the name it stored."""
+    wanted = [account_id for account_id in ids if account_id is not None]
+    if not wanted:
+        return {}
+    return {row.id: row.name for row in db.scalars(select(Account).where(Account.id.in_(wanted)))}
 
 
 def _own(db: Session, account: Account, notice_id: int) -> SpaceNotice:

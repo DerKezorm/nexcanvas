@@ -28,6 +28,7 @@ from sqlalchemy import (
     UniqueConstraint,
     event,
     false,
+    true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
@@ -68,6 +69,8 @@ class Setting(Base):
 OPERATOR = "operator"
 MEMBER = "member"
 ROLES = (OPERATOR, MEMBER)
+#: Days a deleted account can be brought back (the shared account module, ``manage.DELETE_DAYS``).
+DELETE_GRACE_DAYS = 30
 
 SIGN_IN_PASSWORD = "password"
 SIGN_IN_OIDC = "oidc"
@@ -89,12 +92,11 @@ class Space(Base):
     name: Mapped[str] = mapped_column(String(80))
     color: Mapped[str] = mapped_column(String(16), default="#ff8a70")
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
-    #: The space's id in the directory service while nexcanvas is connected to it; its rights come from there then.
+    #: Left from the coupling to the directory service (gone since the module pass): kept as it was, never read.
     external_id: Mapped[str] = mapped_column(String(40), default="")
     #: Set when a manager deleted the space; it lies in the bin with its boards for 30 days.
     deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
-    #: While connected: since when the directory service no longer gives this app the space (its tick taken away, or
-    #: deleted there after that). Its boards stay, only the operator sees it, marked, and may put it into the trash.
+    #: Left from the coupling to the directory service: kept, never read.
     suite_dropped_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
 
@@ -113,7 +115,15 @@ class Account(Base):
     sign_in: Mapped[str] = mapped_column(String(16), default=SIGN_IN_PASSWORD)
     #: Argon2id. Empty for accounts that sign in through OIDC only.
     password_hash: Mapped[str] = mapped_column(String(255), default="")
+    #: When the password was set last (the box Password, the shared account module); None: before this was kept.
+    password_changed_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     email: Mapped[str] = mapped_column(String(255), default="")
+    #: The address **counts** (signing in, a forgotten password, notices; the shared account module). Every address
+    #: of 0.10.0 counts, also one taken over from a provider.
+    email_confirmed: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    #: Somebody opened a link mailed to the address (a confirmation link). 0.10.0 mailed none; the first start of the
+    #: module pass marks every address that counts (E23, ``services/konten_wanderung``).
+    email_proven: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     #: Where ``email`` came from: "" (an invitation, the directory service, or from before this was kept) or
     #: ``provider`` (a sign-in provider's address). An address from a provider goes with the account's last link (the
     #: shared sign-in module). ``server_default`` on this and the next two: 0.3 does not know the columns and still
@@ -124,20 +134,16 @@ class Account(Base):
     #: account said "don't ask again" to.
     provider_email: Mapped[str] = mapped_column(String(255), default="", server_default="")
     provider_email_off: Mapped[str] = mapped_column(String(255), default="", server_default="")
+    #: The name of the provider whose address is offered, as on its button (``offered_email_provider``).
+    provider_email_from: Mapped[str] = mapped_column(String(80), default="", server_default="")
     #: Before the sign-in provider list: the subject of the one provider of the settings, which became a link of the
-    #: entry ``oidc`` (``oidc_links``) and stays readable for one version as the way back. While connected to the
-    #: directory service it holds the account's person there (``services/suite.py``), mirrored into the links of the
-    #: coupled entry.
+    #: entry ``oidc`` (``oidc_links``) and stays readable as the way back.
     oidc_subject: Mapped[str] = mapped_column(String(255), default="")
     #: The interface language chosen in the account menu; empty: the browser's.
     language: Mapped[str] = mapped_column(String(16), default="")
-    #: The person in the directory service this account belongs to (while connected) or belonged to before the last
-    #: disconnect: connecting again to the same directory service suggests that person, so an account the directory
-    #: service once brought is not made a second time. Empty for an account left out when connecting.
+    #: Left from the coupling to the directory service: kept, never read.
     suite_person: Mapped[str] = mapped_column(String(64), default="")
-    #: While connected: the account's own link to a provider from before (authentik, Forgejo …), kept out of
-    #: ``oidc_subject`` so its subject can never pass for a person in the directory service (``3`` there is somebody
-    #: else); given back on disconnecting.
+    #: Left from the coupling to the directory service: kept, never read.
     oidc_subject_local: Mapped[str] = mapped_column(String(255), default="")
     #: The browser's language at the last sign-in (``de``, ``en``): what a mail to the account is written in while
     #: ``language`` is empty.
@@ -146,17 +152,36 @@ class Account(Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
-    #: Set when the directory service blocked the person (or does not know it any more): no sign-in, sessions end at
-    #: once.
+    #: Set when the operator blocked the account: no sign-in, sessions end at once.
     blocked_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    #: Set when the operator deleted the account. It counts as blocked; for 30 days the operator can bring it back,
+    #: then it goes for good (the shared account module, ``manage``).
+    deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    #: The password was set through a reset link of the operator: the account hears so at its next sign-in.
+    password_reset_notice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     #: The second factor (``services/totp.py``): the seed encrypted with the server secret, empty while off; the
     #: recovery codes as a JSON list of SHA-256 hashes; the time step of the last code taken (no replay).
     totp_secret_enc: Mapped[str] = mapped_column(Text, default="")
     totp_recovery: Mapped[str] = mapped_column(Text, default="")
     totp_last_step: Mapped[int] = mapped_column(Integer, default=0)
+    #: An authenticator being set up (the shared account module): its seed sealed in a context of its own, waiting
+    #: ten minutes for its first code; it survives a restart. Never a factor while it waits.
+    totp_pending: Mapped[str] = mapped_column(Text, default="", server_default="")
+    totp_pending_until: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     #: The profile picture (``services/avatars.py``): a square WebP drawn anew, loaded only when asked for.
     avatar: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)
     avatar_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    #: "" for a picture the person set (and every picture of 0.10.0), ``provider`` for one taken from a provider.
+    avatar_source: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    #: The random user handle of the account's passkeys (WebAuthn), made with the first passkey and kept.
+    passkey_handle: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    #: "A mail at a new sign-in" (on from the start): a browser that never signed in as the account before.
+    new_sign_in_mail: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    #: The password was set through a link: where it came from (``self``, ``operator``, ``server``), "" for none.
+    new_password_origin: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    #: Light, dark or as the system (``light``, ``dark``, ``system``; "" chose nothing yet), kept at the account on
+    #: every device; the first load takes the browser's value of before once (``profiles.adopt_theme``).
+    theme: Mapped[str] = mapped_column(String(16), default="", server_default="")
     #: The account's own preferences (snapping, dots on the board, start page); only what it chose.
     preferences: Mapped[Any] = mapped_column(JSON, nullable=True)
     #: What the device cookies of this account are signed with (``security.device_token``): random per account, so
@@ -164,8 +189,7 @@ class Account(Base):
     #: password, a block or unblock, "sign out everywhere" and a reset second factor, so no browser from before counts
     #: as known any more. Empty (accounts from before it existed): no device is known until the next sign-in.
     device_key: Mapped[str] = mapped_column(String(64), default="")
-    #: The last "signed out everywhere" the directory service reported for the person: a new moment forgets the known
-    #: browsers.
+    #: Left from the coupling to the directory service: kept, never read.
     suite_signed_out: Mapped[str] = mapped_column(String(64), default="")
     #: Not stored. Set on the account an API token acts as when the token may see only some spaces.
     key_spaces: ClassVar[frozenset[int] | None] = None
@@ -174,6 +198,10 @@ class Account(Base):
     via_key: ClassVar[bool] = False
     #: Not stored. True on the account of a session that came through a provider which checks the second factor.
     provider_checked: ClassVar[bool] = False
+
+    @property
+    def shown_name(self) -> str:
+        return self.display_name or self.name
 
 
 def new_device_key() -> str:
@@ -188,9 +216,10 @@ def _first_device_key(_mapper: Any, _connection: Any, target: Account) -> None:
 
 @event.listens_for(Account.password_hash, "set")
 @event.listens_for(Account.blocked_at, "set")
+@event.listens_for(Account.deleted_at, "set")
 def _forget_devices(target: Account, value: Any, old: Any, _initiator: Any) -> None:
     """A new password, a block or an unblock: the browsers known before are not known any more, whatever the way it
-    happens (here, by the operator, or from the directory service)."""
+    happens (here or by the operator)."""
     if value != old:
         target.device_key = new_device_key()
 
@@ -211,6 +240,16 @@ class AuthSession(Base):
     #: This sign-in came through a provider that checks the second factor itself (the entry's switch was on): the
     #: operator's "second factor required" does not force a setup for this session, whatever the account is.
     provider_checked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    #: The id the list "Signed-in devices" names the session by (the token's hash never leaves the server). Sessions of
+    #: 0.10.0 get one at the first start (``services/konten_wanderung``).
+    uid: Mapped[str | None] = mapped_column(String(32), nullable=True, unique=True, index=True)
+    #: "Stay signed in": 30 days from the last use, sliding; without it the session ends with the browser and lives
+    #: at most 12 hours. Sessions of 0.10.0 were all remembered (30 days).
+    remember: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    #: ``full``, or ``setup``: the session may only set up the second factor the operator requires (15 minutes).
+    stage: Mapped[str] = mapped_column(String(8), default="full", server_default="full")
+    #: ``browser``; ``waiting`` a sign-in that waits for its second factor (the shared account module's kinds).
+    kind: Mapped[str] = mapped_column(String(8), default="browser", server_default="browser")
 
 
 class OidcProvider(Base):
@@ -333,9 +372,30 @@ class Invite(Base):
     #: The right in the space; empty for an invitation into nexcanvas only.
     space_role: Mapped[str] = mapped_column(String(16), default="")
     email: Mapped[str] = mapped_column(String(255), default="")
+    #: What the one who invited gave as the display name (the form shows it); invitations of 0.10.0 have none.
+    display_name: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    #: The link went by mail to ``email``: whoever comes through it proved the address.
+    mailed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_by: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class PasswordReset(Base):
+    """A link for a new password: "Forgot your password?" by mail, the operator's link under Accounts, or the
+    emergency command. The person sets the new password themselves. Only the hash of the token is stored; used once,
+    then gone; one per account."""
+
+    __tablename__ = "password_resets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    #: ``self`` ("Forgot your password?"), ``operator`` (under Accounts) or ``server`` (the emergency command).
+    origin: Mapped[str] = mapped_column(String(16), default="operator", server_default="operator")
 
 
 class SpaceNotice(Base):
@@ -352,9 +412,14 @@ class SpaceNotice(Base):
     #: a space, ``operator_unlinked`` (it took the account's link to the provider named in ``subject``, routers/oidc).
     kind: Mapped[str] = mapped_column(String(24))
     role: Mapped[str] = mapped_column(String(16), default="")
+    #: Who did it: the account (``actor_id``), shown by its name of now; ``actor`` is the name it had then, shown only
+    #: when the account is gone.
     actor: Mapped[str] = mapped_column(String(64), default="")
     actor_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
+    #: Whom it concerns (``operator_*``): the account (``subject_id``) by its name of now, ``subject`` the name it had
+    #: then; for ``operator_unlinked`` ``subject`` is the provider's name and ``subject_id`` stays empty.
     subject: Mapped[str] = mapped_column(String(64), default="")
+    subject_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     done_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
@@ -372,8 +437,10 @@ class Board(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
-    #: Who changed it last, as a name (kept when the account goes).
+    #: Who changed it last: the account (``updated_by_id``), shown by its name of now; ``updated_by`` is the name it
+    #: had then, kept for an account that is gone.
     updated_by: Mapped[str] = mapped_column(String(64), default="")
+    updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     state: Mapped[bytes] = mapped_column(LargeBinary, default=b"", deferred=True)
     folded_seq: Mapped[int] = mapped_column(Integer, default=0)
@@ -403,8 +470,11 @@ class BoardVersion(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     board_id: Mapped[str] = mapped_column(ForeignKey("boards.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
-    #: The names of who changed the board since the version before.
+    #: Who changed the board since the version before: the accounts (``authors_by_id``, a JSON list of
+    #: ``{"id", "name"}`` with the name they had then), shown by their names of now; ``authors`` the names as text, as
+    #: 0.10.0 kept them (versions of before that name nobody here any more stay text only).
     authors: Mapped[str] = mapped_column(String(500), default="")
+    authors_by_id: Mapped[Any] = mapped_column(JSON, nullable=True)
     state: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
     item_count: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -543,6 +613,7 @@ __all__ = [
     "Invite",
     "Media",
     "Membership",
+    "PasswordReset",
     "Setting",
     "ShapePackage",
     "Share",

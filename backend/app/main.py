@@ -21,27 +21,47 @@ from .config import get_settings
 from .db import SessionLocal, init_db
 from .errors import detail
 from .middleware import ForwardedProtoMiddleware, GuardMiddleware, RequestContextMiddleware, unhandled_error
-from .routers import about, apitokens, auth, boards, health, media, members, oidc, shapes, shares, spaces, templates
+from .routers import (
+    about,
+    accounts,
+    apitokens,
+    auth,
+    boards,
+    health,
+    media,
+    members,
+    oidc,
+    passkeys,
+    resets,
+    server_mail,
+    server_signin,
+    shapes,
+    shares,
+    spaces,
+    templates,
+)
 from .routers import avatars as avatars_router
 from .routers import backups as backups_router
 from .routers import directory as directory_router
 from .routers import locales as locales_router
 from .routers import logs as logs_router
 from .routers import settings as settings_router
-from .routers import suite as suite_router
 from .routers import totp as totp_router
 from .routers import v1 as v1_router
 from .security import HashingBusy, purge_sessions
-from .services import accounts, backups, cleanup, locales, logs, oidc_store, settings_service, totp
+from .services import backups, cleanup, locales, logs, oidc_store, post_store, settings_service, totp
 from .services import boards as boards_service
-from .vendor import nexoidc
+from .services.konten_store import KontenStore
+from .vendor import nexkonten, nexoidc
+from .vendor.nexkonten import factor as konten_factor
+from .vendor.nexkonten import setup as konten_setup
 
 logger = logging.getLogger("nexcanvas")
 
 ROUTERS = [
-    health, about, locales_router, logs_router, auth, totp_router, oidc, members, settings_router, backups_router,
-    avatars_router, spaces, directory_router, suite_router, boards, media, shares, shapes, templates, apitokens,
-    v1_router,
+    health, about, locales_router, logs_router, auth, accounts, resets, passkeys, totp_router, oidc, members,
+    settings_router, server_signin, server_mail, backups_router, avatars_router, spaces, directory_router, boards,
+    media, shares, shapes, templates, apitokens, v1_router,
 ]
 
 
@@ -58,30 +78,25 @@ def _write_log_mode(mode: str, until: datetime | None) -> None:
         settings_service.save(db, {"log_mode": mode, "log_mode_until": until.isoformat() if until else None})
 
 
-async def _suite_forever(stop: asyncio.Event) -> None:
-    """Connected to the directory service: fetch the directory once a minute, whatever the notices did."""
-    from .services import suite
-
-    while not stop.is_set():
-        try:
-            await asyncio.to_thread(suite.run_forever_sync)
-        except Exception:
-            logger.exception("Fetching the directory from nexsuite failed")
-        try:
-            await asyncio.wait_for(stop.wait(), 60)
-        except TimeoutError:
-            continue
-
-
 async def _sweep_forever(stop: asyncio.Event) -> None:
     """Enrolments and sign-ins waiting for their second factor run out; what ran out goes from memory, ended
     sessions from the database once an hour (they stayed until someone showed them again)."""
     rounds = 0
     while not stop.is_set():
         totp.sweep()
+        # System mail waiting in the outbox goes out (the shared post module), in a thread: SMTP blocks.
+        try:
+            await asyncio.to_thread(post_store.run_due)
+        except Exception:
+            logger.exception("Outbox round failed")
         if rounds % 60 == 0:
             with SessionLocal() as db:
                 purge_sessions(db)
+                # Accounts deleted more than 30 days ago go for good (the shared account module); names stay reserved.
+                try:
+                    nexkonten.manage.purge_due(KontenStore(db))
+                except Exception:
+                    logger.exception("Purging deleted accounts failed")
         rounds += 1
         try:
             await asyncio.wait_for(stop.wait(), 60)
@@ -120,10 +135,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         tasks.append(asyncio.create_task(backups.run_forever(stop)))
         tasks.append(asyncio.create_task(cleanup.run_forever(stop)))
         tasks.append(asyncio.create_task(_sweep_forever(stop)))
-        tasks.append(asyncio.create_task(_suite_forever(stop)))
     logger.info("nexcanvas %s started", __version__)
     with SessionLocal() as db:
-        accounts.announce_setup_code(db)
+        konten_setup.announce_setup(KontenStore(db))
+    # NEXCANVAS_SECOND_FACTOR_OFF: a warning in the log while the emergency hammer holds.
+    konten_factor.announce_switched_off()
     try:
         yield
     finally:

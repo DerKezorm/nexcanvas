@@ -21,12 +21,7 @@ from app.models import Account, Invite, Media, utcnow
 from app.security import DEVICE_COOKIE, MAX_FAILURES, brake, device_token, hash_password
 from app.services import apitokens, media, media_store, settings_service
 
-from . import test_suite
 from .conftest import PASSWORD, make_account, new_client
-from .test_suite import FakeSuite, connect
-
-fake = test_suite.fake
-world = test_suite.world
 
 NEW_PASSWORD = "another long password"
 
@@ -168,9 +163,11 @@ def test_a5_a_stranger_guessing_that_very_name_does_not_keep_its_known_browser_o
         make_account(name)
     own = _known(name)
     brake.forget()
-    assert 429 in _spray_name(name)
+    # konten 0.3.10: once the name's count waits, every guess is answered like a wrong password (401), never 429.
+    assert set(_spray_name(name)) == {401}
     without = _browser().post("/api/auth/login", json={"name": name, "password": PASSWORD})
-    assert without.status_code == 429, "without the cookie the sender waits"
+    assert without.status_code == 401, "without the cookie even the right password is held, answered as wrong"
+    assert without.json()["detail"]["code"] == "wrong_credentials"
     assert own.post("/api/auth/login", json={"name": name, "password": PASSWORD}).status_code == 200
 
 
@@ -243,8 +240,11 @@ def test_a5_what_the_operator_does_to_an_account_forgets_its_browsers(client: Te
         for path in ("block", "unblock"):
             assert client.post(f"/api/accounts/{anna.id}/{path}", json=confirm).status_code == 204
     elif way == "password":
-        answer = client.put(f"/api/accounts/{anna.id}/password", json={**confirm, "password": PASSWORD})
-        assert answer.status_code == 204
+        # Since the shared account module the operator makes a link and the person sets the password.
+        made = client.post(f"/api/accounts/{anna.id}/reset-link", json=confirm)
+        assert made.status_code == 201
+        token = made.json()["link"].rsplit("/", 1)[1]
+        assert client.post(f"/api/reset/{token}", json={"password": PASSWORD}).status_code == 204
     elif way == "sign-out":
         assert client.post(f"/api/accounts/{anna.id}/sign-out").status_code == 204
     else:
@@ -274,6 +274,17 @@ def test_a5_a_new_account_under_the_id_of_a_deleted_one_knows_none_of_its_browse
     browser = _known("zoe")
     deleted = client.request("DELETE", f"/api/accounts/{gone.id}", json={"current_password": PASSWORD})
     assert deleted.status_code == 204
+    # Gone for good after 30 days (the shared account module): only then is the id free again.
+    from app.services.konten_store import KontenStore
+    from app.vendor import nexkonten
+
+    with SessionLocal() as db:
+        row = db.get(Account, gone.id)
+        assert row is not None and row.deleted_at is not None
+        row.deleted_at = utcnow() - timedelta(days=31)
+        db.commit()
+    with SessionLocal() as db:
+        assert len(nexkonten.manage.purge_due(KontenStore(db))) == 1
     after = make_account("zora")
     assert after.id == gone.id, "SQLite gives the id of the deleted last account again"
     assert _passes(browser, "zora") == 429
@@ -294,26 +305,6 @@ def test_a5_any_way_a_password_or_block_changes_forgets_the_browsers(client: Tes
                 row.blocked_at = None
             db.commit()
         assert _passes(browser, "anna") == 429, change
-
-
-def test_a5_signed_out_everywhere_in_nexsuite_forgets_the_browsers_once_per_moment(
-    client: TestClient, operator: Account, world: dict, fake: FakeSuite
-) -> None:
-    """The emergency account (the operator here) keeps its password while connected: a browser known before the directory service
-    signed the person out everywhere would otherwise still pass the lock and the brake per sender."""
-    connect(client, world, operator)
-    browser = _known("tester")
-    before = _row("tester").device_key
-    fake.people["1"]["signed_out"] = (utcnow() - timedelta(hours=1)).isoformat()
-    assert client.post("/api/suite/sync").status_code == 200
-    after = _row("tester").device_key
-    assert after != before
-    assert _passes(browser, "tester") == 429
-    # The same moment again changes nothing: a browser known since stays known.
-    again = _known("tester")
-    assert client.post("/api/suite/sync").status_code == 200
-    assert _row("tester").device_key == after
-    assert _passes(again, "tester") == 200
 
 
 def test_a5_an_account_from_before_the_device_key_gets_one_at_its_next_sign_in(client: TestClient,
@@ -511,19 +502,6 @@ def test_d3_a_lead_changes_the_team_only_when_the_operator_allows_it(client: Tes
         assert lead.put("/api/settings", json={"team_leads_edit": False}).status_code == 403
 
 
-def test_d3_while_connected_nexsuite_keeps_the_teams_and_the_switch(client: TestClient, operator: Account,
-                                                                      world: dict, fake: FakeSuite) -> None:
-    assert client.put("/api/settings", json={"team_leads_edit": True}).status_code == 200
-    connect(client, world, operator)
-    refused = client.put("/api/settings", json={"team_leads_edit": False})
-    assert refused.status_code == 409 and _code(refused) == "managed_by_suite"
-    assert client.get("/api/auth/me").json()["may_edit_led_teams"] is False
-    with new_client(world["anna"]) as lead:
-        assert lead.get("/api/auth/me").json()["may_edit_led_teams"] is False
-        refused = lead.patch(f"/api/teams/{world['team']}", json={"members": [world["anna"].id]})
-        assert refused.status_code == 409 and _code(refused) == "managed_by_suite"
-
-
 def test_d3_an_installation_from_before_starts_with_the_switch_off(client: TestClient, operator: Account) -> None:
     """Nothing is stored for it in an existing installation: the default answers, and it is off."""
     with SessionLocal() as db:
@@ -542,7 +520,8 @@ def test_a16_a_blocked_account_hears_so_only_after_its_right_password(client: Te
     assert _row("anna").failed_logins == 1, "a wrong password counts towards the lock"
     right = _browser("192.0.2.31").post("/api/auth/login", json={"name": "anna", "password": PASSWORD})
     assert right.status_code == 403 and _code(right) == "account_blocked"
-    assert right.json()["detail"]["message"] == "This account is blocked. Ask the operator to unblock it."
+    # The shared account module's sentence (the code stays).
+    assert right.json()["detail"]["message"] == "This account is blocked. Ask the operator."
     assert not right.cookies.get("nexcanvas_session")
     # Locked after guessing, it says nothing more, blocked or not.
     with SessionLocal() as db:

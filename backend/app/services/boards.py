@@ -22,6 +22,7 @@ import re
 import secrets
 import threading
 import unicodedata
+from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
 
@@ -236,7 +237,7 @@ def create(db: Session, account: Account, space_id: int, title: str, content: di
     if len(state) > MAX_STATE:
         raise BoardError("too_large", "This board is too large.", 413)
     board = Board(id=new_id(), space_id=space_id, title=clean_title(title), created_by=account.id,
-                  updated_by=account.name, state=state)
+                  updated_by=account.name, updated_by_id=account.id, state=state)
     _write_picture(board, doc)
     db.add(board)
     db.commit()
@@ -244,20 +245,32 @@ def create(db: Session, account: Account, space_id: int, title: str, content: di
     return board
 
 
-def store_update(db: Session, board_id: str, data: bytes, by: str) -> int:
-    """One update from a browser, kept at once. Returns how many wait to be folded."""
+def store_update(db: Session, board_id: str, data: bytes, by: str, by_id: int | None = None) -> int:
+    """One update from a browser, kept at once. Returns how many wait to be folded. ``by_id`` is the account (its name
+    of now is what the pages show); ``by`` its name now, kept as text for when the account is gone."""
     db.add(BoardUpdate(board_id=board_id, data=data))
     board = db.get(Board, board_id)
     if board is not None:
         board.updated_at = utcnow()
         board.updated_by = by
+        board.updated_by_id = by_id
     db.commit()
     return int(db.scalar(select(func.count()).select_from(BoardUpdate).where(BoardUpdate.board_id == board_id)) or 0)
 
 
-def fold(db: Session, board_id: str, doc: Doc, authors: set[str] | None = None) -> None:
+def _authors(authors: Mapping[int, str] | set[str] | None) -> dict[int | str, str]:
+    """Who changed a board: accounts by id with their names now (the live room), or names alone (from before)."""
+    if not authors:
+        return {}
+    if isinstance(authors, Mapping):
+        return {int(key): str(name) for key, name in authors.items()}
+    return {name: name for name in authors}
+
+
+def fold(db: Session, board_id: str, doc: Doc, authors: Mapping[int, str] | set[str] | None = None) -> None:
     """The waiting updates into the state, the picture anew, and a version when one is due. ``doc`` must hold every
-    update stored so far (the live room's document, or one just loaded)."""
+    update stored so far (the live room's document, or one just loaded). ``authors``: the accounts that changed it,
+    by id with their names now."""
     with lock_for(board_id):
         board = db.get(Board, board_id)
         if board is None:
@@ -269,19 +282,56 @@ def fold(db: Session, board_id: str, doc: Doc, authors: set[str] | None = None) 
             board.folded_seq = int(last_seq)
             db.execute(delete(BoardUpdate).where(BoardUpdate.board_id == board_id, BoardUpdate.seq <= last_seq))
         _write_picture(board, doc)
-        _keep_version(db, board, state, authors or set())
+        _keep_version(db, board, state, _authors(authors))
         db.commit()
 
 
-def _keep_version(db: Session, board: Board, state: bytes, authors: set[str]) -> None:
+def _keep_version(db: Session, board: Board, state: bytes, authors: dict[int | str, str]) -> None:
+    """A version every ``VERSION_EVERY``; until then the newest one takes the authors in. The accounts go by id
+    (``author_ids``), their names as text beside (``authors``, for an account that is gone)."""
+    names = set(authors.values())
+    known = {key: name for key, name in authors.items() if isinstance(key, int)}
     newest = db.scalar(select(BoardVersion).where(BoardVersion.board_id == board.id).order_by(BoardVersion.id.desc()))
     if newest is not None and utcnow() - newest.created_at < VERSION_EVERY:
-        newest.authors = ", ".join(sorted(set(filter(None, newest.authors.split(", "))) | authors))[:500]
+        newest.authors = ", ".join(sorted(set(filter(None, newest.authors.split(", "))) | names))[:500]
+        if known:
+            had = {int(entry["id"]): str(entry["name"]) for entry in newest.authors_by_id or []}
+            newest.authors_by_id = [{"id": key, "name": name} for key, name in sorted({**had, **known}.items())]
         return
-    db.add(BoardVersion(board_id=board.id, authors=", ".join(sorted(authors))[:500], state=state,
-                        item_count=board.item_count))
+    db.add(BoardVersion(board_id=board.id, authors=", ".join(sorted(names))[:500], state=state,
+                        item_count=board.item_count,
+                        authors_by_id=[{"id": key, "name": name} for key, name in sorted(known.items())] or None))
     db.flush()
     _thin_versions(db, board.id)
+
+
+def names_now(db: Session, ids: set[int]) -> dict[int, str]:
+    """The usernames of now of these accounts (a username can change since the module pass); gone ones are left
+    out."""
+    if not ids:
+        return {}
+    return {row.id: row.name for row in db.scalars(select(Account).where(Account.id.in_(ids)))}
+
+
+def updated_by_now(db: Session, board: Board) -> str:
+    """Who changed the board last, by the name of now; the stored name when the account is gone (or for a change of
+    before nobody here has the name of)."""
+    if board.updated_by_id is not None:
+        row = db.get(Account, board.updated_by_id)
+        if row is not None:
+            return row.name
+    return board.updated_by
+
+
+def authors_now(db: Session, version: BoardVersion) -> str:
+    """The authors of a version as 0.10.0 showed them (names, comma separated, sorted), each by its name of now:
+    accounts known by id take their name of now; names nobody holds any more stay as stored."""
+    entries = [entry for entry in version.authors_by_id or [] if isinstance(entry, dict) and "id" in entry]
+    now = names_now(db, {int(entry["id"]) for entry in entries})
+    then = {str(entry.get("name", "")) for entry in entries}
+    shown = {now.get(int(entry["id"]), str(entry.get("name", ""))) for entry in entries}
+    shown |= {name for name in filter(None, version.authors.split(", ")) if name not in then}
+    return ", ".join(sorted(filter(None, shown)))
 
 
 def _thin_versions(db: Session, board_id: str) -> None:

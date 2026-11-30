@@ -11,7 +11,7 @@ import os
 import secrets
 import threading
 import time
-from datetime import timedelta
+from datetime import UTC, datetime
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -82,60 +82,110 @@ def new_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def start_session(db: Session, account: Account, ip: str, user_agent: str, *, provider_checked: bool = False) -> str:
-    """Creates a browser session and returns the token for the cookie. ``provider_checked``: the sign-in came through
-    a provider that checks the second factor itself."""
-    token = new_token()
-    db.add(
-        AuthSession(
-            token_hash=hash_token(token),
-            account_id=account.id,
-            expires_at=utcnow() + timedelta(days=get_settings().session_days),
-            ip=ip[:64],
-            user_agent=user_agent[:255],
-            provider_checked=provider_checked,
-        )
+def start_session(db: Session, account: Account, ip: str, user_agent: str, *, provider_checked: bool = False,
+                  remember: bool = True) -> str:
+    """Creates a browser session (the shared account module, ``sessions.start``) and returns the token for the
+    cookie. ``remember``: "Stay signed in", 30 days from the last use; without it at most 12 hours and a cookie that
+    ends with the browser (``session_cookie_age``). ``provider_checked``: the sign-in came through a provider that
+    checks the second factor itself."""
+    from .services.konten_store import KontenStore
+    from .vendor.nexkonten import sessions
+
+    started = sessions.start(
+        KontenStore(db),
+        account.id,
+        cookie_name=SESSION_COOKIE,
+        secure=False,
+        remember=remember,
+        provider_checked=provider_checked,
+        label=user_agent[:255],
+        address=ip[:64],
     )
     account.last_seen_at = utcnow()
     db.commit()
-    return token
+    return started.token
 
 
-def session_account(db: Session, token: str | None) -> Account | None:
+def session_cookie_age(remember: bool) -> int | None:
+    """How long the browser keeps the session cookie: "Stay signed in" outlives the session (the server decides),
+    otherwise the cookie ends with the browser."""
+    from .vendor.nexkonten import sessions
+
+    return sessions.REMEMBER_COOKIE_DAYS * 86400 if remember else None
+
+
+def _aware(moment: datetime) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def account_out(account: Account | None) -> bool:
+    """Blocked, or deleted by the operator (which blocks it too): no session and no token counts for it."""
+    return account is None or account.blocked_at is not None or account.deleted_at is not None
+
+
+def session_owner(db: Session, token: str | None) -> Account | None:
+    """The account a live session belongs to, blocked or not: to tell an open window why it is out."""
     if not token:
         return None
     session = db.scalar(select(AuthSession).where(AuthSession.token_hash == hash_token(token)))
-    if session is None:
+    if session is None or _aware(session.expires_at) <= utcnow():
         return None
-    now = utcnow()
-    if session.expires_at <= now:
-        db.delete(session)
+    return db.get(Account, session.account_id)
+
+
+def session_account(db: Session, token: str | None) -> Account | None:
+    """The account of a browser session (``sessions.current``: run out is out, "Stay signed in" slides), or None.
+    A blocked or deleted account is out at once."""
+    if not token:
+        return None
+    from .services.konten_store import KontenStore
+    from .vendor.nexkonten import model2, sessions
+
+    row = db.scalar(select(AuthSession).where(AuthSession.token_hash == hash_token(token)))
+    if row is not None and _aware(row.expires_at) <= utcnow():
+        # A session that ran out goes at its next showing (and in the hourly sweep).
+        db.delete(row)
         db.commit()
         return None
-    account = db.get(Account, session.account_id)
-    if account is None or account.blocked_at is not None:
+    session = sessions.current(KontenStore(db), token)
+    if session is None or session.kind != model2.KIND_BROWSER:
+        if db.dirty:
+            db.commit()
         return None
-    # Only every few minutes: the interface asks often.
-    if (now - session.last_seen_at).total_seconds() > 300:
-        session.last_seen_at = now
-        account.last_seen_at = now
+    account = db.get(Account, int(session.account_id))
+    if account is None or account_out(account):
+        return None
+    if db.dirty or db.new:
+        # ``current`` wrote the last use (at most every five minutes); the account's last use goes with it.
+        account.last_seen_at = utcnow()
         db.commit()
     account.provider_checked = bool(session.provider_checked)
     return account
+
+
+def session_uid(db: Session, token: str | None) -> str:
+    """The id of the session of this cookie in the list "Signed-in devices", "" for none."""
+    if not token:
+        return ""
+    row = db.scalar(select(AuthSession).where(AuthSession.token_hash == hash_token(token)))
+    return (row.uid or f"s{row.id}") if row is not None else ""
 
 
 def end_session(db: Session, token: str | None) -> None:
     if token:
         db.execute(delete(AuthSession).where(AuthSession.token_hash == hash_token(token)))
         db.commit()
-        _sessions_ended()
+        sessions_ended()
 
 
-def _sessions_ended() -> None:
+def sessions_ended() -> None:
     """Open board connections of an ended session close at once (``live``), not only at their next check."""
     from .services import live
 
     live.nudge()
+
+
+_sessions_ended = sessions_ended
 
 
 def end_all_sessions(db: Session, account_id: int, except_token: str | None = None) -> None:
@@ -148,7 +198,7 @@ def end_all_sessions(db: Session, account_id: int, except_token: str | None = No
     # The browsers known from before are forgotten too (their device cookies); the one that stays gets a new one.
     db.execute(update(Account).where(Account.id == account_id).values(device_key=new_device_key()))
     db.commit()
-    _sessions_ended()
+    sessions_ended()
 
 
 def purge_sessions(db: Session) -> int:
@@ -204,9 +254,13 @@ class Brake:
             self._fails.pop(key, None)
 
     def forget(self) -> None:
-        """For the tests."""
+        """For the tests: this brake and the one of the shared account module (sign-in, forgotten password, setup
+        code)."""
+        from .vendor.nexkonten.brake import BRAKE
+
         with self._lock:
             self._fails.clear()
+        BRAKE.forget()
 
 
 brake = Brake()
@@ -221,6 +275,11 @@ _NONCE = 12
 def _server_key() -> bytes:
     secret = get_settings().resolved_secret_key().encode("utf-8")
     return hashlib.sha256(b"nexcanvas-secrets:" + secret).digest()
+
+
+def server_key() -> bytes:
+    """The key derived from the server's secret, for marks only the server can make (a keyed hash)."""
+    return _server_key()
 
 
 DEVICE_COOKIE = "nexcanvas_device" + get_settings().cookie_name_suffix()

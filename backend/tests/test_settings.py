@@ -29,6 +29,9 @@ class FakeSmtp:
 
     def __init__(self, host: str, port: int, timeout: float = 0, context: Any = None) -> None:
         self.host, self.port = host, port
+        if FakeSmtp.fail:
+            # The shared post module opens the connection without ``with``: refused at connecting.
+            raise smtplib.SMTPConnectError(421, b"mail.example.com says no to secret@example.com")
 
     def __enter__(self) -> Self:
         if FakeSmtp.fail:
@@ -115,8 +118,11 @@ def test_an_invitation_goes_out_by_mail(client: TestClient, operator: Account, s
     ).json()
     assert made["sent"] is True
     [message] = smtp.sent
-    assert message["To"] == "dora@example.com" and message["From"] == "notes@example.com"
-    assert made["link"] in message.get_content() and '"Team"' in message.get_content()
+    # The shared post module writes it, under the sender name (empty: the app's name).
+    assert message["To"] == "dora@example.com" and message["From"] == "nexcanvas <notes@example.com>"
+    plain = message.get_body(("plain",))
+    body = plain.get_content() if plain is not None else message.get_content()
+    assert made["link"] in body and "Team" in body
     assert smtp.logins == [("notes", "mail password")] and smtp.tls == [True]
 
 
@@ -137,19 +143,19 @@ def test_a_failing_mail_server_says_so_without_its_answer(
     smtp.fail = True
     failed = client.post("/api/settings/mail-test", json={"to": "dora@example.com"})
     assert failed.status_code == 502 and failed.json()["detail"]["code"] == "mail_failed"
-    # The server's answer can quote addresses; only its kind goes to the log.
-    assert "secret@example.com" not in caplog.text and "SMTPConnectError" in caplog.text
+    # The server's answer can quote addresses; only the post module's code for it goes to the log.
+    assert "secret@example.com" not in caplog.text and "code=mail_refused" in caplog.text
     smtp.fail = False
     assert client.post("/api/settings/mail-test", json={"to": "dora@example.com"}).status_code == 204
     assert client.post("/api/settings/mail-test", json={"to": "not an address"}).status_code == 422
 
 
-def test_mail_off_without_a_server() -> None:
+def test_mail_off_without_a_server(client: TestClient, operator: Account) -> None:
     with SessionLocal() as db:
         assert mailer.configured(db) is False
-        with pytest.raises(mailer.MailError) as caught:
-            mailer.send_test(db, "dora@example.com")
-    assert caught.value.code == "mail_off"
+    # The test mail of the shared post module, on the route of before: no server is a setting, not a failure.
+    refused = client.post("/api/settings/mail-test", json={"to": "dora@example.com"})
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "mail_off"
 
 
 def test_a_backup_keeps_the_secret_key_and_a_restore_signs_everybody_out(

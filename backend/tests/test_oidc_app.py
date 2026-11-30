@@ -17,7 +17,6 @@ from app.db import SessionLocal
 from app.models import (
     MANAGE,
     READ,
-    SIGN_IN_OIDC,
     WRITE,
     Account,
     Invite,
@@ -28,7 +27,7 @@ from app.models import (
     SpaceNotice,
 )
 from app.security import decrypt_secret, encrypt_secret
-from app.services import accounts, backups, oidc_store, settings_service, suite
+from app.services import accounts, backups, oidc_store, settings_service
 
 from . import oidc_helpers
 from .conftest import PASSWORD, make_account, sign_in
@@ -164,80 +163,6 @@ def test_nothing_set_up_before_moves_nothing(client: TestClient, operator: Accou
         assert settings_service.get(db, oidc_store.MIGRATED) is True
 
 
-def _coupled_0_3(own: FakeProvider, suite_fake: FakeProvider) -> None:
-    """An installation coupled to the directory service under 0.3.0: the settings hold the directory service, the own provider waits in
-    ``suite_saved``; anna and the operator are persons 2 and 1 there, anna's own authentik link waits apart."""
-    make_account("anna")
-    make_account("cleo")
-    with SessionLocal() as db:
-        settings_service.save(db, {
-            "suite_state": "connected",
-            "suite_url": "https://suite.example.com",
-            "suite_emergency_account": db.scalar(select(Account.id).where(Account.name == "tester")),
-            "oidc_issuer": suite_fake.issuer,
-            "oidc_client_id": suite_fake.client_id,
-            "oidc_client_secret_enc": encrypt_secret(suite_fake.client_secret),
-            "oidc_provider_name": "nexsuite",
-            "suite_saved": {
-                "oidc_issuer": own.issuer, "oidc_client_id": own.client_id,
-                "oidc_client_secret_enc": encrypt_secret(own.client_secret), "oidc_provider_name": "authentik",
-                "oidc_auto_create": False, "password_login": True, "roles": {},
-            },
-            oidc_store.MIGRATED: False,
-        })
-        for name, person, local in (("tester", "1", ""), ("anna", "2", "own-anna"), ("cleo", "", "own-cleo")):
-            row = db.scalar(select(Account).where(Account.name == name))
-            assert row is not None
-            row.oidc_subject, row.suite_person, row.oidc_subject_local = person, person, local
-            if name != "tester" and person:
-                row.sign_in = SIGN_IN_OIDC
-        db.commit()
-
-
-def test_a_coupled_installation_moves_with_nexsuite_as_the_coupled_entry_and_the_own_one_set_aside(
-    client: TestClient, operator: Account, provider: FakeProvider, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    suite_fake = provider.network.add(FakeProvider("https://suite.example.com"))  # type: ignore[attr-defined]
-    own = provider.network.add(FakeProvider("https://auth.example.com/application/o/nexcanvas/"))  # type: ignore[attr-defined]
-    _coupled_0_3(own, suite_fake)
-    oidc_store.migrate_settings(backup=False)
-    entries = {row.slug: row for row in _entries()}
-    assert set(entries) == {"oidc", "oidc-own"}
-    coupled, parked = entries["oidc"], entries["oidc-own"]
-    assert (coupled.managed, coupled.enabled, coupled.issuer, coupled.label) == ("nexsuite", True, suite_fake.issuer, "nexsuite")
-    assert (parked.managed, parked.enabled, parked.label) == ("authentik", False, "authentik")
-    assert parked.redirect_path == "/api/oidc/callback", "the own provider knows the old address"
-    assert _links(coupled.id) == [("1", "tester"), ("2", "anna")]
-    assert _links(parked.id) == [("own-anna", "anna"), ("own-cleo", "cleo")]
-    with SessionLocal() as db:
-        assert isinstance(settings_service.get(db, "suite_coupling"), dict)
-    # Signing in through the directory service as person 2 is anna, through the old address.
-    suite_fake.person = {"sub": "2", "preferred_username": "anna"}
-    browser = fresh_browser()
-    target = location(browser.get("/api/oidc/oidc/start"))
-    assert location(browser.get("/api/oidc/callback", params=suite_fake.authorize(target))) == "/"
-    assert browser.get("/api/auth/me").json()["name"] == "anna"
-    # A second start does nothing.
-    assert oidc_store.migrate_settings(backup=False) is None and len(_entries()) == 2
-    # Disconnecting (the directory service has forgotten the app): the own entry is back as "oidc", with its links.
-    monkeypatch.setattr(suite, "request", lambda *_a, **_k: (_ for _ in ()).throw(suite.SuiteError("suite_refused", "gone")))
-    with SessionLocal() as db:
-        suite.disconnect(db, tell=True)
-    [back] = _entries()
-    # Its own slug again, and with it the old address (``redirect_path`` back to the standard of "oidc").
-    assert (back.slug, back.managed, back.enabled, back.redirect_path) == ("oidc", "authentik", True, "")
-    assert _links(back.id) == [("own-anna", "anna"), ("own-cleo", "cleo")]
-    own.person = {"sub": "own-cleo", "preferred_username": "cleo"}
-    browser = fresh_browser()
-    target = location(browser.get("/api/oidc/oidc/start"))
-    assert "%2Fapi%2Foidc%2Fcallback" in target
-    assert location(browser.get("/api/oidc/callback", params=own.authorize(target))) == "/"
-    assert browser.get("/api/auth/me").json()["name"] == "cleo"
-
-
-# --- The address a provider gives -------------------------------------
-
-
 def test_an_account_through_the_provider_only_follows_its_address_never_one_of_another_account(
     client: TestClient, operator: Account, provider: FakeProvider
 ) -> None:
@@ -269,13 +194,17 @@ def test_an_account_with_a_password_is_offered_the_address_and_takes_it_only_whe
     assert _row("alex").email == ""
     me = member.get("/api/auth/me").json()
     assert me["provider_email"] == "alex@example.com"
-    assert member.post("/api/oidc/me/address").json() == {"email": "alex@example.com"}
+    # Since the shared account module only with the own password (a new address is a way to reset it).
+    refused = member.post("/api/oidc/me/address")
+    assert refused.status_code == 401 and refused.json()["detail"]["code"] == "wrong_password"
+    assert member.post("/api/oidc/me/address", json={"password": PASSWORD}).json()["email"] == "alex@example.com"
     row = _row("alex")
-    assert (row.email, row.email_source, row.provider_email) == ("alex@example.com", "provider", "")
+    # Taken like a change of address (``profiles.take_offered_email``): from now on the account's own address.
+    assert (row.email, row.email_source, row.provider_email) == ("alex@example.com", "", "")
     assert member.get("/api/auth/me").json()["provider_email"] == ""
-    # Unlinking the last link: the address that came from the provider goes too.
+    # Unlinking the last link leaves an own address where it is.
     assert member.delete("/api/oidc/sso/link").status_code == 204
-    assert _row("alex").email == ""
+    assert _row("alex").email == "alex@example.com"
 
 
 def test_dont_ask_again_keeps_the_offer_away_and_an_own_address_stays_when_the_link_goes(

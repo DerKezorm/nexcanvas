@@ -90,7 +90,8 @@ class Room:
         self.peers: set[Peer] = set()
         self.lock = asyncio.Lock()
         self.waiting = 0
-        self.authors: set[str] = set()
+        #: Who changed the board since the last fold: account id and its name now.
+        self.authors: dict[int, str] = {}
         #: The last awareness message of every client, so a newcomer sees who is here at once.
         self.awareness: dict[int, bytes] = {}
         #: The readers' document, made when the first reader comes, and what the room last put into it.
@@ -429,8 +430,8 @@ async def _on_sync(room: Room, peer: Peer, message: bytes) -> None:
         if len(whole) > boards.MAX_STATE:
             raise _TooLarge
         with SessionLocal() as db:
-            room.waiting = boards.store_update(db, room.board_id, update, peer.name)
-        room.authors.add(peer.name)
+            room.waiting = boards.store_update(db, room.board_id, update, peer.name, peer.account_id)
+        room.authors[peer.account_id] = peer.name
         if room.waiting >= boards.FOLD_AFTER:
             with SessionLocal() as db:
                 boards.fold(db, room.board_id, room.doc, room.authors)
@@ -448,19 +449,21 @@ def _with_length(data: bytes) -> bytes:
     return write_var_uint(len(data)) + data
 
 
-async def push(board_id: str, update: bytes, by: str) -> None:
-    """A change made by the server (a version brought back, an import): stored, and passed to everyone in the room."""
+async def push(board_id: str, update: bytes, by: str, by_id: int | None = None) -> None:
+    """A change made by the server (a version brought back, an import): stored, and passed to everyone in the room.
+    ``by_id``: the account that asked for it (``by`` its name now)."""
     room = room_of(board_id)
     if room is None:
         with SessionLocal() as db:
-            boards.store_update(db, board_id, update, by)
+            boards.store_update(db, board_id, update, by, by_id)
             boards.fold_from_disk(db, board_id)
         return
     async with room.lock:
         room.doc.apply_update(update)
         with SessionLocal() as db:
-            room.waiting = boards.store_update(db, board_id, update, by)
-        room.authors.add(by)
+            room.waiting = boards.store_update(db, board_id, update, by, by_id)
+        if by_id is not None:
+            room.authors[by_id] = by
         for_readers = room.bring_readers_along() if room.readers() else None
     await room.broadcast_to(create_update_message(update), whole=True)
     if for_readers:

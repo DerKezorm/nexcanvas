@@ -63,30 +63,14 @@ DEFAULTS: dict[str, Any] = {
     "smtp_user": "",
     "smtp_password_enc": "",
     "smtp_from": "",
-    #: the directory service (``services/suite.py``): "" on its own, ``connecting``, ``connected``; its address, the
-    #: app's token (sealed), what pairing gave until the operator finishes, what was set before (for the way back), the
-    #: person whose own password sign-in stays (emergency account), the emergency code hashes, the last fetch.
-    "suite_state": "",
-    "suite_url": "",
-    "suite_token_enc": "",
-    "suite_pending": None,
-    "suite_saved": None,
-    #: While connected: how the own sign-in providers looked before they were set aside (``nexoidc.coupling``), for
-    #: putting them back on disconnecting.
-    "suite_coupling": None,
-    #: Persons a coupled 0.3 left claimed by more than one account; the first fetch of the directory decides.
-    "suite_unsettled": None,
-    "suite_emergency_account": 0,
-    "suite_emergency": [],
-    "suite_mail": False,
-    "suite_last_sync": None,
-    #: The address of the directory service of the last connection, kept after a disconnect: ``suite_person`` of the
-    #: accounts counts only when connecting to that one again.
-    "suite_former_url": "",
-    "suite_revision": 0,
-    "suite_problem": "",
-    #: Reports the directory service has not heard yet, with the address and key they go to.
-    "suite_owed": None,
+    #: The name the system mail goes out under; empty: "nexcanvas" (the shared post module).
+    "smtp_sender_name": "",
+    #: The last mail that went out, the last error and when (the operator's mail card; the shared post module).
+    "mail_last_ok_at": "",
+    "mail_last_error": "",
+    "mail_last_error_at": "",
+    #: "Passkeys allowed" (the shared account module): sign in with a fingerprint, face or the device's PIN.
+    "passkeys_allowed": True,
 }
 
 

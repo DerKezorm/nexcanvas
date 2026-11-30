@@ -12,7 +12,7 @@ from ..deps import Account, DbSession
 from ..errors import error
 from ..models import Account as AccountRow
 from ..models import utcnow
-from ..services import avatars, suite
+from ..services import avatars
 from .auth import account_view
 
 logger = logging.getLogger("nexcanvas.accounts")
@@ -21,7 +21,6 @@ router = APIRouter(prefix="/api", tags=["accounts"])
 
 @router.put("/auth/avatar", summary="Set the own profile picture (the picture itself as the body)")
 async def set_avatar(request: Request, account: Account, db: DbSession) -> dict[str, Any]:
-    suite.refuse_if_managed(db)
     data = await request.body()
     try:
         picture = avatars.make(data)
@@ -31,6 +30,8 @@ async def set_avatar(request: Request, account: Account, db: DbSession) -> dict[
     assert row is not None
     row.avatar = picture
     row.avatar_at = utcnow()
+    # Its own picture: a provider's never replaces it.
+    row.avatar_source = ""
     db.commit()
     logger.info("Profile picture set name=%s", row.name)
     return account_view(row)
@@ -38,11 +39,11 @@ async def set_avatar(request: Request, account: Account, db: DbSession) -> dict[
 
 @router.delete("/auth/avatar", summary="Remove the own profile picture")
 def remove_avatar(account: Account, db: DbSession) -> dict[str, Any]:
-    suite.refuse_if_managed(db)
     row = db.get(AccountRow, account.id)
     assert row is not None
     row.avatar = None
     row.avatar_at = None
+    row.avatar_source = ""
     db.commit()
     return account_view(row)
 
@@ -54,4 +55,5 @@ def get_avatar(account_id: int, account: Account, db: DbSession) -> Response:
     if not picture:
         raise error("not_found", "Not found.", 404)
     # The address carries the time it was set (?v=), so a new picture is a new address: kept long, but only here.
-    return Response(picture, media_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+    return Response(picture, media_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable",
+                                                               "X-Content-Type-Options": "nosniff"})

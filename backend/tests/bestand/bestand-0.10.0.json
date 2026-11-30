@@ -68,6 +68,7 @@
     {
       "name": "emil.sso",
       "email": "emil@sso.example.com",
+      "email_source": "provider",
       "anbieter": {
         "sub": "bestand-emil",
         "preferred_username": "Emil.SSO",

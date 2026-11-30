@@ -22,14 +22,11 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "backend" / "app"
 FRONTEND = ROOT / "frontend" / "src"
 
-#: Codes put together at run time or passed on from the directory service, with their source.
-BUILT = {
-    # services/suite.py: f"{what}_twice", f"{what}_unknown" for person, space, team
-    "person_twice", "space_twice", "team_twice", "person_unknown", "space_unknown", "team_unknown",
-}
+#: Codes put together at run time, with their source (none since the coupling to the directory service went).
+BUILT: set[str] = set()
 
 #: Typed errors that carry an error code to the page.
-TYPED = "Account|Avatar|Backup|Board|Canvas|Locale|Mail|Media|Notice|Oidc|Pack|Rights|Space|Suite|Team|Token"
+TYPED = "Account|Avatar|Backup|Board|Canvas|Locale|Mail|Media|Notice|Oidc|Pack|Rights|Space|Team|Token"
 RAISED = re.compile(
     rf"""(?:\berror|(?:{TYPED})Error|\brefuse\w*|_to_login|_to_account|_refuse\(\d+,)\(?\s*(?:db,\s*\w+,\s*)?"""
     r'''"([a-z][a-z0-9_]+)"'''
@@ -41,15 +38,13 @@ def _sources(folder: Path, suffixes: tuple[str, ...]) -> str:
         path.read_text(encoding="utf-8")
         for path in sorted(folder.rglob("*"))
         if path.suffix in suffixes and ".test." not in path.name and "i18n" not in path.parts
+        # The shared modules bring their own sentences for their own codes (``shared_texts``).
+        and "vendor" not in path.parts
     )
 
 
 def server_codes() -> set[str]:
-    from app.services import suite
-
-    # services/suite.py PAIR_CODES: the directory service's own codes, passed on when it refuses to pair; read from there, so a
-    # code added to the list needs its sentence too.
-    return set(RAISED.findall(_sources(APP, (".py",)))) | BUILT | set(suite.PAIR_CODES)
+    return set(RAISED.findall(_sources(APP, (".py",)))) | BUILT
 
 
 def texts(language: str) -> dict[str, str]:
@@ -60,18 +55,20 @@ def shared_texts(language: str) -> dict[str, str]:
     """The sentences the shared sign-in module brings for its fixed codes (``oidc.error``, ``oidc.formError``): the page
     falls back to them (``lib/errors.ts``)."""
     tree = json.loads((FRONTEND / "vendor" / "nexoidc" / f"oidc.{language}.json").read_text(encoding="utf-8"))["oidc"]
-    return {**tree["error"], **tree["formError"]}
+    # And the shared account module's (``account.error``): codes of nexcanvas' routes that the module raises, or that
+    # nexcanvas raises with the module's meaning (``lib/errors.ts`` asks there first for them).
+    konten = json.loads((FRONTEND / "vendor" / "nexkonten" / f"konten.{language}.json").read_text(encoding="utf-8"))
+    return {**tree["error"], **tree["formError"], **konten["account"]["error"]}
 
 
 def test_the_scan_finds_the_codes_it_should() -> None:
     codes = server_codes()
-    # One of each way in: error(), a typed error, a refusal of the middleware, the keeper check, a sign-in redirect,
-    # a code a function hands back for a redirect, and a directory service refusal.
-    assert {"not_found", "invalid_title", "client_required", "backups_emergency_only", "oidc_only_account",
-            "managed_by_suite", "token_invalid", "display_name_too_long"} <= codes
+    # One of each way in: error(), a typed error, a refusal of the middleware, a sign-in redirect and a code a
+    # function hands back for a redirect.
+    assert {"not_found", "invalid_title", "client_required", "oidc_only_account", "token_invalid",
+            "use_reset_link"} <= codes
     # A floor: the scan reads the whole server, not one file.
-    assert len(codes) > 100
-    assert {"app_still_connected", "app_not_reachable", "unknown_app"} <= codes
+    assert len(codes) > 80
 
 
 @pytest.mark.parametrize("language", ["de", "en"])

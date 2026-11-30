@@ -72,7 +72,7 @@ def _board(request: Request, db: Any, board: Board, spaces: dict[int, str]) -> d
         "space": spaces.get(board.space_id, ""),
         "created_at": board.created_at.isoformat(),
         "updated_at": board.updated_at.isoformat(),
-        "updated_by": board.updated_by,
+        "updated_by": boards.updated_by_now(db, board),
         "items": board.item_count,
         "url": _link(request, db, board.id),
         "picture": f"/api/v1/boards/{board.id}/picture.svg",

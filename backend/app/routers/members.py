@@ -35,10 +35,14 @@ from ..models import (
     TeamMember,
 )
 from ..models import Account as AccountRow
-from ..security import MIN_PASSWORD, SESSION_COOKIE, brake, session_account
-from ..services import accounts, mailer, notices, rights, settings_service, suite
+from ..security import MIN_PASSWORD, SESSION_COOKIE, brake, hash_token, session_account
+from ..services import accounts, kontenpost, mailer, notices, rights, settings_service
 from ..services.accounts import AccountError
-from .auth import check_password, fail, sign_in
+from ..services.konten_store import KontenStore
+from ..services.post_store import PostStore
+from ..vendor import nexkonten, nexpost
+from ..vendor.nexkonten import invites as konten_invites
+from .auth import check_confirm, check_password, fail, sign_in
 
 logger = logging.getLogger("nexcanvas.auth")
 
@@ -108,15 +112,19 @@ def _invite_view(invite: Invite, db: DbSession) -> dict[str, Any]:
         "id": invite.id,
         "role": invite.space_role,
         "email": invite.email,
+        "display_name": invite.display_name or "",
         "by": by.name if by else None,
         "created_at": invite.created_at.isoformat(),
         "expires_at": invite.expires_at.isoformat(),
+        # Since the shared account module: an expired invitation stays in the operator's list, marked, until withdrawn.
+        "expired": accounts.expired(invite),
     }
 
 
 def _link(db: DbSession, request: Request, token: str) -> str:
-    base = settings_service.public_url(db) or str(request.base_url).rstrip("/")
-    return f"{base}/invite/{token}"
+    """The public address, else the one the inviter opened nexcanvas under (``invites.invite_link``)."""
+    return konten_invites.invite_link(settings_service.public_url(db), "/invite/", token,
+                                      request_base=str(request.base_url))
 
 
 # --- Members of a space ---------------------------------------------------------------------------------------------
@@ -164,10 +172,6 @@ def members(space_id: SpaceId, account: Account, db: DbSession) -> dict[str, Any
                       .where(SpaceNotice.space_id == space.id, SpaceNotice.kind == notices.INVITE,
                              SpaceNotice.done_at.is_(None)).order_by(AccountRow.name))] if managing else [],
         "role": rights.role_in(db, account, space.id),
-        # Connected to the directory service: the accounts come from there (no invitation links), and so do the rights
-        # of a space the directory service gives this app.
-        "suite": suite.connected(db),
-        "managed": bool(space.external_id) and suite.connected(db),
     }
 
 
@@ -187,7 +191,6 @@ def withdraw_asked(space_id: SpaceId, notice_id: Annotated[int, PathParam(ge=1)]
 def set_member(
     space_id: SpaceId, person: AccountName, payload: MemberIn, account: Account, db: DbSession, response: Response
 ) -> dict:
-    suite.refuse_if_space_managed(db, space_id, account)
     if payload.role not in SPACE_ROLES:
         raise error("invalid_role", "Unknown right.", 422)
     space = _space(db, account, space_id, operator_may=True)
@@ -233,7 +236,7 @@ def set_member(
     if beyond:
         kind = notices.OPERATOR_ADDED if membership is None else notices.OPERATOR_ROLE
         db.flush()
-        notices.tell(db, space, kind, account, target.name, payload.role, also=(target.id,))
+        notices.tell(db, space, kind, account, target.name, payload.role, also=(target.id,), subject_id=target.id)
     db.commit()
     logger.info("Right set space_id=%s name=%s role=%s by=%s", space.id, target.name, payload.role, account.name)
     return {"name": target.name, "role": payload.role}
@@ -241,7 +244,6 @@ def set_member(
 
 @router.delete("/spaces/{space_id}/members/{person}", status_code=204, summary="Take an account out of the space")
 def remove_member(space_id: SpaceId, person: AccountName, account: Account, db: DbSession) -> None:
-    suite.refuse_if_space_managed(db, space_id, account)
     target = accounts.by_name(db, person)
     leaving = target is not None and target.id == account.id
     if leaving:
@@ -264,7 +266,8 @@ def remove_member(space_id: SpaceId, person: AccountName, account: Account, db: 
     if beyond:
         # Taking the last member out makes the space the operator's: the one taken out is told as well.
         db.flush()
-        notices.tell(db, space, notices.OPERATOR_REMOVED, account, target.name, also=(target.id,))
+        notices.tell(db, space, notices.OPERATOR_REMOVED, account, target.name, also=(target.id,),
+                     subject_id=target.id)
     db.commit()
     logger.info("Right taken space_id=%s name=%s by=%s", space.id, target.name, account.name)
 
@@ -277,6 +280,9 @@ class NoticeOut(BaseModel):
     actor: str
     subject: str
     created_at: datetime
+    #: Since the module pass: the accounts behind ``actor`` and ``subject`` (their names are those of now).
+    actor_id: int | None = None
+    subject_id: int | None = None
 
 
 @router.get("/notices", response_model=list[NoticeOut], summary="Open invitations and what the operator changed")
@@ -286,9 +292,6 @@ def open_notices(account: Account, db: DbSession) -> list[NoticeOut]:
 
 @router.post("/notices/{notice_id}/accept", summary="Accept an invitation into a space")
 def accept_notice(notice_id: Annotated[int, PathParam(ge=1)], account: Account, db: DbSession) -> dict[str, str]:
-    notice = db.get(SpaceNotice, notice_id)
-    if notice is not None and notice.space_id is not None:
-        suite.refuse_if_space_managed(db, notice.space_id)
     try:
         space = notices.answer(db, account, notice_id, accept=True)
     except notices.NoticeError as exc:
@@ -329,6 +332,8 @@ class InviteIn(BaseModel):
     role: str = Field(default="", max_length=16)
     days: int = 7
     email: str = Field(default="", max_length=255)
+    #: What the one who invites gives as the display name (optional; the form of the invited shows it).
+    display_name: str = Field(default="", max_length=200)
     send: bool = False
     #: The language the inviter's page shows: the mail's, when neither the receiver nor the inviter has one.
     language: str = Field(default="", max_length=16)
@@ -337,8 +342,15 @@ class InviteIn(BaseModel):
 
 
 class AcceptIn(BaseModel):
-    name: str = Field(max_length=64)
+    #: The username (0.10.0 asked for it alone); left out, the suggestion from the display name.
+    name: str | None = Field(default=None, max_length=64)
     password: str = Field(max_length=200)
+    #: Since the shared account module: what others see, and the address (optional). A request of 0.10.0 sends
+    #: neither: the username stands in for the display name (``older_request``), the invitation's address is taken.
+    display_name: str | None = Field(default=None, max_length=200)
+    email: str | None = Field(default=None, max_length=255)
+    #: The password typed a second time; checked when given.
+    password_confirm: str | None = Field(default=None, max_length=200)
 
 
 #: Invitation mails one account may send in an hour; invitations by name one account may hand out in an hour.
@@ -364,6 +376,14 @@ def _create(db: DbSession, request: Request, by: AccountRow, space: Space | None
         if brake.wait_seconds(key, MAILS_PER_HOUR):
             raise error("too_many_attempts", "Too many invitation mails. Try again later.", 429)
         brake.failed(key)
+    try:
+        # An invitation into a space may go to somebody who has an account already (they join with it).
+        email, shown = konten_invites.invite_values(
+            KontenStore(db), email=email, display_name=payload.display_name, existing_ok=space is not None,
+            public_url=settings_service.public_url(db), request_base=str(request.base_url),
+        )
+    except nexkonten.AccountError as exc:
+        raise fail(exc) from exc
     if email:
         # One open invitation per address and place: a second one replaces the first, so no old link
         # stays valid beside the new one.
@@ -373,34 +393,44 @@ def _create(db: DbSession, request: Request, by: AccountRow, space: Space | None
     try:
         invite, token = accounts.create_invite(
             db, by, space_id=space.id if space else None, space_role=payload.role if space else "",
-            days=payload.days, email=email,
+            days=payload.days, email=email, display_name=shown,
         )
     except AccountError as exc:
         raise fail(exc) from exc
     link = _link(db, request, token)
     sent = False
     if payload.send:
+        # At once, through the shared post module (``outbox.deliver_now``): the one who invites sees the server's
+        # answer. Named as others see the inviter, with the space; in the language of whoever receives it: an account
+        # that has the address already, else the inviter's, else the language of the inviter's page.
+        known = db.scalar(select(AccountRow).where(func.lower(AccountRow.email) == email.lower()).limit(1))
+        language = mailer.language_for(db, known, *mailer.languages(by, payload.language))
         try:
-            # Named as others see the inviter; the link says until when it works (g3-6, b3-20). In the language of
-            # whoever receives it: an account that has the address already, else the inviter's, else the language of
-            # the inviter's page.
-            known = db.scalar(select(AccountRow).where(func.lower(AccountRow.email) == email.lower()).limit(1))
-            language = mailer.language_for(db, known, *mailer.languages(by, payload.language))
-            mailer.send_invite(db, email, link, by=by.display_name or by.name, space=space.name if space else None,
-                               until=invite.expires_at.date(), language=language)
+            letter = nexpost.letters.compose(
+                "invite", email, language=language,
+                values={"by": mailer.one_line(by.shown_name),
+                        "valid": nexpost.letters.validity(language, days=payload.days) if payload.days else "",
+                        "space": mailer.one_line(space.name) if space else "",
+                        "member": "yes" if space is not None and known is not None else ""},
+                link=link,
+            )
+            nexpost.outbox.deliver_now(PostStore(db), letter)
             sent = True
-        except mailer.MailError as exc:
+            # Whoever comes through this link proved the address.
+            invite.mailed = True
+            db.commit()
+        except nexpost.MailError as exc:
             # The link was to go by mail only: kept, the invitation would stand without anybody holding its link.
+            logger.warning("Mail not sent kind=invite code=%s", exc.code)
             db.delete(invite)
             db.commit()
-            raise error(exc.code, str(exc), 409 if exc.code == "mail_off" else 502) from exc
+            code = mailer.old_code(exc.code)
+            raise error(code, str(exc), 409 if code == "mail_off" else 502, mail_code=exc.code) from exc
     return {**_invite_view(invite, db), "link": link, "sent": sent}
 
 
 @router.post("/spaces/{space_id}/invites", status_code=201, summary="Invite into the space; the link is shown once")
 def invite_to_space(space_id: SpaceId, payload: InviteIn, request: Request, account: Account, db: DbSession) -> dict:
-    suite.refuse_if_managed(db)
-    suite.refuse_if_space_managed(db, space_id, account)
     space = _space(db, account, space_id)
     if payload.role not in SPACE_ROLES:
         raise error("invalid_role", "Unknown right.", 422)
@@ -413,14 +443,13 @@ def list_invites(_operator: OperatorAccount, db: DbSession) -> list[dict[str, An
     # in the trash is no way in any more and is left out.
     names = {row[0]: row[1] for row in db.execute(select(Space.id, Space.name).where(Space.deleted_at.is_(None)))}
     return [{**_invite_view(invite, db), "space": names.get(invite.space_id) if invite.space_id else None}
-            for invite in accounts.invites_of(db, space_id=None, all_spaces=True)
+            for invite in accounts.invites_of(db, space_id=None, all_spaces=True, expired_too=True)
             if invite.space_id is None or invite.space_id in names]
 
 
 @router.post("/invites", status_code=201, summary="Invite into nexcanvas, and straight into a space if one is named "
              "(operator)")
 def invite(payload: InviteIn, request: Request, operator: OperatorAccount, db: DbSession) -> dict[str, Any]:
-    suite.refuse_if_managed(db)
     if payload.space is None:
         if payload.role:
             raise error("invalid_role", "A right needs a space.", 422)
@@ -460,11 +489,10 @@ def _valid(db: DbSession, token: str) -> Invite:
 @router.get("/invite/{token}", summary="What an invitation offers (no sign-in needed)")
 def invite_state(token: Token, request: Request, db: DbSession) -> dict[str, Any]:
     row = _valid(db, token)
-    if suite.connected(db):
-        # Connected, people and rights come from the directory service: a link from before is no way in, and the page
-        # says so at once instead of naming a space and a right as if it held.
-        raise error("invite_suite", "nexcanvas is connected to nexsuite now; this invitation is not valid any more.",
-                    404)
+    try:
+        form = konten_invites.invite_form(KontenStore(db), token)
+    except nexkonten.AccountError as exc:
+        raise fail(exc) from exc
     space = db.get(Space, row.space_id) if row.space_id else None
     signed_in = session_account(db, request.cookies.get(SESSION_COOKIE))
     by = db.get(AccountRow, row.created_by) if row.created_by else None
@@ -472,9 +500,15 @@ def invite_state(token: Token, request: Request, db: DbSession) -> dict[str, Any
         "space": space.name if space else None,
         "role": row.space_role or None,
         # Who invites, as others see them: a link from nobody one knows is easily taken for spam.
-        "by": (by.display_name or by.name) if by else None,
+        "by": by.shown_name if by else None,
         "min_password": MIN_PASSWORD,
         "signed_in_as": signed_in.name if signed_in else None,
+        # Since the shared account module: the fields as the page fills them (the display name of the invitation, a
+        # username suggested from it, the invitation's address), and whether a password may be chosen at all.
+        "display_name": form.display_name,
+        "name": form.username,
+        "email": form.email,
+        "password": bool(settings_service.get(db, "password_login")),
     }
 
 
@@ -484,7 +518,6 @@ NAME_TRIES = 8
 
 @router.post("/invite/{token}", summary="Accept an invitation with a new account")
 def accept(token: Token, payload: AcceptIn, request: Request, response: Response, db: DbSession) -> dict[str, Any]:
-    suite.refuse_if_managed(db)
     # A name that is taken must be said, so the person can pick another; the brake keeps it from being a way to try
     # names one after another (one link took 60 tries without a pause).
     key = "invite-name:" + client_ip(request)
@@ -496,29 +529,45 @@ def accept(token: Token, payload: AcceptIn, request: Request, response: Response
             headers={"Retry-After": str(wait)},
         )
     check_password(payload.password)
+    check_confirm(payload.password, payload.password_confirm)
     if not settings_service.get(db, "password_login"):
         raise error("password_login_off", "Sign-in with a password is turned off.", 403)
+    store = KontenStore(db)
+    invitation = db.scalar(select(Invite).where(Invite.token_hash == hash_token(token)))
+    mailed_to = invitation.email if invitation is not None and invitation.mailed else ""
+    older = payload.display_name is None
     try:
-        account = accounts.accept_invite(db, token, payload.name, payload.password)
-    except AccountError as exc:
-        if exc.code == "name_taken":
+        name = payload.name
+        if name is None:
+            # No username: the suggestion from the display name typed now, numbered when taken (else the one of the
+            # form, from the invitation).
+            base = nexkonten.names.suggest_username(payload.display_name or "")
+            name = nexkonten.names.free_username(store, base) if base else konten_invites.invite_form(
+                store, token).username
+        email = (payload.email or "").strip() or (invitation.email if invitation is not None else "")
+        accepted = konten_invites.accept_invite(
+            store, token, display_name=payload.display_name or "", username=name, email=email,
+            password=payload.password, language="", mail=kontenpost.can_mail(db), older_request=older,
+            proven=bool(mailed_to and email.lower() == mailed_to.lower()),
+        )
+    except nexkonten.AccountError as exc:
+        if exc.code in ("email_taken", "invite_invalid", "username_taken", "display_name_taken"):
             brake.failed(key)
         raise fail(exc) from exc
+    kontenpost.queue(db, accepted.mail)
+    account = db.get(AccountRow, int(accepted.account.id))
+    assert account is not None
     return sign_in(db, request, response, account)
 
 
 @router.post("/invite/{token}/join", summary="Accept an invitation with the signed-in account")
 def join(token: Token, account: Account, db: DbSession) -> dict[str, Any]:
-    # Connected, rights come from the directory service: an invitation from before is no way in.
-    suite.refuse_if_managed(db)
     row = _valid(db, token)
     if row.space_id is None:
         raise error("already_member", "You have an account already.", 409)
-    own = db.get(AccountRow, account.id)
-    assert own is not None
     space = db.get(Space, row.space_id)
     try:
-        accounts.redeem(db, row, own)
-    except AccountError as exc:
+        konten_invites.join_invite(KontenStore(db), token, account.id)
+    except nexkonten.AccountError as exc:
         raise fail(exc) from exc
     return {"space": space.name if space else None}

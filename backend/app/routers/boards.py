@@ -95,7 +95,9 @@ def _view(db: DbSession, account: AccountRow, board: Board, *, picture: bool = T
         "title": board.title,
         "created_at": board.created_at.isoformat(),
         "updated_at": board.updated_at.isoformat(),
-        "updated_by": board.updated_by,
+        # The name of now of whoever changed it last (``updated_by_id``); ``updated_by_id`` beside it.
+        "updated_by": boards.updated_by_now(db, board),
+        "updated_by_id": board.updated_by_id,
         "deleted_at": board.deleted_at.isoformat() if board.deleted_at else None,
         "items": board.item_count,
         "favorite": favorite,
@@ -237,7 +239,8 @@ def versions(board_id: BoardId, account: Account, db: DbSession) -> list[dict[st
     _board(db, account, board_id, READ)
     rows = db.scalars(select(BoardVersion).where(BoardVersion.board_id == board_id).order_by(BoardVersion.id.desc()))
     return [
-        {"id": row.id, "created_at": row.created_at.isoformat(), "authors": row.authors, "items": row.item_count}
+        {"id": row.id, "created_at": row.created_at.isoformat(), "authors": boards.authors_now(db, row),
+         "items": row.item_count}
         for row in rows
     ]
 
@@ -253,10 +256,10 @@ async def restore_version(board_id: BoardId, version_id: Annotated[int, PathPara
         if room is not None:
             # The room's document is newer than anything stored folded: fold first, so the restore sees it.
             async with room.lock:
-                boards.fold(db, board_id, room.doc, set(room.authors))
+                boards.fold(db, board_id, room.doc, dict(room.authors))
                 room.waiting = 0
         update = boards.restore_version(db, board, version)
-    await live.push(board_id, update, account.name)
+    await live.push(board_id, update, account.name, account.id)
     logger.info("Version brought back board=%s version=%s by=%s", board_id, version_id, account.name)
 
 
@@ -339,7 +342,7 @@ async def board_from_file(
         raise error(exc.code, exc.text, exc.status) from exc
     except boards.BoardError as exc:
         raise _fail(exc) from exc
-    await live.push(board_id, update, account.name)
+    await live.push(board_id, update, account.name, account.id)
     logger.info("Board made from a canvas board=%s space=%s items=%s lines=%s files=%s by=%s", board_id, space_id,
                 result.items, result.lines, result.files, account.name)
     with SessionLocal() as db:
@@ -368,7 +371,7 @@ async def import_canvas(
         update, result = await run_in_threadpool(bring_in)
     except canvas_file.CanvasError as exc:
         raise error(exc.code, exc.text, exc.status) from exc
-    await live.push(board_id, update, account.name)
+    await live.push(board_id, update, account.name, account.id)
     logger.info("Canvas imported board=%s items=%s lines=%s files=%s missing=%s by=%s", board_id, result.items,
                 result.lines, result.files, len(result.missing), account.name)
     return _imported(result)

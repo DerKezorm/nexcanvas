@@ -211,6 +211,21 @@ class Adapter(StandardAdapter):
             "DELETE", f"/api/accounts/{account_id}", json={"current_password": self.password_for(OPERATOR_NAME)}
         )
         assert answer.status_code == 204, answer.text
+        # Since the shared account module the route deletes for 30 days to bring back; for good (rows, links, the way
+        # back in the same commit) at the housekeeping after them (``manage.purge_due`` in ``main``).
+        from datetime import timedelta
+
+        from app.models import Account
+        from app.services.konten_store import KontenStore
+        from app.vendor import nexkonten
+
+        with SessionLocal() as db:
+            row = db.get(Account, account_id)
+            assert row is not None and row.deleted_at is not None
+            row.deleted_at = row.deleted_at - timedelta(days=31)
+            db.commit()
+        with SessionLocal() as db:
+            nexkonten.manage.purge_due(KontenStore(db))
 
     def trip_throttle(self, client: Any) -> None:
         # As many failed runs at the provider from this sender as the brake lets pass (every TestClient is the

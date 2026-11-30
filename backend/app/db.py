@@ -6,6 +6,7 @@ Renaming or dropping never happens automatically.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import unicodedata
@@ -17,6 +18,7 @@ from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
+from . import models_accounts  # noqa: F401  (its tables belong to the schema of every start)
 from .config import get_settings
 from .models import Base
 
@@ -89,11 +91,38 @@ def get_db() -> Iterator[Session]:
 
 def init_db() -> None:
     Base.metadata.create_all(engine)
-    _add_missing_columns()
+    added = _add_missing_columns()
     # create_all makes the indexes of new tables only; one added to an existing table comes here.
     for table in Base.metadata.sorted_tables:
         for table_index in table.indexes:
             table_index.create(engine, checkfirst=True)
+    # The columns added at this start, and those of a start that stopped before their migrations ran (``OWED``).
+    owed = sorted(set(added) | set(_owed()))
+    # What the shared account module needs of a database of an older version (only adding).
+    from .services import konten_wanderung
+
+    konten_wanderung.run(engine, added=owed)
+    if owed:
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM settings WHERE key = :key"), {"key": OWED})
+
+
+#: The setting that names the columns (``table.column``) whose one-time migrations have not run yet: written in one
+#: transaction with the columns, removed once the migrations ran. A start that stops in between (a failed index, a
+#: container stopped) runs them at the next start, whose ``added`` is empty by then.
+OWED = "migrations_owed"
+
+
+def _owed() -> list[str]:
+    if not inspect(engine).has_table("settings"):
+        return []
+    with engine.connect() as connection:
+        raw = connection.execute(text("SELECT value FROM settings WHERE key = :key"), {"key": OWED}).scalar()
+    try:
+        found = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        return []
+    return [str(name) for name in found] if isinstance(found, list) else []
 
 
 def _sql_literal(value: Any) -> str:
@@ -106,7 +135,9 @@ def _sql_literal(value: Any) -> str:
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def _add_missing_columns() -> None:
+def _add_missing_columns() -> list[str]:
+    """Adds the columns a newer version brings, with their defaults; answers which (``table.column``), so that a
+    migration that belongs to a column runs exactly once, at the start that made it."""
     inspector = inspect(engine)
     missing = [
         column
@@ -120,7 +151,15 @@ def _add_missing_columns() -> None:
         from .services import backups
 
         backups.create(kind=backups.UPDATE, note="before adding columns")
+    added: list[str] = []
     with engine.begin() as connection:
+        if missing and inspector.has_table("settings"):
+            # First, so the transaction starts here (pysqlite opens it before a write, not before ALTER TABLE): the
+            # columns and the note of their migrations owed are kept together or not at all.
+            owed = sorted({f"{column.table.name}.{column.name}" for column in missing} | set(_owed()))
+            connection.execute(text("DELETE FROM settings WHERE key = :key"), {"key": OWED})
+            connection.execute(text("INSERT INTO settings (key, value) VALUES (:key, :value)"),
+                               {"key": OWED, "value": json.dumps(owed)})
         for table in Base.metadata.sorted_tables:
             existing = {column["name"] for column in inspector.get_columns(table.name)}
             for column in table.columns:
@@ -140,3 +179,5 @@ def _add_missing_columns() -> None:
                     statement += f" DEFAULT {_sql_literal(default)}"
                 connection.execute(text(statement))
                 logger.info("Added column name=%s", f"{table.name}.{column.name}")
+                added.append(f"{table.name}.{column.name}")
+    return added

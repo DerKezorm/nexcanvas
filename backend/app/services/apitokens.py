@@ -117,8 +117,9 @@ def authenticate(db: Session, token: str | None) -> Caller | None:
     if row is None or row.blocked_at is not None or (row.expires_at is not None and row.expires_at <= now):
         return None
     account = db.get(Account, row.account_id)
-    if account is None or account.blocked_at is not None:
-        # Blocked (here or in the directory service) means no way in at all, a token included.
+    if account is None or account.blocked_at is not None or account.deleted_at is not None:
+        # Blocked or deleted (30 days to come back) means no way in at all, a token included; the token rests and
+        # works again once the account is back (Bauplan E41).
         return None
     if totp.factor_missing(db, account):
         # The operator requires a second factor this account has not set up: its tokens wait like its sessions (also
