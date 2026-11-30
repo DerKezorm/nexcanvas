@@ -206,7 +206,7 @@ function Editor({ board }: { board: Board }) {
   const space = boards.space(board.space)
   const shownName = me?.display_name || me?.name || '?'
   const prefs = { snap: me?.preferences?.snap ?? true, dots: me?.preferences?.dots ?? true, tool_back: me?.preferences?.tool_back ?? true }
-  const doc = useLiveDoc(board.id, { name: shownName, color: personColor(me?.name ?? '') }, board.role === 'read' || space?.role === 'read')
+  const doc = useLiveDoc(board.id, { name: shownName, color: personColor(me?.color_key ?? me?.name ?? '') }, board.role === 'read' || space?.role === 'read')
   const readOnly = board.role === 'read' || space?.role === 'read' || doc.status === 'gone'
   const { items, lines } = doc.doc
   // Leaving the board, its card in the list shows what is on it now (the list itself loads again only now and then).

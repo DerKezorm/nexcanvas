@@ -7,7 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 import { api } from '../api/client'
 
-export type Notice = { id: number; kind: 'invite' | 'operator_added' | 'operator_role' | 'operator_removed' | 'operator_unlinked'; space: string; role: string; actor: string; subject: string; created_at: string }
+export type Notice = { id: number; kind: 'invite' | 'operator_added' | 'operator_role' | 'operator_removed' | 'operator_unlinked'; space: string; role: string; actor: string; subject: string; actor_id?: number | null; subject_id?: number | null; created_at: string }
 
 let list: Notice[] = []
 const listeners = new Set<() => void>()
@@ -61,4 +61,11 @@ export function useNotices(): Notice[] {
     }
   }, [])
   return useSyncExternalStore(subscribe, () => list)
+}
+
+/** Whether a notice of the operator is about the own account: by its id (the username may have changed since), for
+ * a notice from before the ids by the name. */
+export function aboutMe(notice: Notice, me: { id: number; name: string } | null | undefined): boolean {
+  if (!me) return false
+  return notice.subject_id != null ? notice.subject_id === me.id : notice.subject === me.name
 }

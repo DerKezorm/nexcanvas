@@ -111,6 +111,12 @@ export function useAuth(): Auth {
   return value
 }
 
+/** The id of the account signed in, or null (choices kept per account on this device, `lib/devicePref.ts`). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAccountId(): number | null {
+  return useContext(Context)?.me?.id ?? null
+}
+
 /** Only addresses inside nexcanvas, so a link cannot send someone elsewhere after signing in. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function safeNext(next: string | null): string {

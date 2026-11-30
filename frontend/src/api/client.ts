@@ -4,6 +4,7 @@
  * its sentence from `errors.<code>` in the language files.
  */
 
+import type { Readiness } from '../vendor/nexkonten/konten'
 import type { AuthentikAddress } from '../vendor/nexoidc/oidc'
 
 export class ApiError extends Error {
@@ -134,15 +135,29 @@ export type Role = 'read' | 'write' | 'manage'
 export type Me = {
   id: number
   name: string
+  /** What the person's colour comes from (letter, pointer on a board): its first username, so a new one keeps it. */
+  color_key?: string
   display_name: string
   role: 'operator' | 'member'
   sign_in: 'password' | 'oidc'
   email: string
   /** The address a sign-in provider knows the account by, offered when it differs from the own one. */
   provider_email?: string
+  /** The provider whose address is offered, as on its button (konten 0.3.4). */
+  provider_email_from?: string
+  /** Empty: the browser's language. Chosen once, it counts on every device of the account. */
   language: string
+  /** Whether "Add a passkey" can work here (konten 1.1.0, E49: a public https address, or the page on localhost). */
+  passkeys_can_add?: boolean
   two_factor: boolean
   two_factor_recovery_left: number
+  /** The module's state of the second factor (`factor.state`): none, required, active, passkey. */
+  factor_state?: string
+  /** NEXCANVAS_SECOND_FACTOR_OFF holds: no second factor is asked of anybody. */
+  second_factor_off?: boolean
+  password_changed_at?: string | null
+  created_at?: string
+  last_seen_at?: string | null
   avatar: string | null
   version: string
   whats_new_seen: string
@@ -150,17 +165,26 @@ export type Me = {
   mail?: boolean
   second_factor_setup_required?: boolean
   upload_max_mb?: number
+  min_password?: number
   preferences?: Preferences
-  /** Connected to the directory service: accounts, teams, rights, sign-in (and mail) are kept there. */
-  suite?: '' | 'connecting' | 'connected'
-  suite_mail?: boolean
-  /** Connected: where the directory service opens (password, second factor and profile are changed there). */
-  suite_url?: string
-  /** Connected: this account is the app's emergency account. */
-  suite_emergency?: boolean
-  /** Whether a team this account leads may be changed by it: the operator always, a lead when the operator allows it,
-   * nobody while the directory service keeps the teams. */
+  /** Whether a team this account leads may be changed by it: the operator always, a lead when the operator allows it. */
   may_edit_led_teams?: boolean
+  /** The password was set through the operator's reset link; the page says so until it is put away. */
+  password_reset_notice?: boolean
+  /** The address counts (signing in, a forgotten password); a new one waiting for its link; the name before. */
+  email_confirmed?: boolean
+  pending_email?: string
+  former_name?: string
+  /** A mail when a browser signs in for the first time (on from the start). */
+  new_sign_in_mail?: boolean
+  /** A password set through a link: the page lists what still has access, until put away. */
+  new_password_origin?: string
+  /** Light, dark or as the system, at the account on every device; "" chose nothing yet (konten 1.1.0). */
+  theme?: string
+  /** A mail server and the public address: a link in a mail reaches the person (the box "Address not confirmed yet"). */
+  mail_server?: boolean
+  /** The address counts and a link proved it is the account's own (konten 1.1.0, "Address not confirmed yet"). */
+  email_proven?: boolean
 }
 
 export type Preferences = {
@@ -175,7 +199,7 @@ export type Preferences = {
   library_hidden?: string[]
 }
 
-export type Member = { id: number; name: string; display_name: string; role: Role; avatar: string | null }
+export type Member = { id: number; name: string; color_key?: string; display_name: string; role: Role; avatar: string | null }
 
 export type SpaceInfo = {
   id: number
@@ -186,10 +210,6 @@ export type SpaceInfo = {
   members: Member[]
   /** The teams with a right in the space. */
   teams: TeamGrantInfo[]
-  /** Its rights come from the directory service. */
-  managed?: boolean
-  /** The directory service no longer gives nexcanvas the space: only the operator sees it, and may put it into the trash. */
-  dropped?: boolean
   /** Everybody who gets in, through an own right or a team, each once. */
   people?: number
 }
@@ -199,7 +219,7 @@ export type TeamGrantInfo = { id: number; name: string; color: string; role: Rol
 /** A team: who works together. */
 export type Team = { id: number; name: string; color: string; lead: number | null; source: 'local' | 'admin'; members: number[]; size: number }
 
-export type Person = { id: number; name: string; display_name: string; avatar: string | null }
+export type Person = { id: number; name: string; color_key?: string; display_name: string; avatar: string | null }
 
 export type Directory = { me: number; people: Person[]; teams: Team[] }
 
@@ -233,10 +253,79 @@ export type MediaInfo = {
 }
 
 export type SetupState = { needs_setup: boolean; code_required: boolean; signed_in: boolean; version: string; min_password: number }
-/** `suite_url`: connected, where the directory service opens, for "Sign in as someone else". */
 /** A button of the sign-in page: an active provider (the shared sign-in module, vendor/nexoidc). */
 export type ProviderButton = { slug: string; label: string }
-export type Methods = { password: boolean; providers: ProviderButton[]; suite?: boolean; suite_url?: string }
+export type Methods = {
+  password: boolean
+  providers: ProviderButton[]
+  /** "Sign in with a passkey" (the operator's switch). */
+  passkeys?: boolean
+  /** "Forgot your password?" by mail (a mail server, the public address, signing in by password). */
+  forgot_mail?: boolean
+}
+/** Server › Sign-in (konten 1.1.0, ``signin.view``): the switches, what may change, the public address. */
+export type SignInSettingsView = {
+  password_login: boolean
+  factor_required: boolean
+  passkeys_allowed: boolean
+  password_may_go_off: boolean
+  factor_may_go_on: boolean
+  second_factor_off?: boolean
+  public_url: string
+  operator_has_password: boolean
+}
+/** The operator's dialog "Reset the second factor": what the account has. */
+export type FactorResetOverview = {
+  authenticator: boolean
+  recovery_codes: number
+  passkeys: { uid: string; name: string }[]
+  devices: { uid: string; label: string }[]
+}
+/** An account in the operator's list: name, address, way of signing in, role, its spaces and last use; never content. */
+export type AccountRow = {
+  id: number
+  avatar?: string | null
+  name: string
+  /** What the person's colour comes from: its first username (the colour stays when the name changes). */
+  color_key?: string
+  display_name: string
+  email: string
+  /** The address counts (confirmed); true without one. */
+  email_confirmed?: boolean
+  role: 'operator' | 'member'
+  sign_in: 'password' | 'oidc'
+  language: string
+  two_factor: boolean
+  /** Passkeys of the account (a second factor too). */
+  passkeys?: number
+  created_at: string
+  last_seen_at: string | null
+  /** Spaces the account is a member of. */
+  spaces: number
+  locked: boolean
+  blocked: boolean
+  blocked_at: string | null
+  deleted_at: string | null
+  purge_at: string | null
+  has_password: boolean
+  /** The address is held by another account too (left by an older version): it signs nobody in. */
+  email_duplicate?: boolean
+  providers: LinkedProvider[]
+}
+/** What an invitation offers, before it is accepted. */
+export type InviteOffer = {
+  by: string | null
+  space: string | null
+  role: Role | null
+  min_password: number
+  signed_in_as: string | null
+  /** The fields as the page fills them: the invitation's display name, a username suggested from it, the address. */
+  display_name?: string
+  name?: string
+  email?: string
+  /** Whether a password may be chosen at all (the operator's switch). */
+  password?: boolean
+}
 /** An active provider and whether the own account is linked to it. */
 export type MyProvider = ProviderButton & { linked: boolean; managed: string }
 /** A provider an account is linked to, as a mark in the operator's account list. */
@@ -295,26 +384,147 @@ export type AddressQuestion = { count: number; hand: number; address: string }
 
 export const authApi = {
   setupState: () => api<SetupState>('/api/setup'),
-  setup: (name: string, password: string, code: string, language: string) =>
-    api<Me>('/api/setup', { method: 'POST', body: { name, password, code, language } }),
+  setup: (body: { display_name: string; name: string; email: string; password: string; password_confirm: string; code: string; language: string }) =>
+    api<Me>('/api/setup', { method: 'POST', body }),
   methods: () => api<Methods>('/api/auth/methods'),
-  login: (name: string, password: string) => api<Me | { second_factor: true }>('/api/auth/login', { method: 'POST', body: { name, password } }),
+  login: (name: string, password: string, remember = true) =>
+    api<Me | { second_factor: true; passkey?: boolean; code?: boolean }>('/api/auth/login', { method: 'POST', body: { name, password, remember } }),
+  /** "Forgot your password?": the same answer whatever was typed. */
+  forgot: (name: string) => api<{ sent: boolean }>('/api/auth/forgot', { method: 'POST', body: { name } }),
   code: (code: string) => api<Me>('/api/auth/login/totp', { method: 'POST', body: { code } }),
   cancelCode: () => api<void>('/api/auth/login/totp/cancel', { method: 'POST' }),
   logout: () => api<void>('/api/auth/logout', { method: 'POST' }),
+  logoutEverywhere: () => api<void>('/api/auth/logout-all', { method: 'POST' }),
   me: () => api<Me>('/api/auth/me'),
   language: (language: string) => api<Me>('/api/me/language', { method: 'PUT', body: { language } }),
   preferences: (change: Partial<Preferences>) => api<Preferences>('/api/me/preferences', { method: 'PUT', body: change }),
-  profile: (display_name: string) => api<Me>('/api/me/profile', { method: 'PUT', body: { display_name } }),
-  password: (current: string, next: string) => api<void>('/api/auth/password', { method: 'PUT', body: { current, new: next } }),
+  avatar: (picture: Blob) => api<Me>('/api/auth/avatar', { method: 'PUT', raw: picture }),
+  removeAvatar: () => api<Me>('/api/auth/avatar', { method: 'DELETE' }),
+  profile: (change: { display_name?: string; email?: string; name?: string; password?: string }) =>
+    api<Me>('/api/me/profile', { method: 'PUT', body: change }),
+  resendEmail: () => api<Me>('/api/me/email/resend', { method: 'POST' }),
+  /** "Address not confirmed yet" › "Send link" (konten 1.1.0). */
+  proveEmail: () => api<Me>('/api/me/email/prove', { method: 'POST' }),
+  /** Light, dark or as the system, for the account on every device (konten 1.1.0). */
+  theme: (theme: string) => api<Me>('/api/me/theme', { method: 'PUT', body: { theme } }),
+  /** The browser's value of before, taken once while the account has none. */
+  adoptTheme: (theme: string) => api<{ theme: string }>('/api/me/theme/adopt', { method: 'POST', body: { theme } }),
+  withdrawEmail: () => api<Me>('/api/me/email/pending', { method: 'DELETE' }),
+  newSignInMail: (on: boolean) => api<Me>('/api/me/new-sign-in-mail', { method: 'PUT', body: { on } }),
+  sessions: () => api<SessionEntry[]>('/api/auth/sessions'),
+  endSession: (uid: string) => api<void>(`/api/auth/sessions/${encodeURIComponent(uid)}`, { method: 'DELETE' }),
+  access: () => api<{ origin: string; access: AccessEntry[] }>('/api/auth/access'),
+  disconnectAll: () => api<{ disconnected: number }>('/api/auth/access/disconnect', { method: 'POST' }),
+  accessSeen: () => api<Me>('/api/auth/access/seen', { method: 'POST' }),
+  password: (current: string, next: string, confirm: string) =>
+    api<void>('/api/auth/password', { method: 'PUT', body: { current, new: next, password_confirm: confirm } }),
+  resetNoticeSeen: () => api<Me>('/api/me/password-reset-notice/seen', { method: 'POST' }),
   whatsNewSeen: () => api<Me>('/api/me/whats-new/seen', { method: 'POST' }),
   myProviders: () => api<MyProvider[]>('/api/oidc/me'),
   linkStart: (slug: string, password: string) =>
     api<{ url: string }>(`/api/oidc/${encodeURIComponent(slug)}/link`, { method: 'POST', body: { password } }),
   unlink: (slug: string) => api<void>(`/api/oidc/${encodeURIComponent(slug)}/link`, { method: 'DELETE' }),
   /** Takes the address a provider knows the account by, or stops the page from offering it. */
-  takeProviderEmail: () => api<{ email: string }>('/api/oidc/me/address', { method: 'POST' }),
+  takeProviderEmail: (password = '') => api<Me>('/api/oidc/me/address', { method: 'POST', body: { password } }),
   declineProviderEmail: () => api<void>('/api/oidc/me/address', { method: 'DELETE' }),
+}
+
+/** A browser or a paired device in "Where you are signed in". */
+export type SessionEntry = {
+  uid: string
+  kind: string
+  label: string
+  address: string
+  created_at: string
+  last_seen_at: string | null
+  current: boolean
+  device: boolean
+}
+
+/** What still has access after a password set through a link: devices, API tokens, passkeys. */
+export type AccessEntry = { id: string; kind: string; label: string; last_used_at: string | null }
+
+/** A passkey of the own account. */
+export type PasskeyEntry = { uid: string; name: string; created_at: string; last_used_at: string | null }
+
+/** A confirmation link for a new address, opened without an account. */
+export const emailLinkApi = {
+  offer: (token: string) => api<{ email: string }>(`/api/email/${encodeURIComponent(token)}`),
+  confirm: (token: string) => api<{ email: string }>(`/api/email/${encodeURIComponent(token)}`, { method: 'POST' }),
+}
+
+/** Passkeys: sign in with one, add and remove the own (the browser's WebAuthn in `lib/passkeys.ts`). */
+export const passkeysApi = {
+  list: () => api<PasskeyEntry[]>('/api/auth/passkeys'),
+  beginAdd: (password: string) =>
+    api<{ token: string; options: Record<string, unknown> }>('/api/auth/passkeys/begin', { method: 'POST', body: { password } }),
+  finishAdd: (token: string, credential: unknown, name: string) =>
+    api<PasskeyEntry>('/api/auth/passkeys/finish', { method: 'POST', body: { token, credential, name } }),
+  remove: (uid: string, password: string) =>
+    api<Me>(`/api/auth/passkeys/${encodeURIComponent(uid)}`, { method: 'DELETE', body: { password } }),
+  beginSignIn: () => api<{ token: string; options: Record<string, unknown> }>('/api/auth/passkey/begin', { method: 'POST' }),
+  finishSignIn: (token: string, credential: unknown) =>
+    api<Me>('/api/auth/passkey/finish', { method: 'POST', body: { token, credential } }),
+}
+
+/** A reset link from the operator, opened without an account. */
+export const resetApi = {
+  offer: (token: string) =>
+    api<{ name: string; username?: string; min_password: number; expires_at: string }>(`/api/reset/${encodeURIComponent(token)}`),
+  use: (token: string, password: string, confirm: string) =>
+    api<void>(`/api/reset/${encodeURIComponent(token)}`, { method: 'POST', body: { password, password_confirm: confirm } }),
+}
+
+export const invitesApi = {
+  offer: (token: string) => api<InviteOffer>(`/api/invite/${encodeURIComponent(token)}`),
+  accept: (token: string, body: { display_name: string; name: string; email: string; password: string; password_confirm: string }) =>
+    api<Me>(`/api/invite/${encodeURIComponent(token)}`, { method: 'POST', body }),
+  join: (token: string) => api<{ space: string | null }>(`/api/invite/${encodeURIComponent(token)}/join`, { method: 'POST' }),
+  list: () => api<(Invite & { space: string | null })[]>('/api/invites'),
+  make: (body: { days: number; email: string; display_name: string; send: boolean; language: string; space?: number; role?: Role }) =>
+    api<Invite & { link: string; sent: boolean }>('/api/invites', { method: 'POST', body }),
+  withdraw: (id: number) => api<void>(`/api/invites/${id}`, { method: 'DELETE' }),
+}
+
+/** The operator's list of accounts. Acts a stolen session must not be enough for carry the own password again. */
+export const accountsApi = {
+  list: () => api<AccountRow[]>('/api/accounts'),
+  impact: (id: number) => api<{ spaces: number; days: number }>(`/api/accounts/${id}/impact`),
+  remove: (id: number, current_password: string) => api<void>(`/api/accounts/${id}`, { method: 'DELETE', body: { current_password } }),
+  restore: (id: number, current_password: string) =>
+    api<AccountRow>(`/api/accounts/${id}/restore`, { method: 'POST', body: { current_password } }),
+  block: (id: number, current_password: string) => api<void>(`/api/accounts/${id}/block`, { method: 'POST', body: { current_password } }),
+  unblock: (id: number, current_password: string) => api<void>(`/api/accounts/${id}/unblock`, { method: 'POST', body: { current_password } }),
+  role: (id: number, role: 'operator' | 'member', current_password: string) =>
+    api<AccountRow>(`/api/accounts/${id}/role`, { method: 'PUT', body: { role, current_password } }),
+  /** A one-time link with which the person sets a new password themselves; the operator never knows it. */
+  resetLink: (id: number, days: number, current_password: string) =>
+    api<{ link: string | null; sent?: boolean; expires_at: string }>(`/api/accounts/${id}/reset-link`, { method: 'POST', body: { days, current_password } }),
+  rename: (id: number, name: string, current_password: string) =>
+    api<AccountRow>(`/api/accounts/${id}/name`, { method: 'PUT', body: { name, current_password } }),
+  displayName: (id: number, display_name: string, current_password: string) =>
+    api<AccountRow>(`/api/accounts/${id}/display-name`, { method: 'PUT', body: { display_name, current_password } }),
+  removeEmail: (id: number, current_password: string) =>
+    api<AccountRow>(`/api/accounts/${id}/email`, { method: 'DELETE', body: { current_password } }),
+  signOut: (id: number) => api<void>(`/api/accounts/${id}/sign-out`, { method: 'POST' }),
+  resetOverview: (id: number) => api<FactorResetOverview>(`/api/accounts/${id}/totp/reset`),
+  resetSecondFactor: (id: number, current_password: string, disconnect_devices = true, remove_passkeys = true) =>
+    api<void>(`/api/accounts/${id}/totp/reset`, { method: 'POST', body: { current_password, disconnect_devices, remove_passkeys } }),
+}
+
+/** The operator's settings (``/api/settings``); the page's own cards read them typed (``settings/ServerCards``). */
+export const settingsApi = {
+  read: () => api<Record<string, unknown>>('/api/settings'),
+  save: (change: Record<string, unknown>) => api<Record<string, unknown>>('/api/settings', { method: 'PUT', body: change }),
+  mailTest: (to: string, language: string) => api<void>('/api/settings/mail-test', { method: 'POST', body: { to, language } }),
+}
+
+/** Server › Sign-in (konten 1.1.0): the switches with the module's rules and "Ready for the internet?". */
+export const signInApi = {
+  read: () => api<SignInSettingsView>('/api/server/sign-in'),
+  save: (change: { password_login?: boolean; factor_required?: boolean; passkeys_allowed?: boolean }, current_password = '') =>
+    api<SignInSettingsView>('/api/server/sign-in', { method: 'PUT', body: { ...change, current_password } }),
+  readiness: () => api<Readiness>('/api/server/sign-in/readiness'),
 }
 
 /** The operator's sign-in providers (Settings, Server, Sign-in) and the authentik button. */
@@ -356,8 +566,6 @@ export const spacesApi = {
       /** Invitations by name not answered yet (managers only). */
       asked?: { id: number; name: string; role: Role; at: string }[]
       role: Role | null
-      suite?: boolean
-      managed?: boolean
     }>(
       `/api/spaces/${id}/members`,
     ),
@@ -405,7 +613,19 @@ export const apiTokensApi = {
   block: (id: number) => api<AnyApiToken>(`/api/admin/api-tokens/${id}/block`, { method: 'POST' }),
 }
 
-export type Invite = { id: number; role: string; email: string; by: string | null; created_at: string; expires_at: string }
+export type Invite = {
+  id: number
+  role: string
+  email: string
+  display_name?: string
+  /** The space it brings into, with `role` the right there (the operator's list); null: into nexcanvas only. */
+  space?: string | null
+  by: string | null
+  created_at: string
+  expires_at: string
+  /** Run out, but not withdrawn yet: the operator's list keeps it, marked (konten 0.3.10). */
+  expired?: boolean
+}
 
 export const boardsApi = {
   list: (query: { space?: number; deleted?: boolean } = {}) => api<BoardInfo[]>('/api/boards', { query }),

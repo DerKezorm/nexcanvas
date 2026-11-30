@@ -10,7 +10,6 @@ import { catalogDoc } from '../board/templates'
 import type { Doc } from '../board/types'
 import { Dialog } from './Dialog'
 import { TemplatePicker, useOwnTemplates, type Start } from './Templates'
-import { useSuiteConnected } from './Suite'
 import { TITLE_MAX } from '../board/types'
 
 /**
@@ -55,21 +54,17 @@ export function NewBoardDialog({
   const name = title.trim() || t('board.untitled')
   const navigate = useNavigate()
   const file = useRef<HTMLInputElement>(null)
-  const connected = useSuiteConnected()
   if (writable.length === 0) {
-    // Connected, spaces and rights come from the directory service: a new space here would only fail.
     return (
       <Dialog title={t('board.new')} onClose={onClose}>
-        <p className="text-sm text-mist-300">{connected ? t('board.noSpaceSuite') : t('board.noSpace')}</p>
+        <p className="text-sm text-mist-300">{t('board.noSpace')}</p>
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="nc-btn nc-btn-ghost">
-            {connected ? t('common.close') : t('common.cancel')}
+            {t('common.cancel')}
           </button>
-          {!connected && (
-            <button type="button" onClick={onNewSpace} className="nc-btn nc-btn-accent">
-              {t('sidebar.newSpace')}
-            </button>
-          )}
+          <button type="button" onClick={onNewSpace} className="nc-btn nc-btn-accent">
+            {t('sidebar.newSpace')}
+          </button>
         </div>
       </Dialog>
     )

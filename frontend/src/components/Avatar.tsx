@@ -18,7 +18,7 @@ export function Avatar({
   className = 'h-8 w-8 text-sm',
   ring = false,
 }: {
-  person: { id: number; name: string; display_name?: string; avatar: string | null }
+  person: { id: number; name: string; color_key?: string; display_name?: string; avatar: string | null }
   className?: string
   ring?: boolean
 }) {
@@ -26,7 +26,8 @@ export function Avatar({
   const url = avatarUrl(person)
   const classes = 'grid shrink-0 place-items-center overflow-hidden rounded-full font-semibold ' + (ring ? 'ring-2 ring-ink-950 ' : '') + className
   if (url) return <img src={url} alt="" title={shown} className={classes + ' object-cover'} />
-  const color = personColor(person.name)
+  // The colour follows the account: its first username (`color_key`), so a new username keeps it.
+  const color = personColor(person.color_key ?? person.name)
   return (
     <span title={shown} className={classes} style={letterColors(color)}>
       {(shown.trim()[0] ?? '?').toUpperCase()}

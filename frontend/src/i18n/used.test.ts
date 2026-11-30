@@ -48,6 +48,9 @@ function askedFor(key: string): boolean {
   for (let end = parts.length - 1; end > 0; end--) {
     const start = parts.slice(0, end).join('.') + '.'
     if (new RegExp(`['\`]${escape(start)}\\$\\{`).test(source)) return true
+    // A built part after an underscore: `server.confirm.backup_${kind}` asks for backup_restore and backup_upload.
+    const joined = parts[end].includes('_') ? start + parts[end].replace(/_[^_]*$/, '_') : ''
+    if (joined && new RegExp(`['\`]${escape(joined)}\\$\\{`).test(source)) return true
   }
   return false
 }

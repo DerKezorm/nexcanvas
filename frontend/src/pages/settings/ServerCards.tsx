@@ -1,21 +1,20 @@
 /**
- * The operator's part of the settings, as in nexlore: accounts (with every space and the invitation mail), sign-in
- * (`SignInCards.tsx`: password, public address, second factor, providers, authentik), public pages, files, backups,
- * languages and the log. Everything here is the server's; it applies to all.
+ * The operator's part of the settings: every space, the mail server (the post module's card), public pages, files,
+ * backups, languages and the log. The account list is the account module's (`AccountsTab.tsx`), sign-in its area
+ * (`SignInArea.tsx`). Everything here is the server's; it applies to all.
  */
-import { Box, Download, Files, Globe, History, Info, KeyRound, Mail, RotateCcw, ShieldCheck, Trash2, Upload, Users } from 'lucide-react'
+import { Box, Download, Files, Globe, History, Info, KeyRound, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { api, ApiError, apiTokensApi, oidcAdminApi, passwordHeader, type AddressQuestion, type AnyApiToken, type LinkedProvider, type Me, type Role, type SpaceInfo } from '../../api/client'
-import { useBoards } from '../../board/store'
-import { Avatar } from '../../components/Avatar'
+import { api, ApiError, apiTokensApi, passwordHeader, type AddressQuestion, type AnyApiToken, type SpaceInfo } from '../../api/client'
 import { clock, moment } from '../../lib/time'
 import { MembersDialog } from '../../components/MembersDialog'
 import { byName, forgetAddedLanguages, templateFile } from '../../i18n'
 import { useAuth } from '../../state/auth'
-import { ASKED, Button, Card, Confirm, CopyLink, Feedback, Input, saveAsFile, Select, Toggle, useAction } from './ui'
-import { Managed, useSuiteConnected } from '../../components/Suite'
+import { ASKED, Button, Card, Confirm, Feedback, Input, saveAsFile, Select, Toggle, useAction } from './ui'
+import { MailCard as PostMailCard } from '../../vendor/nexpost/MailCard'
+import type { PostRequest } from '../../vendor/nexpost/mailserver'
 
 export type ServerSettings = {
   public_url: string
@@ -96,222 +95,11 @@ export function ProxyHint() {
   )
 }
 
-type AccountRow = Me & { spaces: number; locked: boolean; blocked?: boolean; has_password?: boolean; created_at: string; last_seen_at: string | null; providers?: LinkedProvider[] }
-type OpenInvite = { id: number; email: string; expires_at: string; space?: string | null; role?: string }
-const DAYS = ['1', '7', '30'] as const
-
-/** The accounts; connected to the directory service only shown (``readOnly``): people are kept there. */
-export function AccountsCard({ readOnly = false }: { readOnly?: boolean }) {
-  const { t, i18n } = useTranslation()
-  const { me } = useAuth()
-  const [list, setList] = useState<AccountRow[]>([])
-  // Inviting into nexcanvas without a space, as nexlore's: how long, to which address, and the open invitations.
-  const [days, setDays] = useState<(typeof DAYS)[number]>('7')
-  const [email, setEmail] = useState('')
-  const [send, setSend] = useState(true)
-  // Straight into a space as well, if one is chosen; empty brings into nexcanvas only.
-  const [into, setInto] = useState('')
-  const [role, setRole] = useState<Role>('write')
-  const spaces = useBoards().spaces.filter((s) => !s.managed && !s.dropped)
-  const [made, setMade] = useState<{ link: string; sent: boolean; email: string } | null>(null)
-  const [invites, setInvites] = useState<OpenInvite[]>([])
-  const [asking, setAsking] = useState<{ kind: 'role' | 'delete' | 'password' | 'reset' | 'signout' | 'block' | 'unblock' | 'unlink'; account: AccountRow; provider?: LinkedProvider } | null>(null)
-  const [newPassword, setNewPassword] = useState('')
-  const { busy, problem, done, run } = useAction()
-  const load = useCallback(() => {
-    api<AccountRow[]>('/api/accounts').then(setList, () => undefined)
-    if (!readOnly) api<OpenInvite[]>('/api/invites').then(setInvites, () => undefined)
-  }, [readOnly])
-  useEffect(load, [load])
-  // Each button names its account for a screen reader, not five times "Delete" in a row.
-  const shown = (row: AccountRow) => row.display_name || row.name
-  const forRow = (row: AccountRow, action: string) => t('server.forAccount', { name: shown(row), action })
-  return (
-    <Card id="accounts" icon={Users} title={t('server.accounts')} text={readOnly ? t('suite.managedAccounts') : t('server.accountsHint')}>
-      <ul className="divide-y divide-ink-700 rounded-xl border border-ink-700">
-        {list.map((row) => (
-          <li key={row.id} data-testid={`account-row-${row.name}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-            <Avatar person={row} className="h-8 w-8 text-sm" />
-            {/* Wide enough to read: when the buttons crowd it, they move below instead of cutting it. */}
-            <div className="min-w-[15rem] flex-1 basis-[15rem]">
-              {/* Wraps too: at 375 px a long display name cut off the sign-in name behind it (measured 07.10.2026). */}
-              <div data-testid="account-name" className="text-sm font-medium break-words text-mist-100">
-                {row.display_name || row.name}
-                {row.display_name && <span className="ml-1 text-xs font-normal text-mist-500">@{row.name}</span>}
-                {row.id === me?.id && <span className="ml-1.5 text-xs font-normal text-mist-500">{t('members.you')}</span>}
-              </div>
-              <div data-testid="account-status" className="text-xs break-words text-mist-500">
-                {/* Connected, an account that signs in through the provider does so through the directory service. */}
-                {row.role === 'operator' ? t('account.operator') : t('server.member')} · {t(readOnly && row.sign_in === 'oidc' ? 'server.signInBy.suite' : `server.signInBy.${row.sign_in}`)} ·{' '}
-                {row.role === 'operator' ? t('server.everySpace') : t('server.inSpaces', { count: row.spaces })}
-                {row.two_factor ? ' · ' + t('server.withTwoFactor') : ''}
-                {row.locked ? ' · ' + t('server.locked') : ''}
-                {row.blocked ? ' · ' + t('server.blocked') : ''}
-                {row.has_password === false && !row.blocked ? ' · ' + t('server.noPassword') : ''}
-              </div>
-              {/* The providers the account is linked to, as small marks. */}
-              {!!row.providers?.length && (
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs" data-testid="account-providers">
-                  {row.providers.map((entry) => (
-                    <span key={entry.id} className="rounded-full border border-accent-500/40 px-2 text-accent-400">
-                      {entry.label}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-            {row.id !== me?.id && !readOnly && (
-              <div className="flex flex-wrap gap-1.5">
-                <Button small label={forRow(row, row.role === 'operator' ? t('server.makeMember') : t('server.makeOperator'))} onClick={() => setAsking({ kind: 'role', account: row })}>
-                  {row.role === 'operator' ? t('server.makeMember') : t('server.makeOperator')}
-                </Button>
-                {/* Also for accounts without one (after leaving the directory service): a password is how they get in again. */}
-                <Button small label={forRow(row, row.has_password === false ? t('server.givePassword') : t('server.newPassword'))} onClick={() => setAsking({ kind: 'password', account: row })}>
-                  {row.has_password === false ? t('server.givePassword') : t('server.newPassword')}
-                </Button>
-                {row.blocked ? (
-                  <Button small label={forRow(row, t('server.unblock'))} onClick={() => setAsking({ kind: 'unblock', account: row })}>
-                    {t('server.unblock')}
-                  </Button>
-                ) : (
-                  <Button small danger label={forRow(row, t('server.block'))} onClick={() => setAsking({ kind: 'block', account: row })}>
-                    {t('server.block')}
-                  </Button>
-                )}
-                {row.two_factor && (
-                  <Button small label={forRow(row, t('server.resetTwoFactor'))} onClick={() => setAsking({ kind: 'reset', account: row })}>
-                    {t('server.resetTwoFactor')}
-                  </Button>
-                )}
-                {/* "Unlink" per provider; the last link of an account without a password stays (it would lock it out). */}
-                {!(row.sign_in === 'oidc' && (row.providers?.length ?? 0) === 1) && (row.providers ?? []).map((entry) => {
-                  const words = (row.providers?.length ?? 0) > 1 ? t('server.unlinkFrom', { name: entry.label }) : t('server.unlink')
-                  return (
-                    <Button key={entry.id} small label={forRow(row, words)} onClick={() => setAsking({ kind: 'unlink', account: row, provider: entry })}>
-                      {words}
-                    </Button>
-                  )
-                })}
-                <Button small label={forRow(row, t('server.signOutEverywhere'))} onClick={() => setAsking({ kind: 'signout', account: row })}>
-                  {t('server.signOutEverywhere')}
-                </Button>
-                <Button small danger label={forRow(row, t('server.deleteAccount'))} onClick={() => setAsking({ kind: 'delete', account: row })}>
-                  {t('server.deleteAccount')}
-                </Button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {!readOnly && (
-      <div>
-        <h3 className="mt-2 text-sm font-semibold text-mist-100">{t('server.inviteTitle')}</h3>
-        <p className="text-xs text-mist-500">{t('server.inviteText')}</p>
-        <form
-          className="mt-2 grid gap-2 sm:grid-cols-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void run(async () => {
-              const place = into ? { space: Number(into), role } : {}
-              setMade(await api<{ link: string; sent: boolean; email: string }>('/api/invites', { method: 'POST', body: { days: Number(days), email: email.trim(), send: send && !!email.trim(), language: i18n.language, ...place } }))
-              load()
-            })
-          }}
-        >
-          <Select label={t('invite.valid')} value={days} options={DAYS.map((value) => ({ value, label: t('invite.days', { count: Number(value) }) }))} onChange={setDays} />
-          <Input label={t('invite.email')} value={email} onChange={setEmail} type="email" className="sm:col-span-2" hint={me?.mail ? undefined : t('invite.noMail')} />
-          <Select label={t('invite.into')} value={into} options={[{ value: '', label: t('invite.intoNone') }, ...spaces.map((s) => ({ value: String(s.id), label: s.name }))]} onChange={setInto} className={into ? '' : 'sm:col-span-3'} />
-          {into && <Select<Role> label={t('invite.intoRole')} value={role} options={(['read', 'write', 'manage'] as Role[]).map((value) => ({ value, label: t(`roles.${value}`) }))} onChange={setRole} className="sm:col-span-2" />}
-          {me?.mail && email.trim() && (
-            <label className="flex items-center gap-2 text-xs text-mist-400 sm:col-span-3">
-              <input type="checkbox" checked={send} onChange={(event) => setSend(event.target.checked)} className="accent-accent-500" />
-              {t('invite.send')}
-            </label>
-          )}
-          <div className="sm:col-span-3">
-            <Button type="submit" accent busy={busy}>
-              {t('invite.create')}
-            </Button>
-          </div>
-        </form>
-        {made && (
-          <div className="mt-3 space-y-1">
-            <CopyLink value={made.link} label={t('invite.copy')} />
-            <p className="text-xs text-mist-500">{made.sent ? t('invite.sent', { email: made.email }) : t('invite.once')}</p>
-          </div>
-        )}
-        {invites.length > 0 && (
-          <ul className="mt-3 divide-y divide-ink-700 rounded-xl border border-ink-700 text-xs" data-testid="open-invites">
-            {invites.map((invite) => (
-              <li key={invite.id} className="flex items-center gap-3 px-4 py-2 text-mist-300">
-                <span className="flex-1">
-                  {invite.email || t('invite.noEmail')}
-                  {invite.space ? ` · ${t('invite.intoSpace', { space: invite.space, role: t(`roles.${invite.role}`) })}` : ''} · {t('invite.until', { when: new Date(invite.expires_at).toLocaleDateString(i18n.language) })}
-                </span>
-                <Button
-                  small
-                  danger
-                  busy={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await api(`/api/invites/${invite.id}`, { method: 'DELETE' })
-                      load()
-                    })
-                  }
-                >
-                  {t('invite.withdraw')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      )}
-      <Feedback problem={problem} done={done} />
-      {asking && (
-        <Confirm
-          title={t(`server.confirm.${asking.kind}.title`, { name: shown(asking.account), provider: asking.provider?.label ?? '' })}
-          text={t(asking.kind === 'role' ? (asking.account.role === 'operator' ? 'server.confirm.demote.text' : 'server.confirm.promote.text') : `server.confirm.${asking.kind}.text`, { name: shown(asking.account), provider: asking.provider?.label ?? '' })}
-          confirm={t(`server.confirm.${asking.kind}.button`)}
-          danger={asking.kind === 'delete' || asking.kind === 'block'}
-          password={me?.sign_in === 'password' && asking.kind !== 'signout'}
-          onCancel={() => setAsking(null)}
-          onConfirm={async (password) => {
-            const id = asking.account.id
-            if (asking.kind === 'role') await api(`/api/accounts/${id}/role`, { method: 'PUT', body: { role: asking.account.role === 'operator' ? 'member' : 'operator', current_password: password } })
-            if (asking.kind === 'delete') await api(`/api/accounts/${id}`, { method: 'DELETE', body: { current_password: password } })
-            if (asking.kind === 'reset') await api(`/api/accounts/${id}/totp/reset`, { method: 'POST', body: { current_password: password } })
-            if (asking.kind === 'signout') await api(`/api/accounts/${id}/sign-out`, { method: 'POST' })
-            if (asking.kind === 'unblock') await api(`/api/accounts/${id}/unblock`, { method: 'POST', body: { current_password: password } })
-            if (asking.kind === 'block') await api(`/api/accounts/${id}/block`, { method: 'POST', body: { current_password: password } })
-            if (asking.kind === 'unlink' && asking.provider) await oidcAdminApi.unlinkAccount(id, asking.provider.id, password)
-            if (asking.kind === 'password') {
-              const fresh = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('')
-              await api(`/api/accounts/${id}/password`, { method: 'PUT', body: { password: fresh, current_password: password } })
-              setNewPassword(fresh)
-              setAsking(null)
-              return
-            }
-            setAsking(null)
-            load()
-          }}
-        />
-      )}
-      {newPassword && !asking && (
-        <p className="text-sm text-mist-300">
-          {t('server.passwordGiven')} <code className="rounded bg-ink-950 px-1.5 py-0.5 font-mono">{newPassword}</code>
-        </p>
-      )}
-    </Card>
-  )
-}
-
 type AdminSpace = { id: number; name: string; members: number; managers: string[]; role: SpaceInfo['role'] }
 
 /** Every space with who manages it, without its contents: the operator resets rights here. */
 export function AllSpacesCard() {
   const { t } = useTranslation()
-  const connected = useSuiteConnected()
   const [spaces, setSpaces] = useState<AdminSpace[]>([])
   const [open, setOpen] = useState<AdminSpace | null>(null)
   const { problem, run } = useAction()
@@ -320,7 +108,7 @@ export function AllSpacesCard() {
     void load()
   }, [load])
   return (
-    <Card id="all-spaces" icon={Box} title={t('server.allSpaces.title')} text={connected ? t('server.allSpaces.textSuite') : t('server.allSpaces.text')}>
+    <Card id="all-spaces" icon={Box} title={t('server.allSpaces.title')} text={t('server.allSpaces.text')}>
       <ul className="divide-y divide-ink-700 rounded-xl border border-ink-700">
         {spaces.length === 0 && <li className="px-4 py-3 text-sm text-mist-500">{t('server.allSpaces.none')}</li>}
         {spaces.map((space) => (
@@ -335,7 +123,7 @@ export function AllSpacesCard() {
             </span>
             <span className="ml-auto">
               <Button small onClick={() => setOpen(space)}>
-                {connected ? t('server.allSpaces.show') : t('server.allSpaces.rights')}
+                {t('server.allSpaces.rights')}
               </Button>
             </span>
           </li>
@@ -468,86 +256,15 @@ export function FilesCard({ server }: { server: Server }) {
   )
 }
 
-export function MailCard({ server, readOnly = false }: { server: Server; readOnly?: boolean }) {
+/** The client of the post module's card: nexcanvas' requests (its tab header, its errors with their codes). */
+const postRequest: PostRequest = <T,>(path: string, init: { method?: string; body?: unknown } = {}) =>
+  api<T>(path, { method: (init.method ?? 'GET') as 'GET' | 'PUT' | 'POST', body: init.body })
+
+/** Server › Mail (post 1.1.0): the module's card "Mail" with nexcanvas' sentence of what it sends. The settings stay
+ * where 0.10.0 kept them (`smtp_*`). */
+export function MailCard() {
   const { t, i18n } = useTranslation()
-  const s = server.settings
-  const [draft, setDraft] = useState<Change>({})
-  const [to, setTo] = useState('')
-  const test = useAction()
-  if (!s) return null
-  if (readOnly) {
-    // The mail server the directory service hands over, as it holds now, in words: server and port in one row, the encryption
-    // as the form's choice names it, an empty value said, never "none" or a dash.
-    const security = (value: string) => (value === 'none' ? t('server.none') : value.toUpperCase())
-    const rows: [string, string][] = [
-      [t('server.smtpHostPort'), s.smtp_host ? `${s.smtp_host}:${s.smtp_port}` : ''],
-      [t('server.smtpSecurity'), security(s.smtp_security)],
-      [t('server.smtpUser'), s.smtp_user],
-      [t('server.smtpFrom'), s.smtp_from],
-    ]
-    return (
-      // Without a server there the card says it once, as its text.
-      <Card id="mail" icon={Mail} title={t('suite.mailTitle')} text={s.smtp_host ? t('suite.managedMail') : t('suite.mailNone')}>
-        {s.smtp_host && (
-          <dl className="grid gap-x-6 gap-y-1.5 rounded-xl border border-ink-700 bg-ink-850 px-4 py-3 text-sm sm:grid-cols-[max-content_1fr]" data-testid="mail-from-suite">
-            {rows.map(([label, value]) => (
-              <div key={label} className="contents">
-                <dt className="text-mist-500">{label}</dt>
-                <dd className={'truncate ' + (value ? 'text-mist-100' : 'text-mist-500')}>{value || t('suite.notSet')}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </Card>
-    )
-  }
-  const value = { ...s, ...draft }
-  return (
-    <Card id="mail" icon={Mail} title={t('server.mail')} text={t('server.mailHint')}>
-      <form
-        className="grid gap-2 sm:grid-cols-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void server.save(draft, t('settings.saved')).then(() => setDraft({}))
-        }}
-      >
-        <Input label={t('server.smtpHost')} value={value.smtp_host} onChange={(smtp_host) => setDraft({ ...draft, smtp_host })} placeholder="smtp.example.com" />
-        <Input label={t('server.smtpPort')} type="number" value={String(value.smtp_port)} onChange={(port) => setDraft({ ...draft, smtp_port: Number(port) })} />
-        <Select
-          label={t('server.smtpSecurity')}
-          value={value.smtp_security}
-          onChange={(smtp_security) => setDraft({ ...draft, smtp_security })}
-          options={[
-            { value: 'starttls', label: 'STARTTLS' },
-            { value: 'tls', label: 'TLS' },
-            { value: 'none', label: t('server.none') },
-          ]}
-        />
-        <Input label={t('server.smtpUser')} value={value.smtp_user} onChange={(smtp_user) => setDraft({ ...draft, smtp_user })} />
-        <Input label={t('auth.password')} type="password" autoComplete="new-password" value={draft.smtp_password ?? ''} onChange={(smtp_password) => setDraft({ ...draft, smtp_password })} placeholder={s.smtp_password_set ? t('server.secretKept') : ''} />
-        <Input label={t('server.smtpFrom')} value={value.smtp_from} onChange={(smtp_from) => setDraft({ ...draft, smtp_from })} placeholder="boards@example.com" />
-        <div className="sm:col-span-2">
-          <Button type="submit" accent busy={server.busy}>
-            {t('common.save')}
-          </Button>
-        </div>
-      </form>
-      <Feedback problem={server.problem} done={server.done} />
-      <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void test.run(() => api('/api/settings/mail-test', { method: 'POST', body: { to, language: i18n.language } }), t('server.mailSent'))
-        }}
-      >
-        <Input label={t('server.mailTest')} value={to} onChange={setTo} placeholder="you@example.com" className="min-w-60 flex-1" />
-        <Button type="submit" busy={test.busy} disabled={!to.trim()}>
-          {t('server.send')}
-        </Button>
-      </form>
-      <Feedback problem={test.problem} done={test.done} />
-    </Card>
-  )
+  return <PostMailCard request={postRequest} subtitle={t('server.mailHint')} senderPlaceholder="canvas@example.com" language={i18n.language} />
 }
 
 type Backup = { name: string; size: number; created: string; kind: string; note: string; boards: number; files: number; version: string; uploaded?: boolean }
@@ -560,7 +277,6 @@ export function BackupsCard({ server }: { server: Server }) {
   const [brief, setBrief] = useState<(Brief & { name: string }) | null>(null)
   const [asking, setAsking] = useState<{ kind: 'restore' | 'download' | 'delete' | 'upload'; name: string; file?: File } | null>(null)
   const picker = useRef<HTMLInputElement>(null)
-  const connected = useSuiteConnected()
   const [keep, setKeep] = useState<string | null>(null)
   const [restarting, setRestarting] = useState(false)
   const [uploaded, setUploaded] = useState(false)
@@ -574,7 +290,6 @@ export function BackupsCard({ server }: { server: Server }) {
   const size = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
   // Each button names its backup for a screen reader.
   const forBackup = (entry: Backup, action: string) => t('server.forAccount', { name: moment(entry.created, i18n.language), action })
-  const keeper = !connected || !!me?.suite_emergency
   return (
     <Card id="backups" icon={History} title={t('server.backups')} text={t('server.backupsHint')}>
       <div className="flex flex-wrap items-end gap-2">
@@ -602,8 +317,7 @@ export function BackupsCard({ server }: { server: Server }) {
           </Button>
         </form>
         <span className="ml-auto flex flex-wrap gap-2">
-          {!connected && (
-            <>
+          <>
               <input
                 ref={picker}
                 type="file"
@@ -620,7 +334,6 @@ export function BackupsCard({ server }: { server: Server }) {
                 {t('server.uploadBackup')}
               </Button>
             </>
-          )}
           <Button
             accent
             busy={action.busy}
@@ -636,9 +349,6 @@ export function BackupsCard({ server }: { server: Server }) {
         </span>
       </div>
       <Feedback problem={server.problem} done={server.done} />
-      {/* Connected, why there is no way to restore, and for an operator through the directory service why it cannot download or
-          delete either. */}
-      {connected && <Managed text={me?.suite_emergency ? t('suite.backupsRestore') : `${t('suite.backupsKeeper')} ${t('suite.backupsRestore')}`} />}
       <ul className="divide-y divide-ink-700 rounded-xl border border-ink-700 text-sm">
         {list.length === 0 && <li className="px-4 py-3 text-mist-500">{t('server.noBackups')}</li>}
         {list.map((entry) => (
@@ -649,31 +359,24 @@ export function BackupsCard({ server }: { server: Server }) {
                 {entry.uploaded ? t('server.uploaded') : t(`server.kinds.${entry.kind}`)} · {t('server.backupContent', { boards: t('server.countBoards', { count: entry.boards }), files: t('server.countFiles', { count: entry.files }) })} · {size(entry.size)} · {entry.version}
               </div>
             </div>
-            {/* Words, not four bare symbols. Connected, only the emergency account carries a copy away or
-                deletes one, and nobody restores. */}
+            {/* Words, not four bare symbols. */}
             <div className="flex flex-wrap gap-1.5">
               <Button small label={forBackup(entry, t('server.check'))} onClick={() => void action.run(async () => setBrief({ ...(await api<Brief>(`/api/backups/${entry.name}/check`, { method: 'POST' })), name: entry.name }))}>
                 <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden />
                 {t('server.check')}
               </Button>
-              {keeper && (
-                <Button small label={forBackup(entry, t('server.download'))} onClick={() => setAsking({ kind: 'download', name: entry.name })}>
+              <Button small label={forBackup(entry, t('server.download'))} onClick={() => setAsking({ kind: 'download', name: entry.name })}>
                   <Download className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden />
                   {t('server.download')}
                 </Button>
-              )}
-              {!connected && (
-                <Button small label={forBackup(entry, t('server.restore'))} onClick={() => setAsking({ kind: 'restore', name: entry.name })}>
+              <Button small label={forBackup(entry, t('server.restore'))} onClick={() => setAsking({ kind: 'restore', name: entry.name })}>
                   <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden />
                   {t('server.restore')}
                 </Button>
-              )}
-              {keeper && (
-                <Button small danger label={forBackup(entry, t('server.deleteBackup'))} onClick={() => setAsking({ kind: 'delete', name: entry.name })}>
+              <Button small danger label={forBackup(entry, t('server.deleteBackup'))} onClick={() => setAsking({ kind: 'delete', name: entry.name })}>
                   <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden />
                   {t('server.deleteBackup')}
                 </Button>
-              )}
             </div>
           </li>
         ))}

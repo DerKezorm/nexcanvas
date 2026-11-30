@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 
 import { BoardsProvider, useBoards } from './board/store'
 import { AppShell } from './components/AppShell'
-import { InvitePage, LoginPage, SetupPage } from './pages/AuthPages'
+import { EmailPage, ForgotPage, InvitePage, LoginPage, ResetPage, SetupPage } from './pages/AuthPages'
 import { BoardPage } from './pages/BoardPage'
 import { BoardsPage } from './pages/BoardsPage'
 import { FilesPage } from './pages/FilesPage'
@@ -56,8 +56,12 @@ export default function App() {
     <Routes>
       <Route path="setup" element={<SetupPage />} />
       <Route path="login" element={<LoginPage />} />
-      <Route path="notzugang" element={<LoginPage emergency />} />
+      {/* The emergency sign-in of 0.10.0's coupling is gone; an old bookmark leads to the sign-in. */}
+      <Route path="notzugang" element={<Navigate to="/login" replace />} />
       <Route path="invite/:token" element={<InvitePage />} />
+      <Route path="reset/:token" element={<ResetPage />} />
+      <Route path="forgot" element={<ForgotPage />} />
+      <Route path="email/:token" element={<EmailPage />} />
       <Route path="s/:token" element={<PublicPage />} />
       <Route
         element={

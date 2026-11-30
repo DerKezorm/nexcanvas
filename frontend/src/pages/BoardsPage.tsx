@@ -8,7 +8,6 @@ import { Problem } from '../components/Field'
 import { NotFound } from '../components/NotFound'
 import { problemText } from '../lib/errors'
 import { useTitle } from '../lib/title'
-import { useAuth } from '../state/auth'
 import { useBoards } from '../board/store'
 import { Thumb } from '../board/Thumb'
 import { TITLE_MAX, type Board } from '../board/types'
@@ -19,7 +18,6 @@ import { MembersDialog } from '../components/MembersDialog'
 import { NewSpaceDialog } from '../components/NewSpaceDialog'
 import { Popover } from '../components/Popover'
 import { Sidebar } from '../components/Sidebar'
-import { useSuiteConnected } from '../components/Suite'
 import { Confirm } from './settings/ui'
 import { ago } from '../lib/time'
 
@@ -39,7 +37,6 @@ export function BoardsPage() {
   const [sort, setSort] = useState<Sort>('updated')
   const [members, setMembers] = useState(false)
   const [renaming, setRenaming] = useState<Board | null>(null)
-  const connected = useSuiteConnected()
   // A link to a space that is not there (any more), or not for this account, says so once the spaces are known,
   // instead of silently showing all boards under the wrong address.
   const unknown = spaceId > 0 && boards.loaded && !space
@@ -67,11 +64,9 @@ export function BoardsPage() {
                 {entry.name}
               </Link>
             ))}
-            {!connected && (
-              <button type="button" onClick={() => shell.newSpace()} className="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-ink-700 px-3 py-1 text-xs text-mist-400">
-                <Plus className="h-3.5 w-3.5" /> {t('sidebar.newSpace')}
-              </button>
-            )}
+            <button type="button" onClick={() => shell.newSpace()} className="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-ink-700 px-3 py-1 text-xs text-mist-400">
+              <Plus className="h-3.5 w-3.5" /> {t('sidebar.newSpace')}
+            </button>
           </nav>
           {unknown ? (
             <NotFound text={t('notFound.space')} />
@@ -92,25 +87,17 @@ export function BoardsPage() {
                     {t('members.button', { count: space.people ?? space.members.length })}
                   </button>
                 )}
-                {/* The directory service let it go: only the operator sees it now, and may put it into the trash. */}
-                {space?.dropped && (
-                  <span className="rounded-full border border-warn-500/40 px-2 py-0.5 text-[11px] font-medium text-warn-500" title={t('suite.droppedHint')} data-testid="space-dropped">
-                    {t('suite.dropped')}
-                  </span>
-                )}
                 {space?.role === 'manage' && (
                   <Popover label={t('space.options')} className="rounded-full p-1.5 text-mist-500 hover:bg-ink-850 hover:text-mist-100" button={<MoreHorizontal className="h-4 w-4" />} align="left">
                     {(close) => (
                       <>
-                        {!space.dropped && (
-                          <>
-                            <button type="button" role="menuitem" className="nc-menu-item" onClick={() => { close(); setEditing(true) }}>
-                              <Palette className="h-4 w-4 text-mist-500" />
-                              {t('space.edit')}
-                            </button>
-                            <div className="my-1 h-px bg-ink-700" />
-                          </>
-                        )}
+                        <>
+                          <button type="button" role="menuitem" className="nc-menu-item" onClick={() => { close(); setEditing(true) }}>
+                            <Palette className="h-4 w-4 text-mist-500" />
+                            {t('space.edit')}
+                          </button>
+                          <div className="my-1 h-px bg-ink-700" />
+                        </>
                         <button
                           type="button"
                           role="menuitem"
@@ -299,22 +286,18 @@ export function RenameDialog({ board, onClose }: { board: Board; onClose: () => 
 
 /**
  * Somebody without any space (new, or every right taken): what to do now, on the start page, not only in the dialog
- * for a new board. Alone one makes a space; connected, rights come from the directory service.
+ * for a new board: one makes a space.
  */
 function NoSpaceHint() {
   const { t } = useTranslation()
   const shell = useShell()
-  const { me } = useAuth()
-  const connected = me?.suite === 'connected'
   return (
     <div data-testid="no-space" className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl border border-accent-500/40 bg-accent-500/[0.06] p-4">
       <Box className="h-5 w-5 shrink-0 text-accent-400" strokeWidth={1.8} aria-hidden />
-      <p className="min-w-48 flex-1 text-sm text-mist-200">{connected ? t('boards.noSpaceSuite') : t('boards.noSpace')}</p>
-      {!connected && (
-        <button type="button" onClick={() => shell.newSpace()} className="nc-btn nc-btn-accent">
-          <Plus className="h-4 w-4" /> {t('sidebar.newSpace')}
-        </button>
-      )}
+      <p className="min-w-48 flex-1 text-sm text-mist-200">{t('boards.noSpace')}</p>
+      <button type="button" onClick={() => shell.newSpace()} className="nc-btn nc-btn-accent">
+        <Plus className="h-4 w-4" /> {t('sidebar.newSpace')}
+      </button>
     </div>
   )
 }

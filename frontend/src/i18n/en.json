@@ -29,12 +29,10 @@
     "loading": "Loading …",
     "done": "Done"
   },
-  "account": {
+  "accountMenu": {
     "menu": "Account of {{name}}",
     "operator": "Operator",
-    "mine": "My account",
-    "language": "Language",
-    "signOut": "Sign out"
+    "mine": "My account"
   },
   "board": {
     "new": "New board",
@@ -68,8 +66,7 @@
       "bin": "This board is in the trash now.",
       "large": "A change was too large for the board. Reload the page to go on.",
       "back": "To the overview"
-    },
-    "noSpaceSuite": "You may write in no space. The operator gives spaces and rights in nexsuite."
+    }
   },
   "boards": {
     "all": "All boards",
@@ -80,8 +77,7 @@
     "count_one": "One board",
     "count_other": "{{count}} boards",
     "count_zero": "no boards",
-    "noSpace": "You are not in any space yet, so you see no boards here. Create one of your own, or ask the managers of a space to invite you.",
-    "noSpaceSuite": "You are not in any space yet, so you see no boards here. Rights in spaces come from nexsuite; ask the managers of a space there."
+    "noSpace": "You are not in any space yet, so you see no boards here. Create one of your own, or ask the managers of a space to invite you."
   },
   "members": {
     "button_one": "One member",
@@ -524,7 +520,6 @@
     "parts": {
       "accounts": "Accounts",
       "signin": "Sign-in",
-      "suite": "nexsuite",
       "shares": "Public pages",
       "files": "Files",
       "backups": "Backups",
@@ -559,15 +554,11 @@
       "boardText": "How the surface behind your boards looks."
     },
     "spacesMine": "Your spaces",
-    "spacesBinInSuite": "Bring it back in nexsuite"
+    "things": "boards"
   },
   "server": {
-    "accounts": "Accounts",
-    "accountsHint": "Accounts come by invitation, or through a sign-in provider when “New people get an account” is on for it.",
     "proxyUnknown": "Requests come through a proxy, but NEXCANVAS_TRUSTED_PROXIES is not set. nexcanvas then sees everybody as one sender: whoever guesses wrong often slows down everyone signing in from a browser not used here before. Put the proxy's address into NEXCANVAS_TRUSTED_PROXIES. If no proxy stands in front of nexcanvas, you can ignore this.",
     "member": "Member",
-    "twoFactor": "Second factor",
-    "twoFactorRequired": "Require a second factor",
     "public": "Public pages",
     "publicHint": "Off by default. When on, people who manage a space may publish a board as a read-only page.",
     "publicAllowed": "Allow public pages",
@@ -603,54 +594,10 @@
     "stripLocation": "Remove location and device from photos",
     "stripLocationHint": "Phones write where a photo was taken and with what. On by default.",
     "mail": "Mail",
-    "mailHint": "Only for invitations. Without a server, the link to copy is enough.",
-    "smtpHost": "Server",
-    "smtpSecurity": "Encryption",
-    "smtpUser": "User",
-    "smtpFrom": "Sender",
-    "none": "none",
-    "mailTest": "Test mail to",
-    "send": "Send",
-    "mailSent": "The test mail went out.",
-    "secretKept": "Kept; type only to change it.",
-    "twoFactorRequiredHint": "Every account that signs in with a password must set one up before it gets further. Accounts from a sign-in provider bring the provider's. An account with a password is not affected either when it comes in through a provider for which “{{trusts}}” is on.",
+    "mailHint": "nexcanvas sends invitations through it, links for a new password and to confirm an address, and notices about an account, such as a new sign-in. Without a server, the link to copy is enough.",
     "inSpaces_one": "in one space",
     "inSpaces_other": "in {{count}} spaces",
-    "withTwoFactor": "second factor",
-    "locked": "locked for a while",
-    "makeOperator": "Make operator",
-    "makeMember": "Make member",
-    "newPassword": "New password",
-    "resetTwoFactor": "Remove second factor",
-    "signOutEverywhere": "Sign out everywhere",
-    "deleteAccount": "Delete",
-    "passwordGiven": "The new password, to pass on once:",
     "confirm": {
-      "role": {
-        "title": "Change the role of {{name}}?",
-        "text": "Operators change every setting of this server.",
-        "button": "Change role"
-      },
-      "delete": {
-        "title": "Delete {{name}}?",
-        "text": "The account is deleted and cannot be brought back. Its boards stay in their spaces.",
-        "button": "Delete account"
-      },
-      "password": {
-        "title": "New password for {{name}}?",
-        "text": "A random one is created; every sign-in of the account ends.",
-        "button": "Create a password"
-      },
-      "reset": {
-        "title": "Remove the second factor of {{name}}?",
-        "text": "For a lost phone: the account signs in with its password only, until it sets up a new one.",
-        "button": "Remove"
-      },
-      "signout": {
-        "title": "Sign {{name}} out everywhere?",
-        "text": "Every browser of the account has to sign in again.",
-        "button": "Sign out"
-      },
       "backup_restore": {
         "title": "Restore this backup?",
         "text": "The present state is kept as a backup first. nexcanvas restarts, everybody signs in again.",
@@ -666,31 +613,10 @@
         "text": "It cannot be brought back.",
         "button": "Delete"
       },
-      "unblock": {
-        "title": "Unblock {{name}}?",
-        "text": "{{name}} can sign in again afterwards, with their own password or through a sign-in provider.",
-        "button": "Unblock"
-      },
-      "promote": {
-        "text": "{{name}} can then change every setting of this server."
-      },
-      "demote": {
-        "text": "{{name}} becomes a member and can no longer reach the server settings."
-      },
-      "block": {
-        "title": "Block {{name}}?",
-        "text": "{{name}} cannot get in afterwards; open sessions and boards close at once. Unblocking works any time.",
-        "button": "Block"
-      },
       "backup_upload": {
         "title": "Upload a backup?",
         "text": "The file joins the list of backups. Nothing is restored until you confirm it there.",
         "button": "Upload"
-      },
-      "unlink": {
-        "title": "Unlink {{name}} from {{provider}}?",
-        "text": "The account can no longer sign in through {{provider}} until it links itself again under My account, Security.",
-        "button": "Unlink"
       }
     },
     "backupMade": "Backup created.",
@@ -718,11 +644,6 @@
     "logClear": "Clear log",
     "logClearText": "Every line is removed. New ones come as before.",
     "logUntil": "Back to normal at {{time}}.",
-    "signInBy": {
-      "password": "password",
-      "oidc": "provider",
-      "suite": "nexsuite"
-    },
     "allSpaces": {
       "title": "All spaces",
       "text": "Every space with its managers. As the operator you see and manage every space. When you change rights in a space you are not in yourself, its members are told.",
@@ -731,18 +652,13 @@
       "members_one": "one person with access, managed by {{managers}}",
       "members_other": "{{count}} people with access, managed by {{managers}}",
       "rights": "Rights",
-      "textSuite": "Every space with its managers. You give rights in nexsuite; here you see what applies.",
       "membersNoManager_one": "one person with access, nobody manages the space",
-      "membersNoManager_other": "{{count}} people with access, nobody manages the space",
-      "show": "Show"
+      "membersNoManager_other": "{{count}} people with access, nobody manages the space"
     },
     "publicAllowedHint": "Managers of a space may then publish a board as a reading page. Switched off, every link answers as if it never existed.",
     "files": "Files",
     "filesHint": "Photos and files on boards: how large they may be and what is taken out when uploading.",
-    "smtpPort": "Port",
     "detail": "Detail",
-    "inviteTitle": "Invite into nexcanvas",
-    "inviteText": "With a space, the new person gets straight into it with that right. Without one, they create their own or are invited later.",
     "apiTokens": {
       "title": "API tokens",
       "text": "Accounts connect nexcanvas with programs such as nexdeck or n8n. A token only reads, and never more than its account. Off by default.",
@@ -762,28 +678,13 @@
       "blockText": "The token then answers like none, for good. The account sees it as “blocked by the operator” and may create a new one while API tokens are on.",
       "offHint": "Switch API tokens off and every token answers 401. The tokens stay and work again when you switch them on."
     },
-    "blocked": "blocked",
-    "noPassword": "no password",
-    "givePassword": "Set a password",
-    "unblock": "Unblock",
-    "ownSecondFactorFirst": "Set up your own second factor first (My account, Security), or you would be the first one who cannot go on. Not affected is whoever signs in through a provider for which “{{trusts}}” is on.",
     "countBoards_one": "{{count}} board",
     "countBoards_other": "{{count}} boards",
     "countFiles_one": "{{count}} file",
     "countFiles_other": "{{count}} files",
     "inSpaces_zero": "in no space",
-    "block": "Block",
-    "smtpHostPort": "Server and port",
     "everySpace": "sees and manages every space",
-    "forAccount": "{{name}}: {{action}}",
-    "providers": {
-      "order": "Move {{name}}: drag, or the arrow keys",
-      "coupled": "through the coupling",
-      "coupledText": "While nexcanvas is coupled, sign-in comes through the coupling. The providers set up here wait, switched off, until it is uncoupled.",
-      "more": "More"
-    },
-    "unlink": "Unlink",
-    "unlinkFrom": "Unlink from {{name}}"
+    "forAccount": "{{name}}: {{action}}"
   },
   "errors": {
     "avatar_not_a_picture": "That is not a picture nexcanvas accepts (JPEG, PNG, WebP, GIF, HEIC or AVIF).",
@@ -792,14 +693,12 @@
     "sign_in_required": "Sign in first.",
     "locale_unusable": "This language file cannot be used.",
     "client_required": "The request did not say which tab sent it. Reload the page.",
-    "wrong_credentials": "Sign-in name or password is wrong.",
     "account_locked": "Too many wrong passwords. The account waits a quarter of an hour.",
     "too_many_attempts": "Too many attempts. Wait a moment, then try again.",
     "password_login_off": "Signing in with a password is turned off.",
     "password_too_short": "The password is too short.",
     "current_password_missing": "Enter your current password.",
     "name_taken": "This name is taken.",
-    "already_set_up": "nexcanvas is set up already.",
     "unknown_language": "nexcanvas does not have this language.",
     "invite_invalid": "The invitation ran out or has been used.",
     "already_member": "You have an account already.",
@@ -829,9 +728,7 @@
     "second_factor_expired": "Too many wrong codes, or too long a wait. Start again with your password.",
     "second_factor_unavailable": "The second factor cannot be checked on this installation. Ask the operator to reset it.",
     "second_factor_setup_required": "Set up your second factor first.",
-    "own_second_factor_first": "Set up your own second factor first, on your account page.",
     "use_disable": "Turn your own second factor off on your account page.",
-    "provider_first": "Set up a sign-in provider first, or nobody but you could sign in.",
     "api_off": "The operator has not switched API tokens on.",
     "too_many_tokens": "An account has at most 20 tokens.",
     "operator_network": "The operator's settings are open only from the home network.",
@@ -840,7 +737,6 @@
     "public_url_missing": "Mail needs the public address of nexcanvas; the operator sets it under Settings.",
     "internal_error": "That did not work.",
     "network": "The server cannot be reached.",
-    "name_missing": "Enter a name.",
     "password_missing": "Enter the password.",
     "too_large": "The file is larger than allowed ({{max_mb}} MB).",
     "empty": "The file is empty.",
@@ -866,76 +762,38 @@
     "lead_not_member": "The lead must be in the team.",
     "unknown_account": "Not every person chosen exists.",
     "team_not_local": "The members of this team are kept elsewhere.",
-    "managed_by_suite": "This is kept in nexsuite. Change it there.",
-    "suite_unreachable": "nexsuite cannot be reached.",
-    "suite_refused": "nexsuite does not know this app any more.",
-    "suite_failed": "nexsuite refused.",
-    "pair_code_invalid": "This code is not valid. Create a new one in nexsuite.",
-    "operator_unmatched": "Your own account needs a person in nexsuite.",
-    "not_connecting": "Start with the address and the code.",
-    "already_connected": "nexcanvas is already connected.",
-    "not_connected": "nexcanvas is not connected to nexsuite.",
-    "emergency_code_wrong": "This emergency code is not valid.",
     "account_blocked": "This account is blocked. Ask the operator.",
     "password_unchanged": "The new password is the same as the current one. Choose another.",
     "too_many_pixels": "This picture has more pixels than nexcanvas accepts ({{max_million}} million at most).",
     "invalid_characters": "The text contains control characters you cannot see. Type it anew instead of pasting it.",
     "team_leads_off": "The operator has not let team leads change their teams.",
-    "disconnect_in_suite": "Disconnect in nexsuite under Apps, or with the emergency account of this app.",
-    "person_twice": "Each person in nexsuite can be matched once only.",
-    "space_twice": "Each space in nexsuite can be matched once only.",
-    "team_twice": "Each team in nexsuite can be matched once only.",
-    "connecting_already": "A connection is under way already: resume it or cancel it.",
-    "suite_unreachable_disconnect": "nexsuite does not answer. Disconnect with an emergency code, or try again when nexsuite is back.",
     "invalid_account_name": "A sign-in name has 2 to 64 characters: letters without accents, digits, dot, hyphen or underscore, no spaces.",
-    "backups_emergency_only": "While connected, only the emergency account downloads and deletes backups.",
-    "not_suite": "No nexsuite answers at this address. Use the address nexsuite opens at in the browser, without a path after it.",
-    "app_still_connected": "An app at this address is still connected to nexsuite. Disconnect it first, in the app or in nexsuite under Apps.",
-    "app_not_reachable": "nexsuite knows a connection with this address and cannot reach the app to ask. Disconnect it in nexsuite under Apps, then connect again.",
-    "person_unknown": "A person you chose is not in nexsuite (any more). The list is loaded anew; look at the choices again.",
-    "space_unknown": "A space you chose is not in nexsuite (any more). The list is loaded anew; look at the choices again.",
-    "team_unknown": "A team you chose is not in nexsuite (any more). The list is loaded anew; look at the choices again.",
-    "suite_no_account": "nexcanvas does not know you yet. Try again in a few seconds; if it still does not work, ask your operator.",
-    "invite_suite": "This invitation is not valid any more: nexcanvas is connected to nexsuite now, and you sign in through nexsuite.",
-    "too_many": "That is too many.",
-    "connection_sent": "The connection has been sent to nexsuite already. The choices from then apply; for other choices, cancel and connect again.",
     "invite_expired": "This invitation has expired. Ask for a new one.",
-    "unknown_app": "This nexsuite does not know nexcanvas yet. Update nexsuite, then connect again.",
     "cannot_block_self": "You cannot block yourself.",
     "bad_preference": "This value is not one nexcanvas offers.",
     "display_name_too_long": "The display name is too long, at most {{maximum}} characters.",
     "duration_not_allowed": "This duration is not offered.",
     "log_level_from_environment": "The log level is fixed by NEXCANVAS_LOG_LEVEL.",
-    "notice_refused": "This is not a notice from nexsuite.",
     "origin_refused": "The API is for programs, not for web pages.",
     "slow_down": "Too many requests with this token. Wait a minute.",
     "token_invalid": "No valid API token.",
     "no_offer": "There is no address to take.",
-    "email_taken": "Another account has this address already."
+    "email_taken": "Another account has this address already.",
+    "password_mismatch": "The passwords do not match.",
+    "fresh_sign_in_required": "For this, sign in once more first: this needs a sign-in from the last {{minutes}} minutes. You come back here afterwards.",
+    "use_logout": "Sign out of this browser with Sign out.",
+    "use_reset_link": "The operator no longer sets passwords. Create a link for a new password under Manage."
   },
   "auth": {
-    "name": "Sign-in name",
-    "password": "Password",
-    "passwordHint": "At least 12 characters.",
-    "setup": {
-      "title": "Set up nexcanvas",
-      "text": "The first account runs this server: it may invite others and change every setting.",
-      "code": "Setup code",
-      "codeHint": "It is in the server log (docker logs nexcanvas), or set NEXCANVAS_SETUP_TOKEN.",
-      "submit": "Create account"
-    },
     "login": {
       "title": "Sign in",
-      "text": "Welcome back to your boards.",
       "submit": "Sign in",
       "ended": "Your session was ended, for example because your account was blocked or signed out everywhere. Sign in again.",
-      "endedSuite": "Your session was ended, for example because your account was blocked or signed out everywhere, or your password was changed in nexsuite. Sign in again."
+      "noAccount": "No account? Ask the operator for an invitation."
     },
     "code": {
       "title": "Second factor",
       "text": "The code from your authenticator app, or a recovery code.",
-      "label": "Code",
-      "hint": "Six digits, or a recovery code from paper.",
       "back": "Back to the password"
     },
     "invite": {
@@ -951,12 +809,31 @@
       "toApp": "To nexcanvas",
       "intoAppBy": "{{by}} invites you to nexcanvas.",
       "intoSpaceBy": "{{by}} invites you into the space “{{space}}” ({{role}}).",
-      "name": "Sign-in name",
-      "nameHint": "2 to 64 characters: letters without accents, digits, dot, hyphen or underscore, no spaces. You change the name others see afterwards under My account.",
       "expiredTitle": "Invitation expired",
       "expiredText": "This invitation has expired. Ask for a new one."
     },
-    "backToLogin": "To the sign-in"
+    "backToLogin": "To the sign-in",
+    "reset": {
+      "text": "For {{name}}. Every sign-in in a browser ends; then you sign in with the new password.",
+      "submit": "Set the password"
+    }
+  },
+  "accounts": {
+    "spaces": "Spaces",
+    "withdrawn": "Invitation withdrawn.",
+    "removeNumbers_one": "It has access to one space. It is blocked at once; its boards stay where they are.",
+    "removeNumbers_other": "It has access to {{count}} spaces. It is blocked at once; its boards stay where they are.",
+    "privacy": "As the operator you see the name, sign-in and spaces of every account and manage every space. You never see passwords or codes."
+  },
+  "emailLink": {
+    "title": "Confirm the new address",
+    "submit": "Confirm"
+  },
+  "setup": {
+    "passwordHint_one": "At least {{count}} character.",
+    "passwordHint_other": "At least {{count}} characters.",
+    "submit": "Create account",
+    "version": "Version {{version}}"
   },
   "pdf": {
     "previous": "Previous page",
@@ -1223,57 +1100,34 @@
       "connections": "Connections"
     },
     "profile": {
-      "displayName": "Display name",
-      "displayHint": "How others see you. Empty shows your sign-in name {{name}}; you still sign in with it.",
-      "displaySave": "Save",
-      "displaySaved": "Display name saved.",
-      "name": "Sign-in name",
-      "role": "Role",
-      "email": "Email",
-      "upload": "Upload a picture",
-      "change": "Another picture",
-      "remove": "Remove",
-      "saved": "Picture saved.",
-      "removed": "Picture removed.",
-      "hint": "A photo from your phone or camera. It is cut to a square, and nothing of the file but the picture is kept: no place, no device."
+      "saved": "Profile saved."
     },
     "password": {
-      "title": "Password",
-      "current": "Current password",
-      "new": "New password",
       "submit": "Change password",
-      "done": "Password changed. Other browsers have to sign in again.",
-      "again": "Password again",
-      "mismatch": "The two passwords are not the same."
+      "done": "Password changed. Other browsers have to sign in again."
     },
     "sessions": {
-      "title": "Other browsers",
-      "text": "Signs you out everywhere except here, for example after losing a phone.",
-      "submit": "Sign out everywhere else",
       "done": "Every other browser is signed out."
-    },
-    "role": {
-      "operator": "Operator",
-      "member": "Member"
     },
     "linked": "Your account is linked to {{name}}.",
     "setupFirst": "The operator requires a second factor. Set it up here, then you can go on.",
     "unlinked": "No longer linked to {{name}}.",
-    "emailOffer": "A sign-in provider knows you as {{address}}. Should nexcanvas take this address?",
     "emailTake": "Take it",
     "emailTaken": "Address taken.",
     "emailDecline": "Don't ask again",
-    "emailDeclined": "nexcanvas no longer asks about this address."
+    "emailDeclined": "nexcanvas no longer asks about this address.",
+    "picture": {
+      "saved": "Profile picture saved.",
+      "removed": "Profile picture removed."
+    },
+    "looks": {
+      "languageHint": "(on all your devices)",
+      "browser": "As the browser",
+      "byOperator": "(by the operator)"
+    }
   },
   "twofactor": {
-    "title": "Second factor",
-    "lead": "Besides the password, a code from an app on your phone (any authenticator app that takes a QR code). Recovery codes on paper get you in when the phone is gone.",
-    "leadSuite": "They belong to the second factor; the emergency codes from nexsuite are something else, the operator disconnects nexcanvas from nexsuite with them.",
     "provider": "You sign in through the provider; its second factor applies.",
-    "off": "Off.",
-    "on_one": "On. {{count}} recovery code left.",
-    "on_other": "On. {{count}} recovery codes left.",
-    "enable": "Set up",
     "scan": "Scan this code with the app, or type the key below into it. Then enter the code the app shows, and your password.",
     "qr": "QR code for the authenticator app",
     "secret": "Key to type in:",
@@ -1304,7 +1158,6 @@
     "once": "The link works once. It is shown only now.",
     "until": "until {{when}}",
     "withdraw": "Withdraw",
-    "noEmail": "no address",
     "into": "Straight into space",
     "intoNone": "None, into nexcanvas only",
     "intoRole": "with the right",
@@ -1378,107 +1231,6 @@
     "rightsText": "A team with a right gives it to all its members. Whoever has a higher right of their own keeps it.",
     "rightFor": "Right of {{team}}",
     "noRight": "No right"
-  },
-  "suite": {
-    "managed": "This is kept in nexsuite. Change it there.",
-    "managedAccounts": "Accounts come from nexsuite. New people, blocking and roles there.",
-    "managedSignIn": "People sign in through nexsuite. Whether nexsuite checks itself or asks authentik is set there. Your own password stays as the emergency way in.",
-    "managedMail": "The mail server comes from nexsuite and is changed there. Your own setting is kept in case you disconnect.",
-    "managedTeams": "Teams come from nexsuite and apply in every connected app.",
-    "managedProfile": "Profile picture, display name and address come from nexsuite and apply in every connected app. They are changed there.",
-    "mailTitle": "Mail",
-    "fromSuite": "from nexsuite",
-    "aloneText": "nexcanvas runs on its own, with its own accounts, teams, spaces and settings. Connected to nexsuite, all of that comes from there.",
-    "connectedText": "Connected to {{url}}. People, teams, spaces, sign-in and mail come from there.",
-    "point1": "Accounts, teams and spaces stay and are matched.",
-    "point2": "Sign-in and mail are then set only in nexsuite.",
-    "point3": "You can disconnect at any time. nexcanvas then keeps a copy and runs on its own again.",
-    "connect": "Connect to nexsuite",
-    "resume": "Continue connecting",
-    "address": "Address of nexsuite",
-    "code": "One-time code",
-    "lastSync": "Last fetched",
-    "never": "never",
-    "emergencyCodes": "Emergency codes",
-    "codesKnown_one": "{{count}} known",
-    "codesKnown_other": "{{count}} known",
-    "codesNone": "none yet. Create them now in nexsuite under Apps and keep them: with nexsuite out of reach, they can no longer be created.",
-    "syncNow": "Fetch now",
-    "open": "Open nexsuite",
-    "disconnect": "Disconnect",
-    "disconnectTitle": "Disconnect from nexsuite?",
-    "withCode": "Disconnect with an emergency code",
-    "leave1": "nexcanvas keeps accounts, teams, spaces and boards and runs on its own.",
-    "leave2": "Whoever has no password of their own needs one from you afterwards.",
-    "leave3": "nexsuite forgets the app. You can connect again later.",
-    "leaveCode": "For when nexsuite cannot be reached. nexsuite learns of it once it runs again.",
-    "ownPassword": "Your password",
-    "withoutPassword": "Without a password of their own: {{names}}. Set one for them under Server, Accounts.",
-    "emergencyTitle": "Emergency access",
-    "emergencyText": "For when nexsuite cannot be reached.",
-    "emergencyHow": "Whoever is signed in keeps working. You sign in at /notzugang with your own password; nexsuite sees it in its log. With an emergency code from nexsuite you disconnect nexcanvas in an emergency.",
-    "wizardTitle": "Connect to nexsuite, step {{step}} of 4: {{title}}",
-    "step1": "Address and code",
-    "step2": "Match accounts",
-    "step3": "Match spaces and teams",
-    "step4": "Done",
-    "step1Text": "You get the code in nexsuite under Apps, Connect. It is valid for 15 minutes.",
-    "step2Text": "Every account here belongs to a person in nexsuite from now on. Suggested by an earlier match, mail address and name. Boards, rights and history stay with it; display name, address and profile picture come from nexsuite afterwards.",
-    "step3Text": "Spaces from here go to nexsuite. If there is a matching one already, you join the two: the rights from here come along, and where somebody has a right there already, the higher one applies.",
-    "newPerson": "Create in nexsuite",
-    "newSpace": "Create in nexsuite",
-    "skip": "Leave out (the account is blocked)",
-    "suggested": "suggested",
-    "matchFor": "Match for {{name}}",
-    "next": "Next",
-    "back": "Back",
-    "abort": "Cancel and forget",
-    "finish": "Connect",
-    "done1": "From now on people sign in through nexsuite.",
-    "done2": "Accounts, teams and rights come from there and stay in step.",
-    "done3": "Your own password stays as the emergency way in at /notzugang.",
-    "loginText": "nexcanvas is connected to nexsuite. You sign in through nexsuite.",
-    "loginButton": "Sign in with nexsuite",
-    "emergencyLink": "Emergency access for the operator",
-    "emergencyLoginText": "Only for the operator, when nexsuite cannot be reached. The sign-in shows in nexsuite's log.",
-    "managedSpace": "The rights of this space come from nexsuite. They are changed there.",
-    "managedTwoFactor": "The second factor is set up in nexsuite (or in authentik when nexsuite signs in through it) and applies in every connected app.",
-    "emergencyAccount": "This is the emergency account of nexcanvas. Password and second factor here are only for the emergency access when nexsuite cannot be reached (sign in at /notzugang). Otherwise you sign in through nexsuite like everybody.",
-    "disconnectInSuite": "You disconnect in nexsuite under Apps, or here with the emergency account of this app.",
-    "teamsText": "Teams the same way: if nexsuite has the matching team already, you join the two and the members from here come along. Otherwise it is created there.",
-    "newTeam": "Create in nexsuite",
-    "takenElsewhere": "taken already",
-    "stillBlocked": "Blocked from the time with nexsuite: {{names}}. Unblock them under Server, Accounts if they are to get in again.",
-    "newPersonHint": "“Create in nexsuite”: nexsuite sends the person a link to set a password by mail; otherwise it is in nexsuite under People.",
-    "freshMailed": "New in nexsuite and asked by mail to set a password: {{names}}.",
-    "freshInSuite": "New in nexsuite but without a mail (no address or no mail server): {{names}}. Get the link to set the password in nexsuite under People, Edit.",
-    "keepSpace": "Keep it here only",
-    "keepSpaceHint": "“Keep it here only”: the space stays in nexcanvas and you keep giving its rights here. A personal space is suggested that way.",
-    "backupsKeeper": "While connected, only the emergency account downloads or deletes backups: an archive contains its password and second factor.",
-    "backupsRestore": "Restoring works once nexcanvas is disconnected from nexsuite.",
-    "rowBlocked": "blocked",
-    "rowBlockedTaken": "Blocked. Taken over, the account can sign in again.",
-    "rowGone": "Its person was deleted in nexsuite.",
-    "rowFromSuite": "came from nexsuite",
-    "changesName": "Display name becomes “{{name}}”",
-    "changesMail": "Address becomes {{email}}",
-    "pairing": "One moment, nexsuite is being asked.",
-    "finishing": "nexcanvas connects to nexsuite and brings everything in step. This takes a moment.",
-    "managedPassword": "You change your password and second factor in nexsuite; they count for every connected app.",
-    "openSuite": "Open nexsuite",
-    "mailNone": "No mail server is set up in nexsuite, so nexcanvas sends no mail. Your own setting is kept in case you disconnect.",
-    "notSet": "not set",
-    "stillSignedIn": "If you are still signed in to nexsuite, the button takes you in as the same person without asking.",
-    "someoneElse": "Sign in as someone else",
-    "someoneElseHint": "nexsuite opens in a new tab. Sign out there, then use “Sign in with nexsuite” here.",
-    "leaveOperators": "Operators through nexsuite only, members again afterwards: {{names}}.",
-    "operatorsBack": "Members again, they were operators through nexsuite only: {{names}}.",
-    "leaveOperatorsUnknown": "For this connection it is not known who was an operator before; these operators stay operators: {{names}}.",
-    "dropped": "no longer in nexsuite",
-    "droppedHint": "nexcanvas no longer gets this space from nexsuite. Its boards stay, only the operator sees it. You can move it to the trash.",
-    "abortMade": "What is created in nexsuite already (people, teams, spaces) stays there if you cancel. New people with an address have been sent the mail to set their password. Connecting again suggests them once more.",
-    "sentChoices": "The connection has been sent to nexsuite already. The choices from then apply; for other choices, cancel and connect again.",
-    "abortKept": "nexsuite could not be reached. nexcanvas may still be listed there under Apps; disconnect it there before you connect again."
   },
   "colorNames": {
     "pink": "Pink",

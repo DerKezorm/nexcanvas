@@ -19,7 +19,6 @@ import {
   Plug,
   RotateCcw,
   Shapes,
-  Shield,
   ShieldCheck,
   Users,
   UsersRound,
@@ -34,22 +33,22 @@ import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
 import { MembersDialog } from '../components/MembersDialog'
 import { PackageList } from '../components/ShapePackages'
-import { SuiteCard, useSuiteConnected } from '../components/Suite'
 import { TeamBadge, TeamRightsDialog, TeamsCard } from '../components/Teams'
 import { changeLanguage, languageOptions, templateFile, type LanguageOption } from '../i18n'
 import { applyMode, storedMode, type Mode } from '../lib/theme'
 import { useAuth } from '../state/auth'
-import { AccountsCard, AllSpacesCard, ApiTokensCard, BackupsCard, FilesCard, LanguagesCard, LogCard, MailCard, ProxyHint, SharesCard, useServerSettings } from './settings/ServerCards'
-import { SignInPart } from './settings/SignInCards'
+import { AllSpacesCard, ApiTokensCard, BackupsCard, FilesCard, LanguagesCard, LogCard, MailCard, ProxyHint, SharesCard, useServerSettings } from './settings/ServerCards'
+import { AccountsTab } from './settings/AccountsTab'
+import { SignInArea } from './settings/SignInArea'
 import { Button, Card, Feedback, saveAsFile, TabRow, Toggle, useAction, type Tab } from './settings/ui'
 import { useTitle } from '../lib/title'
 
 type Top = 'general' | 'looks' | 'spaces' | 'teams' | 'server'
-type Part = 'accounts' | 'signin' | 'suite' | 'shares' | 'api' | 'files' | 'shapes' | 'backups' | 'languages' | 'log'
+type Part = 'accounts' | 'signin' | 'shares' | 'api' | 'files' | 'shapes' | 'backups' | 'languages' | 'log'
 const TOPS: Top[] = ['general', 'looks', 'spaces', 'teams', 'server']
-const PARTS: Part[] = ['accounts', 'signin', 'suite', 'shares', 'api', 'files', 'shapes', 'backups', 'languages', 'log']
+const PARTS: Part[] = ['accounts', 'signin', 'shares', 'api', 'files', 'shapes', 'backups', 'languages', 'log']
 const TOP_ICON = { general: Globe, looks: Eye, spaces: Box, teams: UsersRound, server: ShieldCheck }
-const PART_ICON = { accounts: Users, signin: KeyRound, suite: Shield, shares: Globe, api: Plug, files: Files, shapes: Shapes, backups: History, languages: Globe, log: Info }
+const PART_ICON = { accounts: Users, signin: KeyRound, shares: Globe, api: Plug, files: Files, shapes: Shapes, backups: History, languages: Globe, log: Info }
 
 export function SettingsPage() {
   const { t } = useTranslation()
@@ -89,22 +88,18 @@ export function SettingsPage() {
 function ServerPart({ part }: { part: Part }) {
   const { t } = useTranslation()
   const server = useServerSettings()
-  const connected = useSuiteConnected()
-  const { me } = useAuth()
   switch (part) {
     case 'accounts':
+      // The account list and invitations are the account module's, the mail server card the post module's.
       return (
         <>
-          <AccountsCard readOnly={connected} />
+          <AccountsTab />
           <AllSpacesCard />
-          <MailCard server={server} readOnly={!!me?.suite_mail} />
+          <MailCard />
         </>
       )
     case 'signin':
-      // Coupled too: the list stays visible (the own entries set aside, "off"), the authentik card locked.
-      return <SignInPart server={server} connected={connected} />
-    case 'suite':
-      return <SuiteCard />
+      return <SignInArea />
     case 'shares':
       return <SharesCard server={server} />
     case 'api':
@@ -268,10 +263,10 @@ function Spaces() {
   const [params, setParams] = useSearchParams()
   const asked = Number(params.get('packages')) || null
   const packagesOf = boards.spaces.find((s) => s.id === asked) ?? null
-  const [bin, setBin] = useState<{ id: number; name: string; color: string; deleted_at: string; in_suite?: boolean }[]>([])
+  const [bin, setBin] = useState<{ id: number; name: string; color: string; deleted_at: string }[]>([])
   const action = useAction()
   useEffect(() => {
-    api<{ id: number; name: string; color: string; deleted_at: string; in_suite?: boolean }[]>('/api/spaces/bin').then(setBin, () => undefined)
+    api<{ id: number; name: string; color: string; deleted_at: string }[]>('/api/spaces/bin').then(setBin, () => undefined)
   }, [])
   return (
     <>
@@ -298,24 +293,14 @@ function Spaces() {
                   {t('packages.title')}
                 </Button>
               )}
-              {s.dropped ? (
-                <span className="rounded-full border border-warn-500/40 px-2 py-0.5 text-[11px] font-medium text-warn-500" title={t('suite.droppedHint')} data-testid="space-dropped">
-                  {t('suite.dropped')}
-                </span>
-              ) : s.managed ? (
-                <span className="rounded-full border border-accent-500/40 px-2 py-0.5 text-[11px] font-medium text-accent-400">{t('suite.fromSuite')}</span>
-              ) : (
-                <>
-                  <Button small onClick={() => setMembers(s)}>
-                    <Users className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    {t('share.manage')}
-                  </Button>
-                  <Button small onClick={() => setTeamsOf(s)}>
-                    <UsersRound className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    {t('settings.tabs.teams')}
-                  </Button>
-                </>
-              )}
+              <Button small onClick={() => setMembers(s)}>
+                <Users className="h-3.5 w-3.5" strokeWidth={1.8} />
+                {t('share.manage')}
+              </Button>
+              <Button small onClick={() => setTeamsOf(s)}>
+                <UsersRound className="h-3.5 w-3.5" strokeWidth={1.8} />
+                {t('settings.tabs.teams')}
+              </Button>
             </li>
           ))}
         </ul>
@@ -327,25 +312,20 @@ function Spaces() {
               <li key={s.id} className="flex items-center gap-3 px-4 py-3 text-sm">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
                 <span className="flex-1 text-mist-200">{s.name}</span>
-                {/* Deleted in the directory service: it comes back there, and with it here. */}
-                {s.in_suite ? (
-                  <span className="text-xs text-mist-500">{t('settings.spacesBinInSuite')}</span>
-                ) : (
-                  <Button
-                    small
-                    busy={action.busy}
-                    onClick={() =>
-                      void action.run(async () => {
-                        await api(`/api/spaces/${s.id}/restore`, { method: 'POST' })
-                        setBin((list) => list.filter((x) => x.id !== s.id))
-                        await boards.refresh()
-                      })
-                    }
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    {t('files.restore')}
-                  </Button>
-                )}
+                <Button
+                  small
+                  busy={action.busy}
+                  onClick={() =>
+                    void action.run(async () => {
+                      await api(`/api/spaces/${s.id}/restore`, { method: 'POST' })
+                      setBin((list) => list.filter((x) => x.id !== s.id))
+                      await boards.refresh()
+                    })
+                  }
+                >
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  {t('files.restore')}
+                </Button>
               </li>
             ))}
           </ul>

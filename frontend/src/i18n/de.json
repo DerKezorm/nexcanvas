@@ -29,12 +29,10 @@
     "loading": "Lädt …",
     "done": "Fertig"
   },
-  "account": {
+  "accountMenu": {
     "menu": "Konto von {{name}}",
     "operator": "Betreiber",
-    "mine": "Mein Konto",
-    "language": "Sprache",
-    "signOut": "Abmelden"
+    "mine": "Mein Konto"
   },
   "board": {
     "new": "Neues Board",
@@ -68,8 +66,7 @@
       "bin": "Dieses Board liegt jetzt im Papierkorb.",
       "large": "Eine Änderung war zu groß für das Board. Lade die Seite neu, um weiterzuarbeiten.",
       "back": "Zur Übersicht"
-    },
-    "noSpaceSuite": "Du darfst in keinem Bereich schreiben. Bereiche und Rechte vergibt der Betreiber in nexsuite."
+    }
   },
   "boards": {
     "all": "Alle Boards",
@@ -80,8 +77,7 @@
     "count_one": "Ein Board",
     "count_other": "{{count}} Boards",
     "count_zero": "keine Boards",
-    "noSpace": "Du bist noch in keinem Bereich, deshalb siehst du hier keine Boards. Lege einen eigenen an, oder bitte die Verwalter eines Bereichs, dich einzuladen.",
-    "noSpaceSuite": "Du bist noch in keinem Bereich, deshalb siehst du hier keine Boards. Rechte in Bereichen kommen aus nexsuite; bitte dort die Verwalter eines Bereichs darum."
+    "noSpace": "Du bist noch in keinem Bereich, deshalb siehst du hier keine Boards. Lege einen eigenen an, oder bitte die Verwalter eines Bereichs, dich einzuladen."
   },
   "members": {
     "button_one": "Ein Mitglied",
@@ -524,7 +520,6 @@
     "parts": {
       "accounts": "Konten",
       "signin": "Anmeldung",
-      "suite": "nexsuite",
       "shares": "Öffentliche Seiten",
       "files": "Dateien",
       "backups": "Sicherung",
@@ -559,15 +554,11 @@
       "boardText": "Wie die Fläche hinter deinen Boards aussieht."
     },
     "spacesMine": "Deine Bereiche",
-    "spacesBinInSuite": "In nexsuite zurückholen"
+    "things": "Boards"
   },
   "server": {
-    "accounts": "Konten",
-    "accountsHint": "Konten kommen per Einladung, oder über einen Anmeldeanbieter, bei dem „Neue Personen bekommen ein Konto“ an ist.",
     "proxyUnknown": "Anfragen kommen über einen Proxy, aber NEXCANVAS_TRUSTED_PROXIES ist nicht gesetzt. Dann sieht nexcanvas alle als einen Absender: Wer oft falsch rät, bremst jeden aus, der sich in einem hier noch nie benutzten Browser anmeldet. Trag die Adresse des Proxys in NEXCANVAS_TRUSTED_PROXIES ein. Steht kein Proxy davor, kannst du das ignorieren.",
     "member": "Mitglied",
-    "twoFactor": "Zweiter Faktor",
-    "twoFactorRequired": "Zweiten Faktor verlangen",
     "public": "Öffentliche Seiten",
     "publicHint": "Ab Werk aus. Wenn an, dürfen Verwalter eines Bereichs ein Board als Leseseite veröffentlichen.",
     "publicAllowed": "Öffentliche Seiten erlauben",
@@ -603,54 +594,10 @@
     "stripLocation": "Ort und Gerät aus Fotos entfernen",
     "stripLocationHint": "Handys schreiben hinein, wo und womit ein Foto entstand. Ab Werk an.",
     "mail": "Mail",
-    "mailHint": "Nur für Einladungen. Ohne Server reicht der Link zum Kopieren.",
-    "smtpHost": "Server",
-    "smtpSecurity": "Verschlüsselung",
-    "smtpUser": "Benutzer",
-    "smtpFrom": "Absender",
-    "none": "keine",
-    "mailTest": "Testmail an",
-    "send": "Senden",
-    "mailSent": "Die Testmail ist raus.",
-    "secretKept": "Bleibt; nur zum Ändern tippen.",
-    "twoFactorRequiredHint": "Jedes Konto, das sich mit Passwort anmeldet, muss ihn einrichten, bevor es weiterkommt. Konten von einem Anmeldeanbieter bringen dessen eigenen mit. Ein Konto mit Passwort ist ebenfalls nicht betroffen, wenn es über einen Anbieter kommt, bei dem „{{trusts}}“ an ist.",
+    "mailHint": "Über ihn verschickt nexcanvas Einladungen, Links für ein neues Passwort und zum Bestätigen einer Adresse und Hinweise zu deinem Konto, etwa bei einer neuen Anmeldung. Ohne Server reicht der Link zum Kopieren.",
     "inSpaces_one": "in einem Bereich",
     "inSpaces_other": "in {{count}} Bereichen",
-    "withTwoFactor": "zweiter Faktor",
-    "locked": "eine Weile gesperrt",
-    "makeOperator": "Zum Betreiber machen",
-    "makeMember": "Zum Mitglied machen",
-    "newPassword": "Neues Passwort",
-    "resetTwoFactor": "Zweiten Faktor entfernen",
-    "signOutEverywhere": "Überall abmelden",
-    "deleteAccount": "Löschen",
-    "passwordGiven": "Das neue Passwort, einmal weiterzugeben:",
     "confirm": {
-      "role": {
-        "title": "Rolle von {{name}} ändern?",
-        "text": "Betreiber ändern jede Einstellung dieses Servers.",
-        "button": "Rolle ändern"
-      },
-      "delete": {
-        "title": "{{name}} löschen?",
-        "text": "Das Konto wird gelöscht und lässt sich nicht zurückholen. Seine Boards bleiben in ihren Bereichen.",
-        "button": "Konto löschen"
-      },
-      "password": {
-        "title": "Neues Passwort für {{name}}?",
-        "text": "Ein zufälliges wird erzeugt; jede Anmeldung des Kontos endet.",
-        "button": "Passwort erzeugen"
-      },
-      "reset": {
-        "title": "Zweiten Faktor von {{name}} entfernen?",
-        "text": "Für ein verlorenes Handy: Das Konto meldet sich nur mit Passwort an, bis es einen neuen einrichtet.",
-        "button": "Entfernen"
-      },
-      "signout": {
-        "title": "{{name}} überall abmelden?",
-        "text": "Jeder Browser des Kontos muss sich neu anmelden.",
-        "button": "Abmelden"
-      },
       "backup_restore": {
         "title": "Diese Sicherung wiederherstellen?",
         "text": "Der jetzige Stand wird vorher gesichert. nexcanvas startet neu, alle melden sich neu an.",
@@ -666,31 +613,10 @@
         "text": "Sie lässt sich nicht zurückholen.",
         "button": "Löschen"
       },
-      "unblock": {
-        "title": "{{name}} entsperren?",
-        "text": "{{name}} kann sich danach wieder anmelden, mit dem eigenen Passwort oder über einen Anmeldeanbieter.",
-        "button": "Entsperren"
-      },
-      "promote": {
-        "text": "{{name}} darf dann jede Einstellung dieses Servers ändern."
-      },
-      "demote": {
-        "text": "{{name}} wird Mitglied und kommt nicht mehr an die Einstellungen des Servers."
-      },
-      "block": {
-        "title": "{{name}} sperren?",
-        "text": "{{name}} kommt danach nicht mehr herein, offene Sitzungen und Boards schließen sich sofort. Entsperren geht jederzeit.",
-        "button": "Sperren"
-      },
       "backup_upload": {
         "title": "Sicherung hochladen?",
         "text": "Die Datei kommt in die Liste der Sicherungen. Wiederhergestellt wird erst, wenn du es dort bestätigst.",
         "button": "Hochladen"
-      },
-      "unlink": {
-        "title": "Verknüpfung von {{name}} mit {{provider}} lösen?",
-        "text": "Das Konto kann sich dann nicht mehr über {{provider}} anmelden, bis es sich unter Mein Konto, Sicherheit wieder verknüpft.",
-        "button": "Verknüpfung lösen"
       }
     },
     "backupMade": "Sicherung erstellt.",
@@ -718,11 +644,6 @@
     "logClear": "Log leeren",
     "logClearText": "Jede Zeile geht. Neue kommen wie bisher.",
     "logUntil": "Um {{time}} zurück auf normal.",
-    "signInBy": {
-      "password": "Passwort",
-      "oidc": "Anbieter",
-      "suite": "nexsuite"
-    },
     "allSpaces": {
       "title": "Alle Bereiche",
       "text": "Jeder Bereich mit seinen Verwaltern. Als Betreiber siehst und verwaltest du jeden Bereich. Änderst du Rechte in einem Bereich, in dem du selbst nicht eingetragen bist, erfahren es die Mitglieder.",
@@ -731,18 +652,13 @@
       "members_one": "eine Person mit Zugriff, verwaltet von {{managers}}",
       "members_other": "{{count}} Personen mit Zugriff, verwaltet von {{managers}}",
       "rights": "Rechte",
-      "textSuite": "Jeder Bereich mit seinen Verwaltern. Rechte vergibst du in nexsuite; hier siehst du, was gilt.",
       "membersNoManager_one": "eine Person mit Zugriff, niemand verwaltet den Bereich",
-      "membersNoManager_other": "{{count}} Personen mit Zugriff, niemand verwaltet den Bereich",
-      "show": "Ansehen"
+      "membersNoManager_other": "{{count}} Personen mit Zugriff, niemand verwaltet den Bereich"
     },
     "publicAllowedHint": "Verwalter eines Bereichs dürfen dann ein Board als Leseseite veröffentlichen. Abgeschaltet antwortet jeder Link, als hätte es ihn nie gegeben.",
     "files": "Dateien",
     "filesHint": "Fotos und Dateien auf Boards: wie groß sie sein dürfen und was beim Hochladen herausfällt.",
-    "smtpPort": "Port",
     "detail": "Ausführlichkeit",
-    "inviteTitle": "Zu nexcanvas einladen",
-    "inviteText": "Mit einem Bereich kommt die neue Person gleich mit diesem Recht hinein. Ohne Bereich legt sie eigene an oder wird später eingeladen.",
     "apiTokens": {
       "title": "API-Token",
       "text": "Konten verbinden nexcanvas mit Programmen wie nexdeck oder n8n. Ein Token liest nur und nie mehr als sein Konto. Ab Werk aus.",
@@ -762,28 +678,13 @@
       "blockText": "Das Token antwortet danach wie keines, für immer. Das Konto sieht es als „vom Betreiber gesperrt“ und kann ein neues anlegen, solange API-Token eingeschaltet sind.",
       "offHint": "Schaltest du API-Token ab, antwortet jedes Token mit 401. Die Token bleiben stehen und gehen wieder, wenn du einschaltest."
     },
-    "blocked": "gesperrt",
-    "noPassword": "ohne Passwort",
-    "givePassword": "Passwort setzen",
-    "unblock": "Entsperren",
-    "ownSecondFactorFirst": "Richte zuerst deinen eigenen zweiten Faktor ein (Mein Konto, Sicherheit), sonst wärst du der Erste, der nicht mehr weiterkommt. Nicht betroffen ist, wer sich über einen Anbieter anmeldet, bei dem „{{trusts}}“ an ist.",
     "countBoards_one": "{{count}} Board",
     "countBoards_other": "{{count}} Boards",
     "countFiles_one": "{{count}} Datei",
     "countFiles_other": "{{count}} Dateien",
     "inSpaces_zero": "in keinem Bereich",
-    "block": "Sperren",
-    "smtpHostPort": "Server und Port",
     "everySpace": "sieht und verwaltet alle Bereiche",
-    "forAccount": "{{name}}: {{action}}",
-    "providers": {
-      "order": "{{name}} verschieben: ziehen oder die Pfeiltasten",
-      "coupled": "über die Kopplung",
-      "coupledText": "Solange nexcanvas gekoppelt ist, kommt die Anmeldung über die Kopplung. Die eigenen Anbieter warten ausgeschaltet, bis entkoppelt ist.",
-      "more": "Mehr"
-    },
-    "unlink": "Verknüpfung lösen",
-    "unlinkFrom": "Verknüpfung mit {{name}} lösen"
+    "forAccount": "{{name}}: {{action}}"
   },
   "errors": {
     "avatar_not_a_picture": "Das ist kein Bild, das nexcanvas annimmt (JPEG, PNG, WebP, GIF, HEIC oder AVIF).",
@@ -792,14 +693,12 @@
     "sign_in_required": "Bitte erst anmelden.",
     "locale_unusable": "Diese Sprachdatei lässt sich nicht verwenden.",
     "client_required": "Die Anfrage sagte nicht, aus welchem Tab sie kam. Lade die Seite neu.",
-    "wrong_credentials": "Anmeldename oder Passwort stimmt nicht.",
     "account_locked": "Zu viele falsche Passwörter. Das Konto wartet eine Viertelstunde.",
     "too_many_attempts": "Zu viele Versuche. Warte einen Moment und versuch es dann noch einmal.",
     "password_login_off": "Die Anmeldung mit Passwort ist abgeschaltet.",
     "password_too_short": "Das Passwort ist zu kurz.",
     "current_password_missing": "Gib dein jetziges Passwort ein.",
     "name_taken": "Dieser Name ist vergeben.",
-    "already_set_up": "nexcanvas ist schon eingerichtet.",
     "unknown_language": "Diese Sprache hat nexcanvas nicht.",
     "invite_invalid": "Die Einladung ist abgelaufen oder schon benutzt.",
     "already_member": "Du hast schon ein Konto.",
@@ -829,9 +728,7 @@
     "second_factor_expired": "Zu viele falsche Codes oder zu lange gewartet. Fang mit dem Passwort neu an.",
     "second_factor_unavailable": "Der zweite Faktor lässt sich auf dieser Installation nicht prüfen. Bitte den Betreiber, ihn zurückzusetzen.",
     "second_factor_setup_required": "Richte zuerst deinen zweiten Faktor ein.",
-    "own_second_factor_first": "Richte zuerst deinen eigenen zweiten Faktor ein, auf deiner Kontoseite.",
     "use_disable": "Schalte deinen eigenen zweiten Faktor auf deiner Kontoseite aus.",
-    "provider_first": "Richte zuerst einen Anmeldeanbieter ein, sonst kommt außer dir niemand mehr herein.",
     "api_off": "Der Betreiber hat API-Token nicht eingeschaltet.",
     "too_many_tokens": "Ein Konto hat höchstens 20 Token.",
     "operator_network": "Die Einstellungen des Betreibers sind nur aus dem Heimnetz erreichbar.",
@@ -840,7 +737,6 @@
     "public_url_missing": "Für Mails braucht nexcanvas seine öffentliche Adresse; der Betreiber trägt sie unter Einstellungen ein.",
     "internal_error": "Das hat nicht geklappt.",
     "network": "Der Server ist nicht erreichbar.",
-    "name_missing": "Gib einen Namen ein.",
     "password_missing": "Gib das Passwort ein.",
     "too_large": "Die Datei ist größer als erlaubt ({{max_mb}} MB).",
     "empty": "Die Datei ist leer.",
@@ -866,76 +762,38 @@
     "lead_not_member": "Die Leitung muss selbst im Team sein.",
     "unknown_account": "Nicht jede gewählte Person gibt es.",
     "team_not_local": "Die Mitglieder dieses Teams werden woanders gepflegt.",
-    "managed_by_suite": "Das wird in nexsuite verwaltet. Ändere es dort.",
-    "suite_unreachable": "nexsuite ist nicht erreichbar.",
-    "suite_refused": "nexsuite kennt diese App nicht mehr.",
-    "suite_failed": "nexsuite hat abgelehnt.",
-    "pair_code_invalid": "Der Code gilt nicht. Erzeuge in nexsuite einen neuen.",
-    "operator_unmatched": "Dein eigenes Konto braucht eine Person in nexsuite.",
-    "not_connecting": "Fang mit Adresse und Code an.",
-    "already_connected": "nexcanvas ist schon verbunden.",
-    "not_connected": "nexcanvas ist nicht mit nexsuite verbunden.",
-    "emergency_code_wrong": "Dieser Notfallcode gilt nicht.",
     "account_blocked": "Dieses Konto ist gesperrt. Wende dich an den Betreiber.",
     "password_unchanged": "Das neue Passwort ist dasselbe wie das bisherige. Nimm ein anderes.",
     "too_many_pixels": "Das Bild hat mehr Pixel, als nexcanvas annimmt (höchstens {{max_million}} Millionen).",
     "invalid_characters": "Der Text enthält Steuerzeichen, die man nicht sieht. Tipp ihn neu ein, statt ihn einzufügen.",
     "team_leads_off": "Der Betreiber hat Teamleitungen nicht erlaubt, ihre Teams zu ändern.",
-    "disconnect_in_suite": "Trennen geht in nexsuite unter Apps, oder mit dem Notkonto dieser App.",
-    "person_twice": "Jede Person in nexsuite lässt sich nur einmal zuordnen.",
-    "space_twice": "Jeder Bereich in nexsuite lässt sich nur einmal zuordnen.",
-    "team_twice": "Jedes Team in nexsuite lässt sich nur einmal zuordnen.",
-    "connecting_already": "Eine Verbindung ist schon angefangen: fortsetzen oder abbrechen.",
-    "suite_unreachable_disconnect": "nexsuite antwortet nicht. Trenne mit einem Notfallcode oder versuche es noch einmal, wenn nexsuite wieder da ist.",
     "invalid_account_name": "Ein Anmeldename hat 2 bis 64 Zeichen: Buchstaben ohne Umlaute, Ziffern, Punkt, Bindestrich oder Unterstrich, keine Leerzeichen.",
-    "backups_emergency_only": "Im Verbund lädt und löscht nur das Notkonto Sicherungen.",
-    "not_suite": "Unter dieser Adresse antwortet kein nexsuite. Nimm die Adresse, unter der nexsuite im Browser öffnet, ohne Pfad dahinter.",
-    "app_still_connected": "Unter dieser Adresse ist schon eine App mit nexsuite verbunden. Trenne sie zuerst, in der App oder in nexsuite unter Apps.",
-    "app_not_reachable": "nexsuite kennt eine Verbindung mit dieser Adresse und erreicht die App nicht, um nachzufragen. Trenne sie in nexsuite unter Apps und verbinde dann neu.",
-    "person_unknown": "Eine gewählte Person gibt es in nexsuite nicht (mehr). Die Liste ist neu geladen, sieh die Auswahl noch einmal an.",
-    "space_unknown": "Einen gewählten Bereich gibt es in nexsuite nicht (mehr). Die Liste ist neu geladen, sieh die Auswahl noch einmal an.",
-    "team_unknown": "Ein gewähltes Team gibt es in nexsuite nicht (mehr). Die Liste ist neu geladen, sieh die Auswahl noch einmal an.",
-    "suite_no_account": "nexcanvas kennt dich noch nicht. Versuch es in ein paar Sekunden noch einmal; klappt es dann nicht, frag deinen Betreiber.",
-    "invite_suite": "Diese Einladung gilt nicht mehr: nexcanvas ist jetzt mit nexsuite verbunden, und du meldest dich über nexsuite an.",
-    "too_many": "Das sind zu viele.",
-    "connection_sent": "Die Verbindung ist schon an nexsuite geschickt. Es gilt die Auswahl von damals; für eine andere Auswahl brich ab und verbinde neu.",
     "invite_expired": "Diese Einladung ist abgelaufen. Frag nach einer neuen.",
-    "unknown_app": "Diese nexsuite kennt nexcanvas noch nicht. Aktualisiere nexsuite und verbinde dann neu.",
     "cannot_block_self": "Dich selbst kannst du nicht sperren.",
     "bad_preference": "Diesen Wert bietet nexcanvas nicht an.",
     "display_name_too_long": "Der Anzeigename ist zu lang, höchstens {{maximum}} Zeichen.",
     "duration_not_allowed": "Diese Dauer gibt es hier nicht.",
     "log_level_from_environment": "Die Stufe des Logs ist mit NEXCANVAS_LOG_LEVEL fest eingestellt.",
-    "notice_refused": "Das ist keine Nachricht von nexsuite.",
     "origin_refused": "Die API ist für Programme, nicht für Webseiten.",
     "slow_down": "Zu viele Anfragen mit diesem Token. Warte eine Minute.",
     "token_invalid": "Kein gültiges API-Token.",
     "no_offer": "Es gibt keine Adresse zum Übernehmen.",
-    "email_taken": "Diese Adresse hat schon ein anderes Konto."
+    "email_taken": "Diese Adresse hat schon ein anderes Konto.",
+    "password_mismatch": "Die Passwörter stimmen nicht überein.",
+    "fresh_sign_in_required": "Melde dich dafür zuerst noch einmal an: Das braucht eine Anmeldung aus den letzten {{minutes}} Minuten. Danach kommst du hierher zurück.",
+    "use_logout": "Diesen Browser meldest du mit „Abmelden“ ab.",
+    "use_reset_link": "Passwörter setzt der Betreiber nicht mehr selbst. Erstelle unter „Verwalten“ einen Link für ein neues Passwort."
   },
   "auth": {
-    "name": "Anmeldename",
-    "password": "Passwort",
-    "passwordHint": "Mindestens 12 Zeichen.",
-    "setup": {
-      "title": "nexcanvas einrichten",
-      "text": "Das erste Konto betreibt diesen Server: Es lädt andere ein und darf jede Einstellung ändern.",
-      "code": "Einrichtungscode",
-      "codeHint": "Er steht im Log des Servers (docker logs nexcanvas), oder NEXCANVAS_SETUP_TOKEN setzen.",
-      "submit": "Konto anlegen"
-    },
     "login": {
       "title": "Anmelden",
-      "text": "Willkommen zurück bei deinen Boards.",
       "submit": "Anmelden",
       "ended": "Deine Sitzung wurde beendet, zum Beispiel weil dein Konto gesperrt oder überall abgemeldet wurde. Melde dich neu an.",
-      "endedSuite": "Deine Sitzung wurde beendet, zum Beispiel weil dein Konto gesperrt oder überall abgemeldet oder dein Passwort in nexsuite geändert wurde. Melde dich neu an."
+      "noAccount": "Kein Konto? Lass dich vom Betreiber einladen."
     },
     "code": {
       "title": "Zweiter Faktor",
       "text": "Der Code aus deiner Authenticator-App, oder ein Wiederherstellungscode.",
-      "label": "Code",
-      "hint": "Sechs Ziffern, oder ein Wiederherstellungscode vom Papier.",
       "back": "Zurück zum Passwort"
     },
     "invite": {
@@ -951,12 +809,31 @@
       "toApp": "Zu nexcanvas",
       "intoAppBy": "{{by}} lädt dich zu nexcanvas ein.",
       "intoSpaceBy": "{{by}} lädt dich in den Bereich „{{space}}“ ein ({{role}}).",
-      "name": "Anmeldename",
-      "nameHint": "2 bis 64 Zeichen: Buchstaben ohne Umlaute, Ziffern, Punkt, Bindestrich oder Unterstrich, keine Leerzeichen. Den Namen, den andere sehen, änderst du danach unter Mein Konto.",
       "expiredTitle": "Einladung abgelaufen",
       "expiredText": "Diese Einladung ist abgelaufen. Frag nach einer neuen."
     },
-    "backToLogin": "Zur Anmeldung"
+    "backToLogin": "Zur Anmeldung",
+    "reset": {
+      "text": "Für {{name}}. Alle Anmeldungen im Browser enden; danach meldest du dich mit dem neuen Passwort an.",
+      "submit": "Passwort setzen"
+    }
+  },
+  "accounts": {
+    "spaces": "Bereiche",
+    "withdrawn": "Einladung zurückgezogen.",
+    "removeNumbers_one": "Es hat Zugriff auf einen Bereich. Es ist sofort gesperrt; seine Boards bleiben, wo sie sind.",
+    "removeNumbers_other": "Es hat Zugriff auf {{count}} Bereiche. Es ist sofort gesperrt; seine Boards bleiben, wo sie sind.",
+    "privacy": "Als Betreiber siehst du Namen, Anmeldung und Bereiche jedes Kontos und verwaltest jeden Bereich. Passwörter und Codes siehst du nie."
+  },
+  "emailLink": {
+    "title": "Neue Adresse bestätigen",
+    "submit": "Bestätigen"
+  },
+  "setup": {
+    "passwordHint_one": "Mindestens {{count}} Zeichen.",
+    "passwordHint_other": "Mindestens {{count}} Zeichen.",
+    "submit": "Konto anlegen",
+    "version": "Version {{version}}"
   },
   "pdf": {
     "previous": "Vorige Seite",
@@ -1223,57 +1100,34 @@
       "connections": "Verbindungen"
     },
     "profile": {
-      "displayName": "Anzeigename",
-      "displayHint": "So sehen dich andere. Leer zeigt deinen Anmeldenamen {{name}}; mit ihm meldest du dich weiter an.",
-      "displaySave": "Speichern",
-      "displaySaved": "Anzeigename gespeichert.",
-      "name": "Anmeldename",
-      "role": "Rolle",
-      "email": "E-Mail",
-      "upload": "Bild hochladen",
-      "change": "Anderes Bild",
-      "remove": "Entfernen",
-      "saved": "Bild gespeichert.",
-      "removed": "Bild entfernt.",
-      "hint": "Ein Foto vom Handy oder von der Kamera. Es wird quadratisch zugeschnitten, und von der Datei bleibt nur das Bild: kein Ort, kein Gerät."
+      "saved": "Profil gespeichert."
     },
     "password": {
-      "title": "Passwort",
-      "current": "Jetziges Passwort",
-      "new": "Neues Passwort",
       "submit": "Passwort ändern",
-      "done": "Passwort geändert. Andere Browser müssen sich neu anmelden.",
-      "again": "Passwort noch einmal",
-      "mismatch": "Die beiden Passwörter sind nicht gleich."
+      "done": "Passwort geändert. Andere Browser müssen sich neu anmelden."
     },
     "sessions": {
-      "title": "Andere Browser",
-      "text": "Meldet dich überall ab außer hier, etwa nach einem verlorenen Handy.",
-      "submit": "Überall sonst abmelden",
       "done": "Alle anderen Browser sind abgemeldet."
-    },
-    "role": {
-      "operator": "Betreiber",
-      "member": "Mitglied"
     },
     "linked": "Dein Konto ist mit {{name}} verknüpft.",
     "setupFirst": "Der Betreiber verlangt einen zweiten Faktor. Richte ihn hier ein, dann geht es weiter.",
     "unlinked": "Nicht mehr mit {{name}} verknüpft.",
-    "emailOffer": "Ein Anmeldeanbieter kennt dich als {{address}}. Soll nexcanvas diese Adresse nehmen?",
     "emailTake": "Übernehmen",
     "emailTaken": "Adresse übernommen.",
     "emailDecline": "Nicht mehr fragen",
-    "emailDeclined": "nexcanvas fragt nicht mehr nach dieser Adresse."
+    "emailDeclined": "nexcanvas fragt nicht mehr nach dieser Adresse.",
+    "picture": {
+      "saved": "Profilbild gespeichert.",
+      "removed": "Profilbild entfernt."
+    },
+    "looks": {
+      "languageHint": "(gilt auf allen deinen Geräten)",
+      "browser": "Wie der Browser",
+      "byOperator": "(vom Betreiber)"
+    }
   },
   "twofactor": {
-    "title": "Zweiter Faktor",
-    "lead": "Neben dem Passwort ein Code aus einer App auf dem Handy (jede Authenticator-App, die einen QR-Code nimmt). Wiederherstellungscodes auf Papier bringen dich hinein, wenn das Handy weg ist.",
-    "leadSuite": "Sie gehören zum zweiten Faktor; die Notfallcodes aus nexsuite sind etwas anderes, mit ihnen trennt der Betreiber nexcanvas von nexsuite.",
     "provider": "Du meldest dich über den Anbieter an; dort gilt sein zweiter Faktor.",
-    "off": "Aus.",
-    "on_one": "An. Noch {{count}} Wiederherstellungscode.",
-    "on_other": "An. Noch {{count}} Wiederherstellungscodes.",
-    "enable": "Einrichten",
     "scan": "Scanne diesen Code mit der App oder tippe den Schlüssel darunter ein. Dann gib den Code ein, den die App zeigt, und dein Passwort.",
     "qr": "QR-Code für die Authenticator-App",
     "secret": "Schlüssel zum Eintippen:",
@@ -1304,7 +1158,6 @@
     "once": "Der Link gilt einmal. Er wird nur jetzt gezeigt.",
     "until": "bis {{when}}",
     "withdraw": "Zurückziehen",
-    "noEmail": "keine Adresse",
     "into": "Gleich in Bereich",
     "intoNone": "Keinen, nur zu nexcanvas",
     "intoRole": "mit Recht",
@@ -1378,107 +1231,6 @@
     "rightsText": "Ein Team mit einem Recht gibt es allen seinen Mitgliedern. Wer selbst ein höheres Recht hat, behält es.",
     "rightFor": "Recht von {{team}}",
     "noRight": "Kein Recht"
-  },
-  "suite": {
-    "managed": "Das wird in nexsuite verwaltet. Ändere es dort.",
-    "managedAccounts": "Konten kommen aus nexsuite. Neue Personen, Sperren und Rollen dort.",
-    "managedSignIn": "Angemeldet wird über nexsuite. Ob nexsuite selbst prüft oder authentik fragt, stellst du dort ein. Dein eigenes Passwort bleibt als Notzugang.",
-    "managedMail": "Der Mailserver kommt aus nexsuite und wird dort geändert. Deine eigene Einstellung ist aufbewahrt, falls du trennst.",
-    "managedTeams": "Teams kommen aus nexsuite und gelten in jeder verbundenen App.",
-    "managedProfile": "Profilbild, Anzeigename und Adresse kommen aus nexsuite und gelten in jeder verbundenen App. Ändern lassen sie sich dort.",
-    "mailTitle": "E-Mail",
-    "fromSuite": "aus nexsuite",
-    "aloneText": "nexcanvas läuft allein, mit eigenen Konten, Teams, Bereichen und Einstellungen. Mit nexsuite verbunden kommt all das zentral von dort.",
-    "connectedText": "Verbunden mit {{url}}. Personen, Teams, Bereiche, Anmeldung und E-Mail kommen von dort.",
-    "point1": "Konten, Teams und Bereiche bleiben erhalten und werden zugeordnet.",
-    "point2": "Anmeldung und E-Mail stellst du danach nur noch in nexsuite ein.",
-    "point3": "Trennen geht jederzeit. nexcanvas behält dann eine Kopie und läuft wieder allein.",
-    "connect": "Mit nexsuite verbinden",
-    "resume": "Verbinden fortsetzen",
-    "address": "Adresse von nexsuite",
-    "code": "Einmalcode",
-    "lastSync": "Zuletzt abgeglichen",
-    "never": "noch nie",
-    "emergencyCodes": "Notfallcodes",
-    "codesKnown_one": "{{count}} bekannt",
-    "codesKnown_other": "{{count}} bekannt",
-    "codesNone": "noch keine. Erzeuge sie jetzt in nexsuite unter Apps und bewahre sie auf: Ist nexsuite nicht erreichbar, lassen sie sich nicht mehr erzeugen.",
-    "syncNow": "Jetzt abgleichen",
-    "open": "In nexsuite öffnen",
-    "disconnect": "Trennen",
-    "disconnectTitle": "Von nexsuite trennen?",
-    "withCode": "Mit Notfallcode trennen",
-    "leave1": "nexcanvas behält Konten, Teams, Bereiche und Boards und läuft allein weiter.",
-    "leave2": "Wer kein eigenes Passwort hat, braucht danach eines von dir.",
-    "leave3": "nexsuite vergisst die App. Später wieder verbinden geht.",
-    "leaveCode": "Für den Fall, dass nexsuite nicht erreichbar ist. nexsuite erfährt davon erst, wenn es wieder läuft.",
-    "ownPassword": "Dein Passwort",
-    "withoutPassword": "Ohne eigenes Passwort: {{names}}. Gib ihnen unter Server, Konten eines.",
-    "emergencyTitle": "Notzugang",
-    "emergencyText": "Für den Fall, dass nexsuite nicht erreichbar ist.",
-    "emergencyHow": "Wer angemeldet ist, arbeitet weiter. Du selbst meldest dich unter /notzugang mit deinem eigenen Passwort an; nexsuite sieht das im Protokoll. Mit einem Notfallcode aus nexsuite trennst du nexcanvas im Notfall vom Verbund.",
-    "wizardTitle": "Mit nexsuite verbinden, Schritt {{step}} von 4: {{title}}",
-    "step1": "Adresse und Code",
-    "step2": "Konten zuordnen",
-    "step3": "Bereiche und Teams zuordnen",
-    "step4": "Fertig",
-    "step1Text": "Den Code bekommst du in nexsuite unter Apps, Verbinden. Er gilt 15 Minuten.",
-    "step2Text": "Jedes Konto hier gehört künftig zu einer Person in nexsuite. Vorgeschlagen nach früherer Zuordnung, Mailadresse und Name. Boards, Rechte und Verlauf bleiben dran; Anzeigename, Adresse und Profilbild kommen danach aus nexsuite.",
-    "step3Text": "Bereiche von hier kommen nach nexsuite. Gibt es dort schon einen passenden, verbindest du beide: Die Rechte von hier kommen dazu, und hat jemand dort schon ein Recht, gilt das höhere.",
-    "newPerson": "Neu in nexsuite anlegen",
-    "newSpace": "Neu in nexsuite anlegen",
-    "skip": "Nicht übernehmen (Konto wird gesperrt)",
-    "suggested": "Vorschlag",
-    "matchFor": "Zuordnung für {{name}}",
-    "next": "Weiter",
-    "back": "Zurück",
-    "abort": "Abbrechen und vergessen",
-    "finish": "Verbinden",
-    "done1": "Angemeldet wird ab jetzt über nexsuite.",
-    "done2": "Konten, Teams und Rechte kommen von dort und bleiben im Abgleich.",
-    "done3": "Dein eigenes Passwort bleibt als Notzugang unter /notzugang.",
-    "loginText": "nexcanvas ist mit nexsuite verbunden. Du meldest dich über nexsuite an.",
-    "loginButton": "Anmelden mit nexsuite",
-    "emergencyLink": "Notzugang für den Betreiber",
-    "emergencyLoginText": "Nur für den Betreiber, wenn nexsuite nicht erreichbar ist. Die Anmeldung erscheint im Protokoll von nexsuite.",
-    "managedSpace": "Die Rechte dieses Bereichs kommen aus nexsuite. Ändern lassen sie sich dort.",
-    "managedTwoFactor": "Der zweite Faktor wird in nexsuite eingerichtet (oder in authentik, wenn nexsuite darüber anmeldet) und gilt für alle verbundenen Apps.",
-    "emergencyAccount": "Dies ist das Notkonto von nexcanvas. Passwort und zweiter Faktor hier gelten nur für den Notzugang, wenn nexsuite nicht erreichbar ist (Anmelden unter /notzugang). Sonst meldest du dich wie alle über nexsuite an.",
-    "disconnectInSuite": "Trennen kannst du in nexsuite unter Apps, oder hier mit dem Notkonto dieser App.",
-    "teamsText": "Teams genauso: Gibt es in nexsuite schon das passende Team, verbindest du beide, und die Mitglieder von hier kommen dazu. Sonst entsteht es dort neu.",
-    "newTeam": "Neu in nexsuite anlegen",
-    "takenElsewhere": "schon vergeben",
-    "stillBlocked": "Gesperrt aus der Zeit mit nexsuite: {{names}}. Entsperren unter Server, Konten, wenn sie wieder hinein sollen.",
-    "newPersonHint": "„Neu in nexsuite anlegen“: Die Person bekommt von nexsuite einen Link zum Passwort setzen, per Mail, sonst liegt er in nexsuite unter Personen.",
-    "freshMailed": "Neu in nexsuite und per Mail um ein Passwort gebeten: {{names}}.",
-    "freshInSuite": "Neu in nexsuite, aber ohne Mail (keine Adresse oder kein Mailserver): {{names}}. Den Link zum Passwort setzen holst du in nexsuite unter Personen, Bearbeiten.",
-    "keepSpace": "Nur hier behalten",
-    "keepSpaceHint": "„Nur hier behalten“: der Bereich bleibt in nexcanvas, seine Rechte vergibst du weiter hier. Ein persönlicher Bereich ist so vorgeschlagen.",
-    "backupsKeeper": "Sicherungen herunterladen oder löschen darf im Verbund nur das Notkonto: Ein Archiv enthält dessen Passwort und zweiten Faktor.",
-    "backupsRestore": "Zurückspielen geht erst nach dem Trennen von nexsuite.",
-    "rowBlocked": "gesperrt",
-    "rowBlockedTaken": "Gesperrt. Übernommen kann sich das Konto wieder anmelden.",
-    "rowGone": "Die Person dazu wurde in nexsuite gelöscht.",
-    "rowFromSuite": "kam aus nexsuite",
-    "changesName": "Anzeigename wird „{{name}}“",
-    "changesMail": "Adresse wird {{email}}",
-    "pairing": "Einen Moment, nexsuite wird gefragt.",
-    "finishing": "nexcanvas verbindet sich mit nexsuite und gleicht alles ab. Das dauert einen Moment.",
-    "managedPassword": "Passwort und zweiter Faktor änderst du in nexsuite; sie gelten für alle verbundenen Apps.",
-    "openSuite": "nexsuite öffnen",
-    "mailNone": "In nexsuite ist kein Mailserver eingerichtet, deshalb verschickt nexcanvas keine Mails. Deine eigene Einstellung ist aufbewahrt, falls du trennst.",
-    "notSet": "nicht gesetzt",
-    "stillSignedIn": "Wenn du bei nexsuite noch angemeldet bist, kommst du mit dem Knopf ohne Eingabe als dieselbe Person herein.",
-    "someoneElse": "Als jemand anderes anmelden",
-    "someoneElseHint": "nexsuite öffnet sich in einem neuen Tab. Melde dich dort ab und nimm dann hier „Anmelden mit nexsuite“.",
-    "leaveOperators": "Nur durch nexsuite Betreiber, danach wieder Mitglied: {{names}}.",
-    "operatorsBack": "Wieder Mitglied, Betreiber waren sie nur durch nexsuite: {{names}}.",
-    "leaveOperatorsUnknown": "Für diese Verbindung ist nicht bekannt, wer vorher Betreiber war; diese Betreiber bleiben es: {{names}}.",
-    "dropped": "nicht mehr in nexsuite",
-    "droppedHint": "nexsuite gibt nexcanvas diesen Bereich nicht mehr. Die Boards bleiben, sehen kann ihn nur der Betreiber. Du kannst ihn in den Papierkorb legen.",
-    "abortMade": "Was schon in nexsuite angelegt ist (Personen, Teams, Bereiche), bleibt dort, wenn du abbrichst. Neue Personen mit Adresse haben die Mail zum Setzen ihres Passworts schon bekommen. Beim nächsten Verbinden schlägt nexcanvas sie wieder vor.",
-    "sentChoices": "Die Verbindung ist schon an nexsuite geschickt. Es gilt die Auswahl von damals; für eine andere Auswahl brich ab und verbinde neu.",
-    "abortKept": "nexsuite war nicht erreichbar. Dort kann nexcanvas noch unter Apps stehen; trenne es dort, bevor du neu verbindest."
   },
   "colorNames": {
     "pink": "Rosa",

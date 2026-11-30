@@ -15,7 +15,7 @@ type Handler = (method: string, path: string, body: unknown) => Answer | undefin
 let handler: Handler = () => undefined
 const calls: { method: string; path: string; body: unknown }[] = []
 
-const me = { value: { id: 1, name: 'robin', display_name: 'Robin', avatar: null, role: 'operator', suite: '', may_edit_led_teams: true } as Record<string, unknown> }
+const me = { value: { id: 1, name: 'robin', display_name: 'Robin', avatar: null, role: 'operator', may_edit_led_teams: true } as Record<string, unknown> }
 
 vi.mock('../state/auth', async (original) => {
   const real = await original<typeof import('../state/auth')>()
@@ -136,14 +136,14 @@ describe('team leads', () => {
     handler = (method, path) => {
       if (path === '/api/directory') return { status: 200, body: { ...directory, me: 1 } }
       if (path === '/api/settings' && method === 'GET') return { status: 200, body: { team_leads_edit: false } }
-      if (path === '/api/settings' && method === 'PUT') return { status: 409, body: { detail: { code: 'managed_by_suite' } } }
+      if (path === '/api/settings' && method === 'PUT') return { status: 409, body: { detail: { code: 'forbidden' } } }
       return undefined
     }
     await render(<TeamsCard />)
     await act(async () => box.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click())
     await settle()
     expect(box.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false)
-    expect(box.textContent).toContain(errorText('managed_by_suite'))
+    expect(box.textContent).toContain(errorText('forbidden'))
   })
 
   it('names a team only in the hint in every space', () => {
@@ -169,7 +169,7 @@ describe('an open page asks after its session', () => {
       if (path === '/api/setup') return { status: 200, body: { needs_setup: false, signed_in: session } }
       if (path === '/api/auth/me')
         return session ? { status: 200, body: { ...me.value, id: 1, preferences: { start: 'boards' } } } : { status: 401, body: { detail: { code: 'sign_in_required' } } }
-      if (path === '/api/auth/methods') return { status: 200, body: { password: true, providers: [], suite: false } }
+      if (path === '/api/auth/methods') return { status: 200, body: { password: true, providers: [] } }
       // The page behind the sign-in only has to stand; what it shows does not matter here.
       if (path.startsWith('/api/about')) return { status: 500, body: { detail: { code: 'internal_error' } } }
       if (path.startsWith('/api/')) return { status: 200, body: [] }

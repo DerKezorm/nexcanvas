@@ -24,7 +24,7 @@ let held: Promise<void> | null = null
 const calls: { method: string; path: string; body: unknown }[] = []
 
 const scene = vi.hoisted(() => ({
-  me: { id: 1, name: 'robin', display_name: 'Robin', avatar: null, role: 'operator', sign_in: 'password', suite: '', mail: true } as Record<string, unknown> | null,
+  me: { id: 1, name: 'robin', display_name: 'Robin', avatar: null, role: 'operator', sign_in: 'password', mail: true } as Record<string, unknown> | null,
   spaces: [] as Record<string, unknown>[],
   boards: [] as Record<string, unknown>[],
   loaded: true,
@@ -59,7 +59,7 @@ beforeEach(async () => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   calls.length = 0
   handler = () => undefined
-  scene.me = { id: 1, name: 'robin', display_name: 'Robin', avatar: null, role: 'operator', sign_in: 'password', suite: '', mail: true }
+  scene.me = { id: 1, name: 'robin', display_name: 'Robin', avatar: null, role: 'operator', sign_in: 'password', mail: true }
   scene.spaces = []
   scene.boards = []
   scene.loaded = true
@@ -106,96 +106,99 @@ const space = (id: number, name: string, change: Record<string, unknown> = {}) =
 })
 
 const accounts = [
-  { id: 1, name: 'robin', display_name: 'Robin', avatar: null, role: 'operator', sign_in: 'password', spaces: 1, locked: false, created_at: '', last_seen_at: null },
-  { id: 2, name: 'alex', display_name: 'Alex', avatar: null, role: 'member', sign_in: 'password', spaces: 1, locked: false, created_at: '', last_seen_at: null },
-  { id: 3, name: 'kim', display_name: '', avatar: null, role: 'member', sign_in: 'oidc', spaces: 0, locked: false, created_at: '', last_seen_at: null },
+  { id: 1, name: 'robin', display_name: 'Robin', email: 'robin@example.com', avatar: null, role: 'operator', sign_in: 'password', spaces: 1, locked: false, blocked: false,
+    blocked_at: null, deleted_at: null, purge_at: null, has_password: true, two_factor: false, providers: [], created_at: '', last_seen_at: null },
+  { id: 2, name: 'alex', display_name: 'Alex', email: '', avatar: null, role: 'member', sign_in: 'password', spaces: 1, locked: false, blocked: false,
+    blocked_at: null, deleted_at: null, purge_at: null, has_password: true, two_factor: false, providers: [], created_at: '', last_seen_at: null },
+  { id: 3, name: 'kim', display_name: '', email: '', avatar: null, role: 'member', sign_in: 'oidc', spaces: 0, locked: false, blocked: false,
+    blocked_at: null, deleted_at: null, purge_at: null, has_password: false, two_factor: false, providers: [{ id: 7, slug: 'sso', label: 'SSO', managed: '' }],
+    created_at: '', last_seen_at: null },
 ]
 
+/** The operator's list as Server › Accounts shows it (the account module's), the server answering `answer` first. */
+async function accountList(answer: Handler = () => undefined): Promise<void> {
+  const { AccountsTab } = await import('./settings/AccountsTab')
+  handler = (method, path, body) =>
+    answer(method, path, body) ??
+    (path === '/api/accounts' ? { status: 200, body: accounts }
+    : path === '/api/invites' ? { status: 200, body: [] }
+    : path === '/api/auth/methods' ? { status: 200, body: { password: true, providers: [] } }
+    : path === '/api/oidc/admin/providers' ? { status: 200, body: [] }
+    : path === '/api/accounts/2/impact' ? { status: 200, body: { spaces: 1, days: 30 } }
+    : undefined)
+  await render(<AccountsTab />)
+}
+
+async function manage(name: string): Promise<HTMLElement> {
+  const open = box.querySelector<HTMLButtonElement>(`[data-testid="account-${name}"] [data-testid="account-manage"]`)!
+  await act(async () => open.click())
+  await settle()
+  return document.querySelector<HTMLElement>('[data-testid="manage-dialog"]')!
+}
+
 describe('the account list', () => {
-  it('says the operator sees every space, names the account in each button and marks blocking as danger', async () => {
-    const { AccountsCard } = await import('./settings/ServerCards')
-    handler = (_m, path) => (path === '/api/accounts' ? { status: 200, body: accounts } : path === '/api/invites' ? { status: 200, body: [] } : undefined)
-    await render(<AccountsCard />)
-    const status = (name: string) => box.querySelector(`[data-testid="account-row-${name}"] [data-testid="account-status"]`)
-    expect(status('robin')?.textContent).toContain('sees and manages every space')
-    expect(status('alex')?.textContent).toContain('in one space')
-    // The line wraps instead of being cut off ("in eine..." at 1440 px).
-    expect(status('alex')?.className).not.toContain('truncate')
-    // The name line too: the sign-in name after a long display name stays readable on a phone.
-    expect(box.querySelector('[data-testid="account-row-alex"] [data-testid="account-name"]')?.className).not.toContain('truncate')
-    const row = box.querySelector('[data-testid="account-row-alex"]')!
-    const labels = [...row.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))
-    expect(labels.length).toBeGreaterThanOrEqual(4)
-    expect(labels.every((label) => label?.startsWith('Alex: '))).toBe(true)
-    expect(labels).toContain('Alex: Block')
-    expect(labels).toContain('Alex: Delete')
-    const block = [...row.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Alex: Block')!
-    expect(block.className).toContain('hover:text-bad-500')
-    // Without a display name the button names the sign-in name.
-    const kim = box.querySelector('[data-testid="account-row-kim"]')!
-    expect([...kim.querySelectorAll('button')].every((b) => b.getAttribute('aria-label')?.startsWith('kim: '))).toBe(true)
+  it('says in "Manage" that the operator sees every space, and in how many spaces a member is', async () => {
+    await accountList()
+    expect((await manage('robin')).querySelector('[data-testid="fact-spaces"]')?.textContent).toContain('sees and manages every space')
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="manage-dialog"] button[aria-label="Close"]')?.click())
+    await settle()
+    expect((await manage('alex')).querySelector('[data-testid="fact-spaces"]')?.textContent).toContain('in one space')
+    // Without a display name the row names the username.
+    expect(box.querySelector('[data-testid="account-kim"]')?.textContent).toContain('kim')
   })
 
-  it('shows accounts connected to the directory service as signing in through the directory service', async () => {
-    const { AccountsCard } = await import('./settings/ServerCards')
-    handler = (_m, path) => (path === '/api/accounts' ? { status: 200, body: accounts } : undefined)
-    await render(<AccountsCard readOnly />)
-    const status = (name: string) => box.querySelector(`[data-testid="account-row-${name}"] [data-testid="account-status"]`)?.textContent
-    expect(status('kim')).toContain('nexsuite')
-    expect(status('kim')).not.toContain('provider')
-  })
-
-  it('asks before deleting with the display name, the family sentence and "Your password"', async () => {
-    const { AccountsCard } = await import('./settings/ServerCards')
-    handler = (_m, path) => (path === '/api/accounts' ? { status: 200, body: accounts } : path === '/api/invites' ? { status: 200, body: [] } : undefined)
-    await render(<AccountsCard />)
-    const remove = [...box.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Alex: Delete')!
+  it('asks before deleting with the spaces the account has, the 30 days and the own password', async () => {
+    await accountList()
+    const dialog = await manage('alex')
+    const remove = dialog.querySelector<HTMLButtonElement>('[data-testid^="manage-account.remove"]')!
     await act(async () => remove.click())
-    const dialog = document.querySelector('[role="dialog"]')!
-    expect(dialog.textContent).toContain('Delete Alex?')
-    expect(dialog.textContent).toContain('The account is deleted and cannot be brought back.')
-    expect(dialog.querySelector('input[type="password"]')?.getAttribute('placeholder')).toBe('Your password')
+    await settle()
+    const asking = [...document.querySelectorAll('[role="dialog"]')].pop()!
+    expect(asking.querySelector('[data-testid="remove-numbers"]')?.textContent).toBe('It has access to one space. It is blocked at once; its boards stay where they are.')
+    expect(asking.textContent).toContain('30')
+    expect(asking.querySelector('input[type="password"]')).not.toBeNull()
   })
 })
 
 describe('the operator invites straight into a space', () => {
-  it('offers the spaces, sends space and right, and lists where an open invitation leads', async () => {
-    const { AccountsCard } = await import('./settings/ServerCards')
-    scene.spaces = [space(4, 'Ideen'), space(5, 'Studio')]
-    const open = [{ id: 9, email: '', expires_at: '2026-10-14T10:00:00Z', space: 'Ideen', role: 'write' }]
-    handler = (method, path) => {
-      if (path === '/api/accounts') return { status: 200, body: accounts }
+  async function inviteDialog(open: unknown[] = []): Promise<HTMLElement> {
+    await accountList((method, path) => {
       if (path === '/api/invites' && method === 'GET') return { status: 200, body: open }
-      if (path === '/api/invites' && method === 'POST') return { status: 201, body: { link: 'https://canvas.example.com/invite/x', sent: false, email: '' } }
+      if (path === '/api/invites' && method === 'POST') return { status: 201, body: { link: 'https://canvas.example.com/invite/x', sent: false, email: '', expires_at: '2026-12-07T10:00:00Z' } }
       return undefined
-    }
-    await render(<AccountsCard />)
+    })
+    await act(async () => box.querySelector<HTMLButtonElement>('[data-testid="invite-open"]')!.click())
+    await settle()
+    return document.querySelector<HTMLElement>('[data-testid="invite-dialog"]')!
+  }
+  const select = (dialog: HTMLElement, first: string) => [...dialog.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.textContent === first))
+
+  it('offers the spaces, sends space and right, and lists where an open invitation leads', async () => {
+    scene.spaces = [space(4, 'Ideen'), space(5, 'Studio')]
+    const open = [{ id: 9, email: '', role: 'write', by: 'robin', created_at: '', expires_at: '2026-10-14T10:00:00Z', space: 'Ideen' }]
+    const dialog = await inviteDialog(open)
     expect(box.querySelector('[data-testid="open-invites"]')?.textContent).toContain('into “Ideen” (Write)')
-    const into = [...box.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.textContent === 'None, into nexcanvas only'))!
+    const into = select(dialog, 'None, into nexcanvas only')!
     expect([...into.options].map((o) => o.textContent)).toEqual(['None, into nexcanvas only', 'Ideen', 'Studio'])
     await act(async () => {
       into.value = '5'
       into.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    const create = [...box.querySelectorAll('button')].find((b) => b.textContent === 'Create invitation link')!
-    await act(async () => create.click())
+    const right = select(dialog, 'Write')!
+    await act(async () => {
+      right.value = 'write'
+      right.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await act(async () => dialog.querySelector<HTMLButtonElement>('[data-testid="invite-submit"]')!.click())
     await settle()
     const sent = calls.find((call) => call.method === 'POST' && call.path === '/api/invites')
     expect(sent?.body).toMatchObject({ space: 5, role: 'write' })
   })
 
   it('sends no space when none is chosen', async () => {
-    const { AccountsCard } = await import('./settings/ServerCards')
     scene.spaces = [space(4, 'Ideen')]
-    handler = (method, path) => {
-      if (path === '/api/accounts') return { status: 200, body: accounts }
-      if (path === '/api/invites' && method === 'GET') return { status: 200, body: [] }
-      if (path === '/api/invites' && method === 'POST') return { status: 201, body: { link: 'https://canvas.example.com/invite/x', sent: false, email: '' } }
-      return undefined
-    }
-    await render(<AccountsCard />)
-    const create = [...box.querySelectorAll('button')].find((b) => b.textContent === 'Create invitation link')!
-    await act(async () => create.click())
+    const dialog = await inviteDialog()
+    await act(async () => dialog.querySelector<HTMLButtonElement>('[data-testid="invite-submit"]')!.click())
     await settle()
     const sent = calls.find((call) => call.method === 'POST' && call.path === '/api/invites')
     expect(sent?.body).not.toHaveProperty('space')
@@ -230,12 +233,13 @@ describe('the invitation page', () => {
     expect(box.textContent).toContain('Robin Keller invites you to nexcanvas.')
   })
 
-  it('says the rule for the sign-in name before the first refusal', async () => {
-    await invitation({ status: 200, body: { space: null, role: null, by: 'Robin', min_password: 12, signed_in_as: null } })
-    const name = [...box.querySelectorAll('label')].find((label) => label.textContent?.startsWith('Sign-in name'))
+  it('says the rule for the username before the first refusal', async () => {
+    await invitation({ status: 200, body: { space: null, role: null, by: 'Robin', min_password: 12, password: true, signed_in_as: null } })
+    const name = [...box.querySelectorAll('label')].find((label) => label.textContent?.startsWith(i18n.t('account.username')))
     expect(name).toBeDefined()
-    const hint = document.getElementById(name!.querySelector('input')!.getAttribute('aria-describedby') ?? '')
-    expect(hint?.textContent).toBe(i18n.t('auth.invite.nameHint'))
+    const input = name!.querySelector('input') ?? document.getElementById(name!.getAttribute('for') ?? '')
+    const hint = document.getElementById(input!.getAttribute('aria-describedby') ?? '')
+    expect(hint?.textContent).toBe(i18n.t('account.usernameHint'))
   })
 
   it('says an expired link expired, and any other that it is not valid any more', async () => {
@@ -393,7 +397,7 @@ describe('the family', () => {
 
   it('names the header like the other apps of the family', async () => {
     await i18n.changeLanguage('de')
-    expect([i18n.t('app.home'), i18n.t('account.menu', { name: 'Robin' }), i18n.t('search.button'), i18n.t('theme.group')]).toEqual([
+    expect([i18n.t('app.home'), i18n.t('accountMenu.menu', { name: 'Robin' }), i18n.t('search.button'), i18n.t('theme.group')]).toEqual([
       'Zur Startseite', 'Konto von Robin', 'Suchen', 'Hell oder dunkel',
     ])
   })
@@ -433,14 +437,11 @@ describe('links into nothing and a person without a space', () => {
     expect(box.querySelector('[data-testid="not-found"]')?.textContent).toContain('This page does not exist in nexcanvas.')
   })
 
-  it('tells somebody without a space whom to ask, alone and connected', async () => {
+  it('tells somebody without a space what to do', async () => {
     const { BoardsPage } = await import('./BoardsPage')
     scene.me = { ...scene.me!, role: 'member' }
     await render(<BoardsPage />)
     expect(box.querySelector('[data-testid="no-space"]')?.textContent).toContain(i18n.t('boards.noSpace'))
-    scene.me = { ...scene.me!, suite: 'connected' }
-    await render(<BoardsPage />)
-    expect(box.querySelector('[data-testid="no-space"]')?.textContent).toContain(i18n.t('boards.noSpaceSuite'))
     scene.spaces = [space(4, 'Ideen')]
     await render(<BoardsPage />)
     expect(box.querySelector('[data-testid="no-space"]')).toBeNull()
@@ -456,7 +457,8 @@ describe('limits said in the field', () => {
       return undefined
     }
     await render(<AccountPage />, '/account')
-    const field = [...box.querySelectorAll('label')].find((label) => label.textContent?.startsWith('Display name'))!.querySelector('input')!
+    const label = [...box.querySelectorAll('label')].find((label) => label.textContent?.startsWith('Display name'))!
+    const field = (label.querySelector('input') ?? document.getElementById(label.getAttribute('for') ?? '')) as HTMLInputElement
     expect(field.maxLength).toBe(80)
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'Robin der Zweite')
@@ -493,11 +495,11 @@ describe('the sign-in and invitation pages before the ways in are known', () => 
     return release
   }
 
-  it('the sign-in page shows no password form that connected turns into the directory service button', async () => {
+  it('the sign-in page shows no password form that the ways in turn off', async () => {
     const { LoginPage } = await import('./AuthPages')
     scene.me = null
     scene.status = 'signedOut'
-    handler = (_m, path) => (path === '/api/auth/methods' ? { status: 200, body: { password: true, providers: [{ slug: 'oidc', label: 'nexsuite' }], suite: true, suite_url: 'https://suite.example.com' } } : undefined)
+    handler = (_m, path) => (path === '/api/auth/methods' ? { status: 200, body: { password: false, providers: [{ slug: 'sso', label: 'authentik' }] } } : undefined)
     const release = hold()
     await render(<LoginPage />, '/login')
     expect(box.querySelector('input[type="password"]')).toBeNull()
@@ -505,8 +507,8 @@ describe('the sign-in and invitation pages before the ways in are known', () => 
     release()
     await settle()
     expect(box.querySelector('input[type="password"]')).toBeNull()
-    // The coupled entry of the provider list.
-    expect(box.querySelector('a[href^="/api/oidc/oidc/start"]')).not.toBeNull()
+    // The provider's button instead.
+    expect(box.textContent).toContain('authentik')
   })
 
   it('the invitation waits for them too, and then shows only the way that is there', async () => {
@@ -549,7 +551,7 @@ describe('the ways in fail or do not come: the pages fall back to the password',
       '/invite/abc',
     )
   }
-  const invitation = { status: 200, body: { space: null, role: null, by: 'Robin', min_password: 12, signed_in_as: null } }
+  const invitation = { status: 200, body: { space: null, role: null, by: 'Robin', min_password: 12, password: true, signed_in_as: null } }
 
   for (const which of ['login', 'invite'] as const) {
     it(`${which}: an answer of 500 shows the password form`, async () => {
@@ -604,21 +606,6 @@ describe('a refusal in the settings says the numbers it names (useAction)', () =
     const { Feedback } = await import('./settings/ui')
     await render(<Feedback problem="network" />)
     expect(box.querySelector('[role="alert"]')?.textContent).toBe(i18n.t('errors.network'))
-  })
-})
-
-describe('the second factor names the emergency codes only where there are any', () => {
-  it('alone without the sentence about the directory service, connected with it', async () => {
-    const { AccountPage } = await import('./AccountPage')
-    handler = (_m, path) => (path === '/api/auth/methods' ? { status: 200, body: { password: true, providers: [] } } : undefined)
-    await render(<AccountPage />, '/account?tab=security')
-    const lead = () => box.querySelector('[data-testid="second-factor-lead"]')?.textContent
-    expect(lead()).toBe(i18n.t('twofactor.lead'))
-    expect(lead()).not.toContain('nexsuite')
-    scene.me = { ...scene.me!, suite: 'connected', suite_emergency: true }
-    await render(<AccountPage />, '/account?tab=security')
-    expect(lead()).toBe(`${i18n.t('twofactor.lead')} ${i18n.t('twofactor.leadSuite')}`)
-    expect(lead()).toContain('emergency codes from nexsuite')
   })
 })
 

@@ -9,13 +9,20 @@
  * Texts are rendered as text by React. No translation is ever put into the page as HTML, because an added file
  * comes from outside the code.
  *
- * The texts of sign-in through providers (`oidc.…`) come with the shared module `vendor/nexoidc`, the same words in
- * every nex app; they are merged in here, `{{app}}` says "nexcanvas".
+ * The texts of sign-in through providers (`oidc.…`) come with the shared module `vendor/nexoidc`, those of accounts
+ * (`konten.…`) with `vendor/nexkonten` and those of system mail (`mail.…`) with `vendor/nexpost`: the same words in
+ * every nex app. They are merged in here; `{{app}}` says "nexcanvas".
  */
 
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
+import { kontenVariables } from '../vendor/nexkonten/konten'
+import kontenDe from '../vendor/nexkonten/konten.de.json'
+import kontenEn from '../vendor/nexkonten/konten.en.json'
+import { postVariables } from '../vendor/nexpost/post'
+import postDe from '../vendor/nexpost/post.de.json'
+import postEn from '../vendor/nexpost/post.en.json'
 import { oidcVariables, oidcWording } from '../vendor/nexoidc/oidc'
 import oidcDe from '../vendor/nexoidc/oidc.de.json'
 import oidcEn from '../vendor/nexoidc/oidc.en.json'
@@ -24,9 +31,9 @@ import ownEn from './en.json'
 
 type Texts = Record<string, unknown>
 
-/** nexcanvas' own texts with the shared sign-in texts. */
-const en: Texts = { ...ownEn, ...oidcWording(oidcEn, { singleAccount: false, invitations: true }) }
-const de: Texts = { ...ownDe, ...oidcWording(oidcDe, { singleAccount: false, invitations: true }) }
+/** nexcanvas' own texts with the shared ones of sign-in, accounts (`account.…`, the module's alone) and mail. */
+const en: Texts = { ...ownEn, ...oidcWording(oidcEn, { singleAccount: false, invitations: true }), ...kontenEn, ...postEn }
+const de: Texts = { ...ownDe, ...oidcWording(oidcDe, { singleAccount: false, invitations: true }), ...kontenDe, ...postDe }
 /** What `{{app}}` stands for in the shared texts. */
 export const APP_NAME = 'nexcanvas'
 
@@ -113,7 +120,7 @@ function storedLanguage(): string | null {
 }
 
 /** The first browser language nexcanvas ships (only the language part counts: `de-AT` is `de`). */
-function browserLanguage(): string {
+export function browserLanguage(): string {
   for (const wanted of navigator.languages ?? [navigator.language]) {
     const primary = wanted.toLowerCase().split(/[-_]/)[0]
     if (primary in SHIPPED) return primary
@@ -127,7 +134,7 @@ i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, de: { translation: de } },
   lng: first in SHIPPED ? first : FALLBACK,
   fallbackLng: FALLBACK,
-  interpolation: { escapeValue: false, defaultVariables: oidcVariables(APP_NAME) },
+  interpolation: { escapeValue: false, defaultVariables: { ...oidcVariables(APP_NAME), ...postVariables(APP_NAME), ...kontenVariables(APP_NAME) } },
   returnNull: false,
 })
 document.documentElement.lang = i18n.language

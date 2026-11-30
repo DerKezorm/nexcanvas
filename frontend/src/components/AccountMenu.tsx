@@ -61,7 +61,7 @@ export function AccountMenu({ withTheme = false }: { withTheme?: boolean } = {})
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-haspopup="true"
-        aria-label={t('account.menu', { name: me.display_name || me.name })}
+        aria-label={t('accountMenu.menu', { name: me.display_name || me.name })}
         className="relative flex h-8 w-8 items-center justify-center rounded-full border border-ink-700 hover:border-accent-500"
       >
         <Avatar person={me} className="h-full w-full text-sm" />
@@ -82,7 +82,7 @@ export function AccountMenu({ withTheme = false }: { withTheme?: boolean } = {})
               {me.display_name || me.name}
               {me.display_name && <span className="ml-1 text-xs font-normal text-mist-500">@{me.name}</span>}
             </div>
-            <div className="text-xs text-mist-500">{me.role === 'operator' ? t('account.operator') : t('server.member')}</div>
+            <div className="text-xs text-mist-500">{me.role === 'operator' ? t('accountMenu.operator') : t('server.member')}</div>
           </div>
           {notices.length > 0 && (
             <div className="border-y border-ink-800 py-1" data-testid="menu-notices">
@@ -112,7 +112,7 @@ export function AccountMenu({ withTheme = false }: { withTheme?: boolean } = {})
             </select>
           </label>
           <Link to="/account" onClick={() => setOpen(false)} className={item}>
-            <UserRound className="h-4 w-4" strokeWidth={1.8} /> {t('account.mine')}
+            <UserRound className="h-4 w-4" strokeWidth={1.8} /> {t('accountMenu.mine')}
           </Link>
           <Link to="/settings" onClick={() => setOpen(false)} className={item}>
             <Settings className="h-4 w-4" strokeWidth={1.8} /> {t('settings.title')}

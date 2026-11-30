@@ -1,4 +1,4 @@
-import { Link2, Lock } from 'lucide-react'
+import { Link2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -62,10 +62,8 @@ export function MembersDialog({ space, onClose }: { space: Space; onClose: () =>
 
   const manages = data?.role === 'manage'
   const operator = me?.role === 'operator'
-  /** A space the directory service gives this app: its rights are kept there, here they are only shown. */
-  const locked = Boolean(data?.managed)
   /** Readers and writers see who is in, managers (and the operator) change it. */
-  const mayChange = !locked && (manages || operator)
+  const mayChange = manages || operator
   const managers = data?.members.filter((member) => member.role === 'manage').length ?? 0
   const known = (name: string) => space.members.find((m) => m.name === name)
 
@@ -90,13 +88,8 @@ export function MembersDialog({ space, onClose }: { space: Space; onClose: () =>
 
   return (
     <Dialog title={t('members.title', { space: space.name })} onClose={onClose} medium>
-      {locked && (
-        <p className="-mt-2 mb-3 flex items-center gap-2 rounded-xl border border-accent-500/30 bg-accent-500/8 px-3 py-2 text-xs text-mist-200" data-testid="space-managed">
-          <Lock className="h-3.5 w-3.5 shrink-0 text-accent-400" aria-hidden /> {t('suite.managedSpace')}
-        </p>
-      )}
-      {!locked && !manages && operator && data && <p className="-mt-2 mb-3 text-xs text-mist-500">{t('members.resetOnly')}</p>}
-      {!locked && !manages && !operator && data && <p className="-mt-2 mb-3 text-xs text-mist-500">{t('members.readOnly')}</p>}
+      {!manages && operator && data && <p className="-mt-2 mb-3 text-xs text-mist-500">{t('members.resetOnly')}</p>}
+      {!manages && !operator && data && <p className="-mt-2 mb-3 text-xs text-mist-500">{t('members.readOnly')}</p>}
       {data?.count !== undefined && <p className="mb-2 text-xs text-mist-500">{t('members.count', { count: data.count })}</p>}
 
       <ul className="divide-y divide-ink-700 rounded-xl border border-ink-700">
@@ -113,7 +106,7 @@ export function MembersDialog({ space, onClose }: { space: Space; onClose: () =>
               {!mayChange ? (
                 <span className="flex items-center gap-2 text-xs text-mist-400">
                   {t(`roles.${member.role}`)}
-                  {member.you && !locked && (
+                  {member.you && (
                     <Button small danger busy={busy} onClick={() => changeOwn(null)}>
                       {t('members.leave')}
                     </Button>
@@ -262,7 +255,7 @@ export function MembersDialog({ space, onClose }: { space: Space; onClose: () =>
         </>
       )}
 
-      {manages && !data?.suite && (
+      {manages && (
         <div className="mt-6 border-t border-ink-700 pt-4">
           <h3 className="text-sm font-semibold text-mist-100">{t('members.inviteLink.title')}</h3>
           <p className="mt-0.5 text-xs text-mist-500">{t('members.inviteLink.text')}</p>
