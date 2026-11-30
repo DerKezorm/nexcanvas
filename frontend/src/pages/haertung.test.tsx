@@ -68,24 +68,8 @@ async function render(node: React.ReactNode, at = '/'): Promise<void> {
   await settle()
 }
 
-describe('the proxy hint', () => {
-  it('names the setting while a proxy stands in front unnamed', async () => {
-    const { ProxyHint } = await import('./settings/ServerCards')
-    handler = (_m, path) => (path === '/api/settings' ? { status: 200, body: { proxy_unknown: true } } : undefined)
-    await render(<ProxyHint />)
-    const hint = box.querySelector('[data-testid="proxy-hint"]')
-    expect(hint?.getAttribute('role')).toBe('status')
-    expect(hint?.textContent).toBe(i18n.t('server.proxyUnknown'))
-    expect(hint?.textContent).toContain('NEXCANVAS_TRUSTED_PROXIES')
-  })
-
-  it('stays away otherwise', async () => {
-    const { ProxyHint } = await import('./settings/ServerCards')
-    handler = (_m, path) => (path === '/api/settings' ? { status: 200, body: { proxy_unknown: false } } : undefined)
-    await render(<ProxyHint />)
-    expect(box.querySelector('[data-testid="proxy-hint"]')).toBeNull()
-  })
-})
+// The proxy hint of 0.10.0 above the server's parts is a point of "Bereit fürs Internet?" under Server › Anmeldung now
+// (module konten, `GET /api/server/sign-in/readiness`, checked by the module's contract tests in the backend).
 
 describe('team leads', () => {
   const directory = {
@@ -179,11 +163,11 @@ describe('an open page asks after its session', () => {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Where />} />
-          <Route path="/about" element={<Where />} />
+          <Route path="/settings/about" element={<Where />} />
         </Routes>
         <App />
       </AuthProvider>,
-      '/about',
+      '/settings/about',
     )
     const asked = () => calls.filter((c) => c.path === '/api/auth/me').length
     const before = asked()
@@ -200,7 +184,7 @@ describe('an open page asks after its session', () => {
     })
     await settle()
     expect(asked()).toBe(before + 1)
-    expect(box.querySelector('[data-testid="where"]')?.textContent).toBe('/login?ended=1&next=%2Fabout')
+    expect(box.querySelector('[data-testid="where"]')?.textContent).toBe('/login?ended=1&next=%2Fsettings%2Fabout')
     // Loading the whole app the first time takes seconds on a slow machine; the clock of the test stands still.
   }, 30_000)
 

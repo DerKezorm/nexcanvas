@@ -1,345 +1,82 @@
 /**
- * Settings, laid out like nexlore's: whoever knows one finds their way in the other.
- * Settings: General, Look, Spaces, Teams, and for the operator Server, with a second row for its parts. The tab is in the
- * address (`?tab=server&sub=backups`), so a link can point at one; a tab someone may not see falls back to General.
- * The own account is `AccountPage.tsx`.
+ * Settings (plan "Einstellungen") in the frame of the ui kit: `SettingsLayout` with `SettingsNav` (the account at the
+ * top, "Mein Konto", "Server" for the operator, "Über nexcanvas" set apart at the end) and one `SettingsPage` per area:
+ * its title, one line, then only cards. Each area has its own address (`/settings/<slug>`, `areas.ts`). `/settings`
+ * alone is the list on a phone and the profile beside the navigation on a wider page. An area someone may not open, or
+ * an address of 0.10.0 (`/settings?tab=…`, `/account?tab=…`, `/about`), leads on with the address replaced, so the
+ * navigation always marks where one is.
  */
-import {
-  Box,
-  Download,
-  Eye,
-  Files,
-  Globe,
-  History,
-  House,
-  Info,
-  KeyRound,
-  MousePointer2,
-  Palette,
-  Plug,
-  RotateCcw,
-  Shapes,
-  ShieldCheck,
-  Users,
-  UsersRound,
-} from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
-import { api, authApi, type Me, type Preferences } from '../api/client'
-import { useBoards, type Space } from '../board/store'
 import { Avatar } from '../components/Avatar'
-import { Dialog } from '../components/Dialog'
-import { MembersDialog } from '../components/MembersDialog'
-import { PackageList } from '../components/ShapePackages'
-import { TeamBadge, TeamRightsDialog, TeamsCard } from '../components/Teams'
-import { changeLanguage, languageOptions, templateFile, type LanguageOption } from '../i18n'
-import { applyMode, storedMode, type Mode } from '../lib/theme'
-import { useAuth } from '../state/auth'
-import { AllSpacesCard, ApiTokensCard, BackupsCard, FilesCard, LanguagesCard, LogCard, MailCard, ProxyHint, SharesCard, useServerSettings } from './settings/ServerCards'
-import { AccountsTab } from './settings/AccountsTab'
-import { SignInArea } from './settings/SignInArea'
-import { Button, Card, Feedback, saveAsFile, TabRow, Toggle, useAction, type Tab } from './settings/ui'
 import { useTitle } from '../lib/title'
+import { useAuth } from '../state/auth'
+import { areaText, languageOf, NEXUI_TEXTS, NexuiLanguage, SettingsLayout, SettingsNav, SettingsPage as AreaFrame, type SettingsGroup } from '../vendor/nexui'
+import { ABOUT_AREA, areaPath, areasFor, findArea, formerAddress, GROUPS, resolveArea, type Area } from './settings/areas'
+import { AreaContent, GENERAL_PARTS } from './settings/SettingsAreas'
 
-type Top = 'general' | 'looks' | 'spaces' | 'teams' | 'server'
-type Part = 'accounts' | 'signin' | 'shares' | 'api' | 'files' | 'shapes' | 'backups' | 'languages' | 'log'
-const TOPS: Top[] = ['general', 'looks', 'spaces', 'teams', 'server']
-const PARTS: Part[] = ['accounts', 'signin', 'shares', 'api', 'files', 'shapes', 'backups', 'languages', 'log']
-const TOP_ICON = { general: Globe, looks: Eye, spaces: Box, teams: UsersRound, server: ShieldCheck }
-const PART_ICON = { accounts: Users, signin: KeyRound, shares: Globe, api: Plug, files: Files, shapes: Shapes, backups: History, languages: Globe, log: Info }
+const APP = 'nexcanvas'
 
 export function SettingsPage() {
-  const { t } = useTranslation()
-  useTitle(t('settings.title'))
+  const { t, i18n } = useTranslation()
   const { me } = useAuth()
-  const [params, setParams] = useSearchParams()
-  const operator = me?.role === 'operator'
-  const asked = params.get('tab') as Top | null
-  const top: Top = asked && TOPS.includes(asked) && (asked !== 'server' || operator) ? asked : 'general'
-  const askedPart = params.get('sub') as Part | null
-  const part: Part = askedPart && PARTS.includes(askedPart) ? askedPart : 'accounts'
-  const go = (next: Top, sub?: Part) => setParams(next === 'general' ? {} : sub ? { tab: next, sub } : { tab: next }, { replace: true })
-
-  const tops: Tab<Top>[] = TOPS.filter((value) => value !== 'server' || operator).map((value) => ({ value, label: t(`settings.tabs.${value}`), icon: TOP_ICON[value] }))
-  const parts: Tab<Part>[] = PARTS.map((value) => ({ value, label: t(`settings.parts.${value}`), icon: PART_ICON[value] }))
-
+  const { tab: asked } = useParams()
+  const { search } = useLocation()
+  const where = resolveArea(asked, me?.role, search)
+  const area = 'area' in where ? findArea(where.area) : undefined
+  const things = t('settings.things')
+  const thingsDative = t('settings.thingsDative')
+  const words = (info: Area) =>
+    info.own
+      ? { title: t(`settings.areas.${info.slug}.title`), text: t(`settings.areas.${info.slug}.text`) }
+      : (areaText(NEXUI_TEXTS[languageOf(i18n.language)], info.slug, { app: APP, things, thingsDative }) ?? { title: info.slug, text: '' })
+  const title = area ? words(area).title : ''
+  useTitle(area ? `${title} · ${t('settings.title')}` : t('settings.title'))
+  if (!me) return null
+  if ('redirect' in where) return <Navigate to={where.redirect} replace />
+  if (!area) return null
+  const areas = areasFor(me.role)
+  const groups: SettingsGroup[] = GROUPS.map((group) => ({
+    id: group,
+    areas: areas
+      .filter((entry) => entry.group === group)
+      .map((entry) => ({ slug: entry.slug, icon: entry.icon, href: areaPath(entry.slug), title: entry.own ? words(entry).title : undefined })),
+  }))
+  const shown = me.display_name || me.name
+  const own = area.own ? words(area) : null
   return (
     <main className="nc-scroll min-w-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
-        <h1 className="text-2xl font-bold tracking-tight text-mist-100">{t('settings.title')}</h1>
-        <TabRow tabs={tops} active={top} onChange={(value) => go(value)} label={t('settings.title')} />
-        {top === 'server' && <TabRow under tabs={parts} active={part} onChange={(value) => go('server', value)} label={t('settings.tabs.server')} />}
-        <div className="space-y-6 pt-1">
-          {top === 'general' && <General />}
-          {top === 'looks' && <Looks />}
-          {top === 'spaces' && <Spaces />}
-          {top === 'teams' && <TeamsCard />}
-          {top === 'server' && <ProxyHint />}
-          {top === 'server' && <ServerPart part={part} />}
-        </div>
-      </div>
+      <NexuiLanguage language={i18n.language}>
+        <SettingsLayout
+          list={asked === undefined}
+          back="/settings"
+          link={Link}
+          nav={
+            <SettingsNav
+              app={APP}
+              things={things}
+              thingsDative={thingsDative}
+              groups={groups}
+              about={{ href: areaPath(ABOUT_AREA.slug), slug: ABOUT_AREA.slug }}
+              current={area.slug}
+              account={{ name: shown, role: t(`roles.${me.role}`), picture: <Avatar person={me} className="h-10 w-10 text-base" /> }}
+              link={Link}
+            />
+          }
+        >
+          <AreaFrame slug={area.slug} app={APP} things={things} thingsDative={thingsDative} title={own?.title} subtitle={own?.text} parts={area.slug === 'general' ? GENERAL_PARTS : undefined}>
+            <AreaContent key={area.slug} area={area.slug} />
+          </AreaFrame>
+        </SettingsLayout>
+      </NexuiLanguage>
     </main>
   )
 }
 
-/** One part of the server, for the operator. */
-function ServerPart({ part }: { part: Part }) {
-  const { t } = useTranslation()
-  const server = useServerSettings()
-  switch (part) {
-    case 'accounts':
-      // The account list and invitations are the account module's, the mail server card the post module's.
-      return (
-        <>
-          <AccountsTab />
-          <AllSpacesCard />
-          <MailCard />
-        </>
-      )
-    case 'signin':
-      return <SignInArea />
-    case 'shares':
-      return <SharesCard server={server} />
-    case 'api':
-      return <ApiTokensCard server={server} />
-    case 'files':
-      return <FilesCard server={server} />
-    case 'shapes':
-      return (
-        <Card id="shape-packages" icon={Shapes} title={t('packages.serverTitle')} text={t('packages.serverText')}>
-          <PackageList space={null} canChange />
-        </Card>
-      )
-    case 'backups':
-      return <BackupsCard server={server} />
-    case 'languages':
-      return <LanguagesCard />
-    case 'log':
-      return <LogCard />
-  }
-}
-
-function usePreferences() {
-  const { me, setMe } = useAuth()
-  const action = useAction()
-  const change = (patch: Partial<Preferences>) =>
-    void action.run(async () => {
-      const next = await authApi.preferences(patch)
-      if (me) setMe({ ...me, preferences: next } as Me)
-    })
-  return { preferences: me?.preferences, change, action }
-}
-
-function General() {
-  const { t } = useTranslation()
-  const { preferences, change, action } = usePreferences()
-  if (!preferences) return null
-  return (
-    <>
-      <LanguageCard />
-      <Card icon={House} title={t('settings.start.title')} text={t('settings.start.text')}>
-        {/* One row per choice, as nexlore's start page. */}
-        <div className="grid gap-2" role="radiogroup" aria-label={t('settings.startPage')}>
-          {(
-            [
-              ['boards', t('boards.all')],
-              ['last', t('settings.lastBoard')],
-            ] as const
-          ).map(([start, label]) => (
-            <label key={start} className="flex items-center gap-3 rounded-xl border border-ink-700 bg-ink-850 px-4 py-2.5 text-sm text-mist-100">
-              <input type="radio" name="start" checked={preferences.start === start} onChange={() => change({ start })} className="accent-accent-500" />
-              <span className="flex-1">{label}</span>
-            </label>
-          ))}
-        </div>
-        <Feedback problem={action.problem} />
-      </Card>
-      <Card icon={MousePointer2} title={t('settings.board.title')} text={t('settings.board.text')}>
-        <Toggle label={t('settings.snap')} hint={t('settings.snapHint')} checked={preferences.snap} onChange={(snap) => change({ snap })} />
-        <Toggle label={t('settings.toolBack')} hint={t('settings.toolBackHint')} checked={preferences.tool_back} onChange={(tool_back) => change({ tool_back })} />
-        <Feedback problem={action.problem} />
-      </Card>
-    </>
-  )
-}
-
-function LanguageCard() {
-  const { t, i18n } = useTranslation()
-  const { me, setMe } = useAuth()
-  const operator = me?.role === 'operator'
-  const [options, setOptions] = useState<LanguageOption[]>([])
-  useEffect(() => {
-    let alive = true
-    void languageOptions().then((list) => alive && setOptions(list))
-    return () => {
-      alive = false
-    }
-  }, [])
-  return (
-    <Card icon={Globe} title={t('settings.language.title')} text={operator ? t('settings.language.text') : t('settings.language.textMember')}>
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ink-700 bg-ink-850 px-4 py-3 text-sm">
-        <label htmlFor="language" className="font-medium text-mist-100">
-          {t('settings.language.choose')}
-        </label>
-        <select
-          id="language"
-          value={i18n.language}
-          onChange={(e) => {
-            const code = e.target.value
-            void changeLanguage(code)
-            // Kept with the account, so the next browser speaks it too.
-            void authApi.language(code).then(setMe, () => undefined)
-          }}
-          className="rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1.5 text-sm text-mist-100"
-        >
-          {options.map((option) => (
-            <option key={option.code} value={option.code}>
-              {option.name}
-              {option.added ? ` (${t('settings.language.added')})` : ''}
-            </option>
-          ))}
-        </select>
-        {operator && (
-          <button
-            type="button"
-            onClick={() => saveAsFile('nexcanvas-language-template.json', templateFile())}
-            className="ml-auto inline-flex items-center gap-2 rounded-full border border-ink-700 px-3.5 py-1.5 text-sm text-mist-300 hover:bg-ink-800"
-            title={t('settings.language.templateHint')}
-          >
-            <Download className="h-4 w-4" strokeWidth={1.8} /> {t('settings.language.template')}
-          </button>
-        )}
-      </div>
-      {operator && <p className="text-xs text-mist-500">{t('settings.language.templateHint')}</p>}
-    </Card>
-  )
-}
-
-/** Light or dark (kept in this browser, as the switch in the header), and how the board looks. */
-function Looks() {
-  const { t } = useTranslation()
-  const { preferences, change, action } = usePreferences()
-  const [mode, setMode] = useState<Mode>(storedMode())
-  if (!preferences) return null
-  return (
-    <>
-      <Card icon={Palette} title={t('settings.looks.title')} text={t('settings.looks.text')}>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('theme.group')}>
-          {(['dark', 'light', 'system'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={mode === value}
-              onClick={() => {
-                applyMode(value)
-                setMode(value)
-              }}
-              className={
-                'rounded-full border px-4 py-2 text-sm font-medium ' +
-                (mode === value ? 'border-accent-500/60 bg-accent-500/15 text-accent-400' : 'border-ink-700 bg-ink-900 text-mist-500 hover:text-mist-100')
-              }
-            >
-              {t(`theme.${value}`)}
-            </button>
-          ))}
-        </div>
-      </Card>
-      <Card icon={Eye} title={t('settings.looks.board')} text={t('settings.looks.boardText')}>
-        <Toggle label={t('settings.grid')} hint={t('settings.gridHint')} checked={preferences.dots} onChange={(dots) => change({ dots })} />
-        <Feedback problem={action.problem} />
-      </Card>
-    </>
-  )
-}
-
-function Spaces() {
-  const { t } = useTranslation()
-  const boards = useBoards()
-  const [members, setMembers] = useState<Space | null>(null)
-  const [teamsOf, setTeamsOf] = useState<Space | null>(null)
-  const [params, setParams] = useSearchParams()
-  const asked = Number(params.get('packages')) || null
-  const packagesOf = boards.spaces.find((s) => s.id === asked) ?? null
-  const [bin, setBin] = useState<{ id: number; name: string; color: string; deleted_at: string }[]>([])
-  const action = useAction()
-  useEffect(() => {
-    api<{ id: number; name: string; color: string; deleted_at: string }[]>('/api/spaces/bin').then(setBin, () => undefined)
-  }, [])
-  return (
-    <>
-      <Card icon={Box} title={t('settings.spacesMine')} text={t('settings.spacesHint')}>
-        <ul className="divide-y divide-ink-700 rounded-xl border border-ink-700">
-          {boards.spaces.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
-              <span className="min-w-0 flex-1 basis-40 truncate font-medium text-mist-100">{s.name}</span>
-              <span className="text-xs text-mist-500">
-                {t(`roles.${s.role}`)} · {t('boards.count', { count: s.boards })}
-              </span>
-              <span className="hidden -space-x-1.5 sm:flex">
-                {s.members.slice(0, 5).map((m) => (
-                  <Avatar key={m.id} person={m} className="h-6 w-6 text-[11px]" ring />
-                ))}
-                {s.teams.map((grant) => (
-                  <TeamBadge key={`t${grant.id}`} team={grant} className="h-6 w-6 text-[11px] ring-2 ring-ink-950" />
-                ))}
-              </span>
-              {s.role === 'manage' && (
-                <Button small onClick={() => setParams({ tab: 'spaces', packages: String(s.id) }, { replace: true })}>
-                  <Shapes className="h-3.5 w-3.5" strokeWidth={1.8} />
-                  {t('packages.title')}
-                </Button>
-              )}
-              <Button small onClick={() => setMembers(s)}>
-                <Users className="h-3.5 w-3.5" strokeWidth={1.8} />
-                {t('share.manage')}
-              </Button>
-              <Button small onClick={() => setTeamsOf(s)}>
-                <UsersRound className="h-3.5 w-3.5" strokeWidth={1.8} />
-                {t('settings.tabs.teams')}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      {bin.length > 0 && (
-        <Card icon={RotateCcw} title={t('settings.spacesBin')} text={t('settings.spacesBinHint')}>
-          <ul className="divide-y divide-ink-700 rounded-xl border border-ink-700">
-            {bin.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
-                <span className="flex-1 text-mist-200">{s.name}</span>
-                <Button
-                  small
-                  busy={action.busy}
-                  onClick={() =>
-                    void action.run(async () => {
-                      await api(`/api/spaces/${s.id}/restore`, { method: 'POST' })
-                      setBin((list) => list.filter((x) => x.id !== s.id))
-                      await boards.refresh()
-                    })
-                  }
-                >
-                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
-                  {t('files.restore')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <Feedback problem={action.problem} />
-        </Card>
-      )}
-      {members && <MembersDialog space={members} onClose={() => setMembers(null)} />}
-      {teamsOf && <TeamRightsDialog space={teamsOf} onClose={() => setTeamsOf(null)} />}
-      {packagesOf && (
-        <Dialog title={t('packages.spaceTitle', { space: packagesOf.name })} onClose={() => setParams({ tab: 'spaces' }, { replace: true })} wide>
-          <p className="mb-3 text-sm text-mist-500">{t('packages.spaceText')}</p>
-          <PackageList space={packagesOf.id} canChange={packagesOf.role === 'manage'} />
-        </Dialog>
-      )}
-    </>
-  )
+/** The addresses of 0.10.0 outside `/settings`: `/account?tab=…` and `/about` lead to their area. */
+export function FormerAddress({ path }: { path: '/account' | '/about' }) {
+  const { me } = useAuth()
+  const { search } = useLocation()
+  return <Navigate to={formerAddress(path, search, me?.role)} replace />
 }

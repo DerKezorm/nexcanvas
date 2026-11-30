@@ -111,13 +111,13 @@ export function AccountMenu({ withTheme = false }: { withTheme?: boolean } = {})
               ))}
             </select>
           </label>
-          <Link to="/account" onClick={() => setOpen(false)} className={item}>
+          <Link to="/settings/profile" onClick={() => setOpen(false)} className={item}>
             <UserRound className="h-4 w-4" strokeWidth={1.8} /> {t('accountMenu.mine')}
           </Link>
           <Link to="/settings" onClick={() => setOpen(false)} className={item}>
             <Settings className="h-4 w-4" strokeWidth={1.8} /> {t('settings.title')}
           </Link>
-          <Link to="/about" onClick={() => setOpen(false)} className={item}>
+          <Link to="/settings/about" onClick={() => setOpen(false)} className={item}>
             <Info className="h-4 w-4" strokeWidth={1.8} /> {t('about.menu')}
           </Link>
           <button

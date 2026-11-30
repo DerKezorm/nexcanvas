@@ -55,7 +55,7 @@ describe('the box Passkeys (E49)', () => {
     expect(box.querySelector('[data-testid="passkey-add"]')).toBeNull()
     const note = box.querySelector('[data-testid="passkey-needs-address"]')!
     expect(note.textContent).toContain('Passkeys brauchen die öffentliche Adresse mit https.')
-    expect(note.querySelector('a')?.getAttribute('href')).toBe('/settings?tab=server&sub=signin')
+    expect(note.querySelector('a')?.getAttribute('href')).toBe('/settings/sign-in')
     expect(box.textContent).toContain('Laptop')
   })
 

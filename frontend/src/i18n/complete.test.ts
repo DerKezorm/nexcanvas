@@ -2,8 +2,14 @@
 
 import de from './de.json'
 import en from './en.json'
-import whatsNewDe from './whatsnew/de.json'
-import whatsNewEn from './whatsnew/en.json'
+
+/** The texts of "What's new" live on the server since the shared module wasneu (`backend/app/whatsnew/`, frozen per
+ * version); its guard checks their form, these tests nexcanvas' own rules of wording. */
+type Files = { readFileSync: (file: string, encoding: string) => string }
+const fsName = 'node:fs'
+const files = (await import(/* @vite-ignore */ fsName)) as Files
+const whatsNewDe = JSON.parse(files.readFileSync('../backend/app/whatsnew/de.json', 'utf-8')) as Record<string, unknown>
+const whatsNewEn = JSON.parse(files.readFileSync('../backend/app/whatsnew/en.json', 'utf-8')) as Record<string, unknown>
 
 function flat(tree: Record<string, unknown>, prefix = ''): Map<string, string> {
   const out = new Map<string, string>()
@@ -51,7 +57,6 @@ describe('shipped languages', () => {
     const about = [...german].filter(([key]) => key.startsWith('about.'))
     expect(about.filter(([, text]) => /Fassung/.test(text)).map(([key, text]) => `${key}: ${text}`)).toEqual([])
     expect(german.get('about.version')).toBe('Version')
-    expect(german.get('about.updates.current')).toBe('Das ist die neueste Version.')
   })
 })
 
@@ -92,29 +97,6 @@ describe('what is new', () => {
     expect(NAMES_THE_SUITE.test('Linien bleiben mit ihren Formen verbunden.')).toBe(false)
   })
 
-  it('give ways that exist: a tab of the settings or of My account, and under Server one of its parts', () => {
-    // "Einstellungen, Server, Mail" named a part that is not there; the mail card is under Server, Konten.
-    let checked = 0
-    for (const [entries, texts] of [[whatsNewDe, de], [whatsNewEn, en]] as const)
-      for (const [version, entry] of Object.entries(entries as Record<string, { sections: { where: string }[] }>))
-        for (const { where } of entry.sections) {
-          expect(wrongWays(where, texts), `${version}: ${where}`).toEqual([])
-          checked += waysIn(where, texts).length
-        }
-    expect(checked).toBeGreaterThan(10)
-    // The check itself: a part or a tab that is not there is found, under both starts.
-    expect(wrongWays('Einstellungen, Server, Mail', de)).toEqual(['Einstellungen, Server, Mail'])
-    expect(wrongWays('Mein Konto, Gibt es nicht', de)).toEqual(['Mein Konto, Gibt es nicht'])
-    expect(wrongWays('Leiste links; welche Pakete sie zeigt, unter Mein Konto, Formen', de)).toEqual([])
-    expect(wrongWays('My account, Shapes', en)).toEqual([])
-  })
-
-  it('tell the operator where to switch team leads back on in 0.3.0 (the switch is off after the update)', () => {
-    const entry = (whatsNewDe as Record<string, { sections: { where: string }[] }>)['0.3.0']
-    expect(entry.sections.map((section) => section.where)).toContain('Einstellungen, Teams, Schalter „Teamleitungen ändern ihre Teams“')
-    expect(de.teams.leadsSwitch).toBe('Teamleitungen ändern ihre Teams')
-  })
-
   it('know the program version when they see it, and leave the versions of content alone', () => {
     for (const text of ['Fassung 1.4.0 ist da.', 'eine neuere Fassung von nexlore', 'Die erste Fassung von nexcanvas:', 'kommt einmal je Fassung', 'Vor dieser Fassung ging es', 'Alle Fassungen und was sich geändert hat']) {
       expect(PROGRAM_FASSUNG.test(text), text).toBe(true)
@@ -127,30 +109,3 @@ describe('what is new', () => {
 
 /** The directory service named, also in other words ("Verbund" as a word of its own, "suite"). */
 const NAMES_THE_SUITE = /nexsuite|\bverbund\b|\bsuite\b|connected to/i
-
-type Texts = { settings: { title: string; tabs: Record<string, string>; parts: Record<string, string> }; me: { title: string; tabs: Record<string, string> } }
-
-/** Every way in a "where" that starts at the settings or at My account: [start, tab, part]. */
-function waysIn(where: string, texts: Texts): [string, string, string | undefined][] {
-  const starts = [texts.settings.title, texts.me.title]
-  const found: [string, string, string | undefined][] = []
-  for (const clause of where.split(/;|\(/))
-    for (const start of starts) {
-      const at = clause.indexOf(`${start}, `)
-      if (at < 0) continue
-      const [tab, part] = clause.slice(at + start.length + 2).split(',').map((piece) => piece.trim())
-      found.push([start, tab, part])
-    }
-  return found
-}
-
-/** The ways that name a tab (or under Server a part) that is not there. */
-function wrongWays(where: string, texts: Texts): string[] {
-  return waysIn(where, texts)
-    .filter(([start, tab, part]) => {
-      if (start === texts.me.title) return !Object.values(texts.me.tabs).includes(tab)
-      if (!Object.values(texts.settings.tabs).includes(tab)) return true
-      return tab === texts.settings.tabs.server && !!part && !Object.values(texts.settings.parts).includes(part)
-    })
-    .map(([start, tab, part]) => [start, tab, part].filter(Boolean).join(', '))
-}

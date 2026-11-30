@@ -1,0 +1,61 @@
+/**
+ * The cards of the shared key module (schluessel 1.2.0, plan "Einstellungen") with nexcanvas' words: "API-Schlüssel" in
+ * My account › Connections (the tokens of 0.10.0 for `/api/v1`, reading only, limited to spaces or all), "Schnittstellen"
+ * in Server › Connections (the switch "Programmschnittstelle (API) für Mitglieder", 0.10.0's `api_tokens_allowed`),
+ * "API-Schlüssel aller Konten" in Server › Accounts. The routes are the module's under `/api/connections`; nexcanvas'
+ * older ways (`/api/api-tokens`, `/api/admin/api-tokens`) stay for scripts.
+ *
+ * Where MCP docks (phase C): the card "KI-Werkzeuge (MCP)" (`ToolsCard`) after `ApiKeysCard` in `ConnectionKeys`, and
+ * the operator's MCP settings in `Interfaces` (`after={{ mcp: … }}`), once the server names a kind "mcp"
+ * (`services/schluessel_store.CONFIG`).
+ */
+import { useTranslation } from 'react-i18next'
+
+import { api } from '../api/client'
+import { useAuth } from '../state/auth'
+import { AllKeysCard, ApiKeysCard, InterfacesCard, type AdminKey, type AppWords, type KeyRequest } from '../vendor/nexschluessel'
+
+/** nexcanvas' client for the cards (its tab header, its errors with their codes). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const keyRequest: KeyRequest = <T,>(path: string, init: Parameters<KeyRequest>[1] = {}) =>
+  api<T>(path, { method: init.method, query: init.query, body: init.body })
+
+function useWords(): AppWords {
+  const { t } = useTranslation()
+  // One wording for every app (schluessel 1.1.1, M-5): "Alle Bereiche, auch spätere", "Nur diese Bereiche".
+  return { areas: t('tokens.spaces') }
+}
+
+/** My account › Connections, place 5: "API-Schlüssel". */
+export function ConnectionKeys() {
+  const { t, i18n } = useTranslation()
+  const { me } = useAuth()
+  return (
+    <ApiKeysCard
+      request={keyRequest}
+      things={t('settings.things')}
+      thingsDative={t('settings.thingsDative')}
+      words={useWords()}
+      securityHref="/settings/security"
+      operator={me?.role === 'operator'}
+      language={i18n.language}
+    />
+  )
+}
+
+/** Server › Connections: "Schnittstellen". */
+export function Interfaces() {
+  const { i18n } = useTranslation()
+  return <InterfacesCard request={keyRequest} language={i18n.language} />
+}
+
+/** Server › Accounts, place 4: "API-Schlüssel aller Konten". */
+export function AllKeys() {
+  const { t, i18n } = useTranslation()
+  // nexcanvas' own column (E36): how many spaces a key is limited to, never which; "all" for every space.
+  const extra = [{ key: 'spaces', label: t('tokens.spaces'), width: '7rem', cell: (row: AdminKey) => {
+    const count = Number(row.extra?.spaces ?? 0)
+    return <span>{count > 0 ? t('tokens.someSpaces', { count }) : t('tokens.allSpaces')}</span>
+  } }]
+  return <AllKeysCard request={keyRequest} words={useWords()} language={i18n.language} extra={extra} />
+}

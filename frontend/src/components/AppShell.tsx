@@ -10,7 +10,9 @@ import { NewBoardDialog } from './NewBoardDialog'
 import { NewSpaceDialog } from './NewSpaceDialog'
 import { QuickSwitcher } from './QuickSwitcher'
 import { ThemeSwitcher } from './ThemeSwitcher'
-import { WhatsNewBanner } from './WhatsNew'
+import { tabFetch } from '../lib/tabFetch'
+import { useAuth } from '../state/auth'
+import { WhatsNewAfterUpdate } from '../vendor/nexwasneu'
 
 interface Shell {
   newBoard: (space?: number, template?: string) => void
@@ -34,7 +36,8 @@ function navClass(isActive: boolean): string {
 
 /** The frame from nexlore: header with menu, new, search, light/dark and the account; the page below. */
 export function AppShell() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const { refresh } = useAuth()
   const navigate = useNavigate()
   const boards = useBoards()
   const [asking, setAsking] = useState<{ space?: number; template?: string } | null>(null)
@@ -100,7 +103,8 @@ export function AppShell() {
             <AccountMenu />
           </div>
         </header>
-        <WhatsNewBanner />
+        {/* "What's new" after an update, from the shared module wasneu: the texts of the server, read per account. */}
+        <WhatsNewAfterUpdate app="nexcanvas" logo="/logo.svg" fetcher={tabFetch} language={i18n.language} onSeen={() => void refresh()} />
         <div className="flex min-h-0 flex-1">
           <Outlet />
         </div>

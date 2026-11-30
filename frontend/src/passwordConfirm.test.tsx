@@ -171,8 +171,8 @@ describe('password confirmation', () => {
       if (path === '/api/auth/password' && method === 'PUT') return { status: 200, body: {} }
       return undefined
     }
-    const { AccountPage } = await import('./pages/AccountPage')
-    await render(<AuthProvider><Routes><Route path="/account" element={<AccountPage />} /></Routes></AuthProvider>, '/account?tab=security')
+    const { SettingsPage } = await import('./pages/SettingsPage')
+    await render(<AuthProvider><Routes><Route path="/settings/:tab" element={<SettingsPage />} /></Routes></AuthProvider>, '/settings/security')
     // "Change password" in its box opens the dialog with the three fields (the shared kit's ConfirmDialog).
     await act(async () => box.querySelector<HTMLButtonElement>('[data-testid="password-change"]')!.click())
     await settle()

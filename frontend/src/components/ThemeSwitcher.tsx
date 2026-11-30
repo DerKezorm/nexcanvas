@@ -2,11 +2,15 @@ import { Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { authApi } from '../api/client'
 import { applyTheme, storedTheme, type Theme } from '../lib/theme'
+import { useAuth } from '../state/auth'
 
-/** Light/dark, the pill from nexlore. The choice stays in the browser. */
+/** Light/dark, the pill from nexlore. Signed in, the choice is the account's, on every device (E5), as under My account ›
+ * Appearance; without an account it stays in the browser. */
 export function ThemeSwitcher() {
   const { t } = useTranslation()
+  const { me, setMe } = useAuth()
   const [theme, setTheme] = useState<Theme>(storedTheme())
   const modes = [
     { value: 'dark' as const, label: t('theme.dark'), Icon: Moon },
@@ -21,6 +25,7 @@ export function ThemeSwitcher() {
           onClick={() => {
             applyTheme(value)
             setTheme(value)
+            if (me) authApi.theme(value).then(setMe, () => undefined)
           }}
           aria-pressed={theme === value}
           title={label}

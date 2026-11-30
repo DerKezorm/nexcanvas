@@ -140,7 +140,7 @@ function InviteButton() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   return (
-    <Button onClick={() => navigate('/settings?tab=server&sub=accounts')}>
+    <Button onClick={() => navigate('/settings/accounts')}>
       <Mail className="h-4 w-4" /> {t('teams.invite')}
     </Button>
   )

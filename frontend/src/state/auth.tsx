@@ -11,6 +11,7 @@ import { useLocation } from 'react-router-dom'
 
 import { ApiError, authApi, SIGNED_OUT_EVENT, type Me } from '../api/client'
 import i18n, { changeLanguage } from '../i18n'
+import { takeAccountTheme } from '../lib/theme'
 
 type Status = 'loading' | 'setup' | 'signedOut' | 'signedIn'
 
@@ -38,6 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setMe = useCallback((next: Me) => {
     setMeState(next)
+    // Light or dark, the same on every device of the account (konten 1.1.0).
+    takeAccountTheme(next.theme, authApi.adoptTheme)
     setEnded(false)
     setStatus('signedIn')
     // The account's language wins over the browser's.

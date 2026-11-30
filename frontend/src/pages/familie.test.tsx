@@ -367,23 +367,17 @@ describe('letters in circles and team squares in both themes', () => {
 })
 
 describe('the backup list', () => {
-  it('has worded buttons, each naming its backup, and a time without seconds', async () => {
-    const { BackupsCard, useServerSettings } = await import('./settings/ServerCards')
-    function Backups() {
-      return <BackupsCard server={useServerSettings()} />
-    }
+  it('names each entry by its boards and files, as 0.10.0 listed them (module sicherung)', async () => {
+    const { StorageArea } = await import('./settings/StorageArea')
     handler = (_m, path) => {
-      if (path === '/api/settings') return { status: 200, body: { backup_schedule: 'off', backup_keep: 7 } }
-      if (path === '/api/backups') return { status: 200, body: [{ name: 'b1.zip', created: '2026-10-04T20:35:59Z', kind: 'manual', note: '', boards: 3, files: 1, size: 2048, version: '0.2.2' }] }
+      if (path === '/api/server/storage') return { status: 200, body: { app: 'nexcanvas', used: 2048, parts: [{ key: 'media', bytes: 1024, within: '', complete: true }], complete: true, total: 1e9, disk_used: 1e8, free: 9e8, nearly_full: false, where: {}, network: [] } }
+      if (path === '/api/server/storage/backups') return { status: 200, body: { schedule: { every: 'daily', time: '03:00', keep: 7 }, zone: 'UTC', last: null, count: 1, kept: 1, failure: null, running: false, restore_failure: null, restored: null, restore: 'restart', download_password: false, backups: [{ name: 'nexcanvas-2026-10-04-203559.zip', size: 2048, created: '2026-10-04T20:35:59+00:00', kind: 'manual', note: '', version: '0.10.0', uploaded: false, locked: false, readable: true, facts: { boards: 3, files: 1 } }] } }
       return undefined
     }
-    await render(<Backups />)
-    const row = box.querySelector('ul li')!
-    const words = [...row.querySelectorAll('button')].map((b) => b.textContent?.trim())
-    expect(words).toEqual(['Check', 'Download', 'Restore', 'Delete'])
-    for (const b of row.querySelectorAll('button')) expect(b.getAttribute('aria-label')).toMatch(/^\d.*: \w/)
-    expect(row.textContent).not.toMatch(/:\d\d:\d\d/)
-    expect(row.textContent).toContain(moment('2026-10-04T20:35:59Z', 'en'))
+    await render(<StorageArea />)
+    await settle()
+    expect(box.textContent).toContain('3 boards, 1 file')
+    expect(box.textContent).toContain(i18n.t('server.partMedia'))
   })
 })
 
@@ -450,13 +444,13 @@ describe('links into nothing and a person without a space', () => {
 
 describe('limits said in the field', () => {
   it('the display name field knows its limit and keeps what was typed when refused', async () => {
-    const { AccountPage } = await import('./AccountPage')
+    const { AccountTab } = await import('./settings/AccountTab')
     handler = (method, path) => {
       if (path === '/api/me/profile' && method === 'PUT') return { status: 422, body: { detail: { code: 'display_name_too_long', maximum: 80 } } }
       if (path === '/api/auth/methods') return { status: 200, body: { password: true, providers: [] } }
       return undefined
     }
-    await render(<AccountPage />, '/account')
+    await render(<AccountTab part="profile" />, '/settings/profile')
     const label = [...box.querySelectorAll('label')].find((label) => label.textContent?.startsWith('Display name'))!
     const field = (label.querySelector('input') ?? document.getElementById(label.getAttribute('for') ?? '')) as HTMLInputElement
     expect(field.maxLength).toBe(80)
@@ -583,9 +577,10 @@ describe('the ways in fail or do not come: the pages fall back to the password',
 
 describe('a refusal in the settings says the numbers it names (useAction)', () => {
   it('passes the server\'s values to the sentence, not "{{max_mb}}"', async () => {
-    const { FilesCard, useServerSettings } = await import('./settings/ServerCards')
+    const { LimitsCard } = await import('./settings/GeneralCards')
+    const { useServerSettings } = await import('./settings/ServerCards')
     function Files() {
-      return <FilesCard server={useServerSettings()} />
+      return <LimitsCard server={useServerSettings()} />
     }
     handler = (method, path) => {
       if (path === '/api/settings' && method === 'GET') return { status: 200, body: { upload_max_mb: 50, upload_ceiling_mb: 100, strip_location: true } }

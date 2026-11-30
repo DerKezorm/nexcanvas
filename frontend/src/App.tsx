@@ -8,9 +8,7 @@ import { BoardPage } from './pages/BoardPage'
 import { BoardsPage } from './pages/BoardsPage'
 import { FilesPage } from './pages/FilesPage'
 import { PublicPage } from './pages/PublicPage'
-import { AboutPage } from './pages/AboutPage'
-import { AccountPage } from './pages/AccountPage'
-import { SettingsPage } from './pages/SettingsPage'
+import { FormerAddress, SettingsPage } from './pages/SettingsPage'
 import { TemplatesPage } from './pages/TemplatesPage'
 import { useAuth } from './state/auth'
 import { NotFoundPage } from './components/NotFound'
@@ -25,7 +23,7 @@ function SignedIn({ children }: { children: ReactNode }) {
   if (status === 'setup') return <Navigate to="/setup" replace />
   // Ended while open (blocked, signed out everywhere): the sign-in says why (`auth.login.ended`).
   if (status === 'signedOut') return <Navigate to={`/login?${ended ? 'ended=1&' : ''}next=${encodeURIComponent(location.pathname + location.search)}`} replace />
-  if (me?.second_factor_setup_required && location.pathname !== '/account') return <Navigate to="/account?tab=security" replace />
+  if (me?.second_factor_setup_required && location.pathname !== '/settings/security') return <Navigate to="/settings/security" replace />
   return (
     <BoardsProvider>
       <StartAtLast />
@@ -75,8 +73,10 @@ export default function App() {
         <Route path="templates" element={<TemplatesPage />} />
         <Route path="files" element={<FilesPage />} />
         <Route path="settings" element={<SettingsPage />} />
-        <Route path="account" element={<AccountPage />} />
-        <Route path="about" element={<AboutPage />} />
+        <Route path="settings/:tab" element={<SettingsPage />} />
+        {/* The addresses of 0.10.0: "Mein Konto" with its tabs and "Über nexcanvas" are areas of the settings now. */}
+        <Route path="account" element={<FormerAddress path="/account" />} />
+        <Route path="about" element={<FormerAddress path="/about" />} />
         {/* An address no page answers to says so, instead of silently showing the overview. */}
         <Route path="*" element={<NotFoundPage />} />
       </Route>

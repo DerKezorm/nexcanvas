@@ -11,8 +11,7 @@
   "theme": {
     "dark": "Dunkel",
     "light": "Hell",
-    "group": "Hell oder dunkel",
-    "system": "Wie das System"
+    "group": "Hell oder dunkel"
   },
   "search": {
     "button": "Suchen",
@@ -27,7 +26,8 @@
     "more": "Mehr",
     "save": "Speichern",
     "loading": "Lädt …",
-    "done": "Fertig"
+    "done": "Fertig",
+    "retry": "Noch einmal versuchen"
   },
   "accountMenu": {
     "menu": "Konto von {{name}}",
@@ -511,22 +511,7 @@
     "spacesBin": "Bereiche im Papierkorb",
     "spacesBinHint": "Ihre Boards kommen mit zurück. Nach 30 Tagen sind sie endgültig weg.",
     "tabs": {
-      "general": "Allgemein",
-      "looks": "Aussehen",
-      "spaces": "Bereiche",
-      "teams": "Teams",
-      "server": "Server"
-    },
-    "parts": {
-      "accounts": "Konten",
-      "signin": "Anmeldung",
-      "shares": "Öffentliche Seiten",
-      "files": "Dateien",
-      "backups": "Sicherung",
-      "languages": "Sprachen",
-      "log": "Log",
-      "shapes": "Formpakete",
-      "api": "API"
+      "teams": "Teams"
     },
     "start": {
       "title": "Startseite",
@@ -538,57 +523,38 @@
     },
     "toolBackHint": "Aus: Das Werkzeug bleibt gewählt, bis du ein anderes nimmst.",
     "gridHint": "Für Boards ohne eigenen Hintergrund. Den eigenen wählst du im Menü … eines Boards.",
-    "language": {
-      "title": "Sprache",
-      "text": "Englisch und Deutsch bringt nexcanvas mit. Weitere lädst du unter Server, Sprachen hoch; was einer Datei fehlt, erscheint auf Englisch.",
-      "textMember": "Englisch und Deutsch bringt nexcanvas mit; weitere Sprachen kann der Betreiber ergänzen.",
-      "choose": "Sprache der Oberfläche",
-      "added": "vom Betreiber ergänzt",
-      "template": "Vorlage herunterladen",
-      "templateHint": "Die englischen Texte als Datei zum Übersetzen. Unter Server, Sprachen mit einem Code wie es oder pt-BR hochladen."
-    },
     "looks": {
-      "title": "Hell oder dunkel",
-      "text": "Gilt in diesem Browser, wie der Schalter oben rechts.",
       "board": "Das Board",
       "boardText": "Wie die Fläche hinter deinen Boards aussieht."
     },
     "spacesMine": "Deine Bereiche",
-    "things": "Boards"
+    "things": "Boards",
+    "thingsDative": "Boards",
+    "areas": {
+      "spaces": {
+        "title": "Bereiche",
+        "text": "Deine Bereiche mit ihren Mitgliedern, Teams und Formpaketen, und was im Papierkorb liegt."
+      },
+      "teams": {
+        "title": "Teams",
+        "text": "Gruppen von Konten, die zusammen Rechte in Bereichen bekommen."
+      },
+      "shapes": {
+        "title": "Formen",
+        "text": "Welche Formpakete deine Formenleiste zeigt."
+      },
+      "server-shapes": {
+        "title": "Formen für alle",
+        "text": "Formpakete, die jedes Konto auf diesem Server in der Formenleiste findet."
+      }
+    }
   },
   "server": {
-    "proxyUnknown": "Anfragen kommen über einen Proxy, aber NEXCANVAS_TRUSTED_PROXIES ist nicht gesetzt. Dann sieht nexcanvas alle als einen Absender: Wer oft falsch rät, bremst jeden aus, der sich in einem hier noch nie benutzten Browser anmeldet. Trag die Adresse des Proxys in NEXCANVAS_TRUSTED_PROXIES ein. Steht kein Proxy davor, kannst du das ignorieren.",
     "member": "Mitglied",
     "public": "Öffentliche Seiten",
-    "publicHint": "Ab Werk aus. Wenn an, dürfen Verwalter eines Bereichs ein Board als Leseseite veröffentlichen.",
     "publicAllowed": "Öffentliche Seiten erlauben",
-    "backups": "Sicherung",
-    "backupsHint": "Boards, Fotos, Dateien und Datenbank in einem Archiv. Wiederherstellen zeigt zuerst einen Probelauf.",
-    "schedule": "Automatisch",
-    "off": "aus",
-    "daily": "jede Nacht",
-    "weekly": "jede Woche",
-    "keep": "Behalten",
-    "backupNow": "Jetzt sichern",
     "restore": "Wiederherstellen",
-    "uploadBackup": "Sicherung hochladen",
-    "uploaded": "hochgeladen",
-    "uploadedHint": "Hochgeladen. Sie steht jetzt in der Liste: erst prüfen, dann wiederherstellen.",
-    "download": "Herunterladen",
-    "languages": "Sprachen",
-    "languagesHint": "Deutsch und Englisch sind eingebaut. Weitere als JSON-Datei hinzufügen, fehlende Texte fallen auf Englisch zurück.",
-    "builtIn": "eingebaut",
-    "template": "Vorlage herunterladen",
     "upload": "Sprache hochladen",
-    "log": "Log",
-    "logHint": "Vier Stufen. Die beiden tiefen schalten sich nach einer Stunde selbst ab. Nie Inhalte von Boards, Passwörter oder Schlüssel.",
-    "level": "Stufe",
-    "levels": {
-      "quiet": "Ruhig",
-      "normal": "Normal",
-      "detailed": "Ausführlich (1 Stunde)",
-      "trace": "Alles (1 Stunde)"
-    },
     "uploadMax": "Größte Datei (MB)",
     "uploadCeiling": "Höchstens {{mb}} MB (NEXCANVAS_UPLOAD_MAX_MB).",
     "stripLocation": "Ort und Gerät aus Fotos entfernen",
@@ -597,53 +563,7 @@
     "mailHint": "Über ihn verschickt nexcanvas Einladungen, Links für ein neues Passwort und zum Bestätigen einer Adresse und Hinweise zu deinem Konto, etwa bei einer neuen Anmeldung. Ohne Server reicht der Link zum Kopieren.",
     "inSpaces_one": "in einem Bereich",
     "inSpaces_other": "in {{count}} Bereichen",
-    "confirm": {
-      "backup_restore": {
-        "title": "Diese Sicherung wiederherstellen?",
-        "text": "Der jetzige Stand wird vorher gesichert. nexcanvas startet neu, alle melden sich neu an.",
-        "button": "Wiederherstellen"
-      },
-      "backup_download": {
-        "title": "Diese Sicherung herunterladen?",
-        "text": "Sie enthält jedes Board, jedes Foto und jedes Konto. Sie ist nicht verschlüsselt.",
-        "button": "Herunterladen"
-      },
-      "backup_delete": {
-        "title": "Diese Sicherung löschen?",
-        "text": "Sie lässt sich nicht zurückholen.",
-        "button": "Löschen"
-      },
-      "backup_upload": {
-        "title": "Sicherung hochladen?",
-        "text": "Die Datei kommt in die Liste der Sicherungen. Wiederhergestellt wird erst, wenn du es dort bestätigst.",
-        "button": "Hochladen"
-      }
-    },
-    "backupMade": "Sicherung erstellt.",
-    "noBackups": "Noch keine Sicherungen.",
-    "kinds": {
-      "manual": "von Hand",
-      "scheduled": "geplant",
-      "update": "vor einer Änderung"
-    },
     "backupContent": "{{boards}}, {{files}}",
-    "check": "Prüfen",
-    "checkOk": "Vollständig: {{boards}}, {{files}}. Wiederherstellen würde {{add}} hinzufügen und {{remove}} entfernen.",
-    "checkBad": "Beschädigt: Diese Sicherung lässt sich nicht wiederherstellen.",
-    "deleteBackup": "Löschen",
-    "restarting": "nexcanvas startet mit der Sicherung neu. Die Seite lädt gleich neu.",
-    "texts_one": "ein Text",
-    "texts_other": "{{count}} Texte",
-    "remove": "Entfernen",
-    "languageCode": "Sprachcode",
-    "languageAdded": "Sprache hinzugefügt. Sie erscheint nach dem Neuladen im Kontomenü.",
-    "allLevels": "Alle Stufen",
-    "logSearch": "Enthält …",
-    "refresh": "Aktualisieren",
-    "logEmpty": "Nichts im Log.",
-    "logClear": "Log leeren",
-    "logClearText": "Jede Zeile geht. Neue kommen wie bisher.",
-    "logUntil": "Um {{time}} zurück auf normal.",
     "allSpaces": {
       "title": "Alle Bereiche",
       "text": "Jeder Bereich mit seinen Verwaltern. Als Betreiber siehst und verwaltest du jeden Bereich. Änderst du Rechte in einem Bereich, in dem du selbst nicht eingetragen bist, erfahren es die Mitglieder.",
@@ -658,33 +578,18 @@
     "publicAllowedHint": "Verwalter eines Bereichs dürfen dann ein Board als Leseseite veröffentlichen. Abgeschaltet antwortet jeder Link, als hätte es ihn nie gegeben.",
     "files": "Dateien",
     "filesHint": "Fotos und Dateien auf Boards: wie groß sie sein dürfen und was beim Hochladen herausfällt.",
-    "detail": "Ausführlichkeit",
-    "apiTokens": {
-      "title": "API-Token",
-      "text": "Konten verbinden nexcanvas mit Programmen wie nexdeck oder n8n. Ein Token liest nur und nie mehr als sein Konto. Ab Werk aus.",
-      "allow": "Konten dürfen API-Token anlegen",
-      "allowHint": "Jedes Konto legt eigene Token unter Mein Konto, Verbindungen an.",
-      "account": "Konto",
-      "token": "Token",
-      "spaces": "Bereiche",
-      "used": "Zuletzt benutzt",
-      "allSpaces": "alle",
-      "someSpaces_one": "{{count}} Bereich",
-      "someSpaces_other": "{{count}} Bereiche",
-      "blocked": "gesperrt",
-      "block": "Sperren",
-      "blockNamed": "Token {{name}} von {{account}} sperren",
-      "blockTitle": "Token „{{name}}“ von {{account}} sperren?",
-      "blockText": "Das Token antwortet danach wie keines, für immer. Das Konto sieht es als „vom Betreiber gesperrt“ und kann ein neues anlegen, solange API-Token eingeschaltet sind.",
-      "offHint": "Schaltest du API-Token ab, antwortet jedes Token mit 401. Die Token bleiben stehen und gehen wieder, wenn du einschaltest."
-    },
     "countBoards_one": "{{count}} Board",
     "countBoards_other": "{{count}} Boards",
     "countFiles_one": "{{count}} Datei",
     "countFiles_other": "{{count}} Dateien",
     "inSpaces_zero": "in keinem Bereich",
     "everySpace": "sieht und verwaltet alle Bereiche",
-    "forAccount": "{{name}}: {{action}}"
+    "limits": "Grenzen",
+    "features": "Funktionen für alle Konten",
+    "featuresHint": "Was jedes Konto auf diesem Server nutzen darf.",
+    "backupHolds": "Eine Sicherung enthält die Datenbank mit allen Boards, auch den gerade offenen, mit Bereichen, Konten und Einstellungen, dazu die Fotos und Dateien der Boards und den Schlüssel des Servers.",
+    "partMedia": "Fotos und Dateien",
+    "restoreChanges": "Wiederherstellen würde {{add}} hinzufügen, {{change}} ändern und {{remove}} entfernen."
   },
   "errors": {
     "avatar_not_a_picture": "Das ist kein Bild, das nexcanvas annimmt (JPEG, PNG, WebP, GIF, HEIC oder AVIF).",
@@ -935,42 +840,12 @@
     "bottom": "Unten ausrichten",
     "spreadY": "Senkrecht gleichmäßig verteilen"
   },
-  "whatsNew": {
-    "title": "Neu in nexcanvas {{version}}",
-    "banner": "nexcanvas {{version}} ist da.",
-    "show": "Was ist neu?",
-    "putAway": "Wegklicken",
-    "where": "Wo:",
-    "done": "Verstanden"
-  },
   "about": {
     "menu": "Über nexcanvas",
     "subtitle": "Ein Whiteboard für den eigenen Server, live gemeinsam.",
     "version": "Version",
-    "whatsNew": "Was ist neu",
-    "newer": "Version {{version}} ist erschienen",
-    "licence": "Lizenz",
-    "source": "Quelltext",
     "releases": "Veröffentlichungen",
-    "releasesLink": "Alle Versionen und was sich geändert hat",
-    "project": "Projektseite",
-    "report": "Einen Fehler gefunden?",
-    "reportLink": "Auf GitHub melden",
-    "builtWith": "Gebaut mit",
-    "updates": {
-      "title": "Aktualisierungen",
-      "text": "Ob es eine neuere Version von nexcanvas gibt.",
-      "daily": "Einmal am Tag nachsehen",
-      "dailyHint": "Fragt GitHub nach der neuesten Veröffentlichung. Aus: nur, wenn du den Knopf drückst.",
-      "now": "Jetzt nachsehen",
-      "current": "Das ist die neueste Version.",
-      "none": "Noch keine Veröffentlichung gefunden.",
-      "notYet": "Noch nicht nachgesehen.",
-      "off": "Das tägliche Nachsehen ist aus.",
-      "toRelease": "Was neu ist",
-      "checkedAt": "zuletzt nachgesehen {{when}}",
-      "whatGoesOut": "Hinaus geht nur die Frage: eine Anfrage an api.github.com nach der neuesten Veröffentlichung von nexcanvas, ohne Namen, Boards oder Einstellungen. Es ist der einzige Ruf, den nexcanvas von sich aus macht."
-    }
+    "project": "Projektseite"
   },
   "notices": {
     "invite": "{{actor}} lädt dich in „{{space}}“ ein ({{role}})",
@@ -1093,12 +968,6 @@
   },
   "me": {
     "title": "Mein Konto",
-    "tabs": {
-      "profile": "Profil",
-      "security": "Sicherheit",
-      "shapes": "Formen",
-      "connections": "Verbindungen"
-    },
     "profile": {
       "saved": "Profil gespeichert."
     },
@@ -1162,47 +1031,6 @@
     "intoNone": "Keinen, nur zu nexcanvas",
     "intoRole": "mit Recht",
     "intoSpace": "in „{{space}}“ ({{role}})"
-  },
-  "apiTokens": {
-    "title": "API-Token",
-    "text": "Für Programme wie nexdeck oder n8n. Ein Token liest, was du lesen darfst, beschränkt auf seine Bereiche: Boards, Zahlen fürs Dashboard und ein kleines Bild je Board. Ändern kann ein Token nichts.",
-    "none": "Noch keine Token.",
-    "new": "Neues Token",
-    "name": "Name, damit du es wiedererkennst",
-    "where": "Bereiche",
-    "lifetime": "Läuft ab",
-    "lifetimeDays": {
-      "30": "in 30 Tagen",
-      "90": "in 90 Tagen",
-      "365": "in einem Jahr"
-    },
-    "lifetimeNever": "nie",
-    "make": "Anlegen",
-    "shownOnce": "Token „{{name}}“ angelegt. Es steht nur jetzt hier. Kopier es in dein Programm; nexcanvas speichert nur eine Prüfsumme.",
-    "header": "Als Kopfzeile in nexdeck oder n8n (HTTP Request, Header Auth)",
-    "tryIt": "Zum Ausprobieren",
-    "never": "läuft nie ab",
-    "runsOut": "läuft am {{day}} ab",
-    "ranOut": "abgelaufen am {{day}}",
-    "blocked": "vom Betreiber gesperrt",
-    "delete": "Löschen",
-    "deleteNamed": "Token {{name}} löschen",
-    "off": "Der Betreiber hat API-Token nicht eingeschaltet. Frag ihn, wenn du nexcanvas mit n8n oder nexdeck verbinden willst.",
-    "offOperator": "Einschalten unter Einstellungen, Server, API.",
-    "whatItDoes": "Was die API kann",
-    "whatItDoesText": "Jede Anfrage trägt das Token in der Kopfzeile Authorization: Bearer, die Antworten sind JSON, das Bild eines Boards ist SVG. Alles Weitere steht in docs/api.md.",
-    "readOnly": "Ein Token liest nur. Ändern, Löschen und Teilen gehen nie über ein Token.",
-    "copyNamed": "Kopieren: {{what}}",
-    "done": "Verstanden",
-    "spacesAll": "alle Bereiche",
-    "spacesNone": "kein Bereich mehr",
-    "used": "zuletzt {{when}}",
-    "unused": "nie benutzt",
-    "allSpaces": "Alle Bereiche, die ich lesen darf, auch spätere",
-    "someSpaces": "Nur diese",
-    "offForOperator": "API-Token sind ausgeschaltet.",
-    "waitsForSecondFactor": "Wirkt erst, wenn du einen zweiten Faktor einrichtest.",
-    "setUpSecondFactor": "Jetzt einrichten"
   },
   "teams": {
     "text": "Wer zusammenarbeitet. Getrennt von den Bereichen: Ein Bereich regelt, wer was sieht. Gibt ein Bereich einem Team ein Recht, hat es jedes Mitglied.",
@@ -1270,5 +1098,11 @@
     "peek": "Hineinschauen",
     "peeking": "Nur auf diesem Bildschirm offen",
     "closePeek": "Zudecken"
+  },
+  "tokens": {
+    "spaces": "Bereiche",
+    "someSpaces_one": "ein Bereich",
+    "someSpaces_other": "{{count}} Bereiche",
+    "allSpaces": "alle"
   }
 }

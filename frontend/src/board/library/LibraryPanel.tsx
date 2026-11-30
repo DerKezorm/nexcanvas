@@ -196,10 +196,10 @@ export function LibraryPanel({
       <div className="border-t border-ink-700 px-1 pt-2 text-xs">
         <p className="text-mist-500">{t('library.hint')}</p>
         <div className="mt-1 flex flex-wrap gap-x-3">
-          <Link to="/account?tab=shapes" className="text-accent-400 hover:underline">
+          <Link to="/settings/shapes" className="text-accent-400 hover:underline">
             {t('library.choose')}
           </Link>
-          <Link to={space ? `/settings?tab=spaces&packages=${space}` : '/settings?tab=spaces'} className="text-accent-400 hover:underline">
+          <Link to={space ? `/settings/spaces?packages=${space}` : '/settings/spaces'} className="text-accent-400 hover:underline">
             {t('library.manage')}
           </Link>
         </div>
