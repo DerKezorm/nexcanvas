@@ -276,7 +276,7 @@ def test_add_note_reaches_an_open_board_at_once_and_keeps_what_was_typed(client:
         assert {"note0001", "typed001", made["id"]} <= set(items)
     with SessionLocal() as db:
         board = db.get(Board, board_id)
-        assert board is not None and board.updated_by == "tester"
+        assert board is not None and board.updated_by == "tester" and board.updated_by_id == operator.id
         stored = boards.snapshot_of(boards.load(db, board))
     texts = {item["id"]: item.get("text") for item in stored["items"]}
     assert texts[made["id"]] == "Erste Zeile\nZweite" and "typed001" in texts

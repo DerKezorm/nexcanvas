@@ -196,14 +196,15 @@ def _picture(db: Session, board: Board) -> dict[str, Any]:
 # --- Shapes of the answers --------------------------------------------------------------------------------------------
 
 
-def _summary(board: Board, spaces: dict[int, str], role: str | None = None) -> dict[str, Any]:
+def _summary(db: Session, board: Board, spaces: dict[int, str], role: str | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {
         "id": board.id,
         "title": board.title,
         "space_id": board.space_id,
         "space": spaces.get(board.space_id, ""),
         "updated_at": board.updated_at.isoformat(),
-        "updated_by": board.updated_by,
+        # The name of now of whoever changed it last (bound to the account since the module pass).
+        "updated_by": boards.updated_by_now(db, board),
         "items": board.item_count,
     }
     if role is not None:
@@ -349,7 +350,7 @@ def list_boards(db: Session, account: Account, space_id: int | None = None, quer
         if len(found) == count:
             more = True
             break
-        found.append(_summary(board, names))
+        found.append(_summary(db, board, names))
     return {"boards": found, "more": more}
 
 
@@ -382,7 +383,7 @@ def read_board(db: Session, account: Account, board_id: str, limit: int | None =
         "space": space.name if space is not None else "",
         "role": role,
         "updated_at": board.updated_at.isoformat(),
-        "updated_by": board.updated_by,
+        "updated_by": boards.updated_by_now(db, board),
         "total_items": len(items),
         "offset": start,
         "items": [_item_view(item, frames, media, covered) for item in page],
@@ -452,7 +453,7 @@ def search_boards(db: Session, account: Account, query: str, space_id: int | Non
             if len(hits) == HITS_PER_BOARD:
                 break
         title = _fold(board.title)
-        found.append({**_summary(board, names), "title_match": any(word in title for word in words),
+        found.append({**_summary(db, board, names), "title_match": any(word in title for word in words),
                       "hits": hits})
     return {"boards": found, "more": len(ordered) > count}
 
@@ -578,7 +579,8 @@ async def add_note(db: Session, account: Account, board_id: str, text: str, kind
         rich.put(doc.get("texts", type=Map), item_id, words, None)
     if len(doc.get_update()) > boards.MAX_STATE:
         raise Refused("This board is too large.")
-    await live.push(board.id, doc.get_update(before), account.name)
+    # The history names the account by its id (its name of now), as for a change in the browser.
+    await live.push(board.id, doc.get_update(before), account.name, account.id)
     logger.info("Note added by a program board=%s item=%s kind=%s by=%s", board.id, item_id, kind, account.name)
     out = {"board_id": board.id, "id": item_id, "kind": kind, "x": at[0], "y": at[1], "w": size[0], "h": size[1]}
     if kind == "note":
@@ -616,7 +618,7 @@ def create_board(db: Session, account: Account, space_id: int, title: str,
         raise Refused(exc.text) from exc
     db.add(Visit(account_id=account.id, board_id=board.id, opened_at=utcnow()))
     db.commit()
-    return _summary(board, {space.id: space.name}, rights.role_in(db, account, space.id))
+    return _summary(db, board, {space.id: space.name}, rights.role_in(db, account, space.id))
 
 
 def rename_board(db: Session, account: Account, board_id: str, title: str) -> dict[str, Any]:
@@ -631,7 +633,7 @@ def rename_board(db: Session, account: Account, board_id: str, title: str) -> di
     board.words = boards.words_of(board.title, board.snapshot or {})
     db.commit()
     space = db.get(Space, board.space_id)
-    return _summary(board, {board.space_id: space.name if space is not None else ""})
+    return _summary(db, board, {board.space_id: space.name if space is not None else ""})
 
 
 async def trash_board(db: Session, account: Account, board_id: str) -> dict[str, Any]:
