@@ -129,6 +129,9 @@ def client_ip(request: Request) -> str:
 SETUP_ONLY_PATHS = {
     "/api/auth/me", "/api/auth/logout", "/api/auth/totp/begin", "/api/auth/totp/setup", "/api/auth/totp/confirm",
 }
+#: And below these: the own API keys (plan E33, module schluessel). Making one stays possible; it rests until the
+#: second factor is there (``apitokens.authenticate``), and the card says so (``keys_wait``).
+SETUP_ONLY_PREFIXES = ("/api/connections/keys",)
 
 
 def require_account(request: Request) -> AccountRow:
@@ -142,7 +145,11 @@ def require_account(request: Request) -> AccountRow:
                 # An open window hears why it is out (blocked or deleted by the operator), not only "sign in".
                 raise error("account_blocked", "This account is blocked. Ask the operator to unblock it.", 401)
             raise error("sign_in_required", "Sign in first.", 401)
-        if request.url.path not in SETUP_ONLY_PATHS and totp.setup_required(db, account):
+        path = request.url.path
+        reachable = path in SETUP_ONLY_PATHS or any(
+            path == prefix or path.startswith(prefix + "/") for prefix in SETUP_ONLY_PREFIXES
+        )
+        if not reachable and totp.setup_required(db, account):
             raise error("second_factor_setup_required", "Set up your second factor first.", 403)
         db.expunge(account)
     logs.set_actor(account.name)

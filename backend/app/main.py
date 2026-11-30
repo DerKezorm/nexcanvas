@@ -28,6 +28,7 @@ from .routers import (
     apitokens,
     auth,
     boards,
+    connections,
     health,
     media,
     members,
@@ -71,7 +72,7 @@ LOCALES_OPERATION_IDS = {
 ROUTERS = [
     health, about, logs_router, auth, accounts, resets, passkeys, totp_router, oidc, members,
     settings_router, server_signin, server_mail, backups_router, avatars_router, spaces, directory_router, boards,
-    media, shares, shapes, templates, apitokens, v1_router,
+    media, shares, shapes, templates, apitokens, connections, v1_router,
 ]
 
 
