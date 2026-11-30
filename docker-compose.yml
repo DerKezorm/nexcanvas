@@ -36,7 +36,7 @@ services:
 
       # The code the first account needs. Without it nexcanvas makes one at every start until it is set up and
       # writes it to the log: docker logs nexcanvas
-      # NEXCANVAS_SETUP_TOKEN: choose-a-long-one
+      # NEXCANVAS_SETUP_TOKEN: choose-a-long-one (16 characters or more)
 
       # The largest photo or file in megabytes (the operator can lower it in the settings).
       # NEXCANVAS_UPLOAD_MAX_MB: 50

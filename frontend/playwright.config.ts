@@ -61,7 +61,7 @@ export default defineConfig({
         // Never GitHub from a test: port 9 refuses at once.
         NEXCANVAS_UPDATE_URL: 'http://127.0.0.1:9/releases/latest',
         // The code the first account brings; global-setup.ts sends it.
-        NEXCANVAS_SETUP_TOKEN: 'e2e-setup-code',
+        NEXCANVAS_SETUP_TOKEN: 'e2e-setup-code-of-the-run',
       },
     },
     // A stand-in sign-in provider (nexoidc.spec.ts): signs in at once whoever POST /oidc/next named.

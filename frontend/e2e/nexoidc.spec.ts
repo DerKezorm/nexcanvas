@@ -1,3 +1,4 @@
+// Vorlage nexoidc 1.2.0
 /**
  * The oidc tests of the end-to-end run (copied once from the shared sign-in module, then nexcanvas' file).
  *
@@ -45,14 +46,14 @@ test('sign-in through the provider button ends in a session', async ({ page, bro
   expect(invite.ok(), await invite.text()).toBe(true)
   const token = new URL((await invite.json()).link).pathname.split('/').pop()!
   const outside = await request.newContext({ baseURL })
-  const joined = await outside.post(`/api/invite/${token}`, { data: { name: 'ossie', password: PASSWORD }, headers: TAB })
+  const joined = await outside.post(`/api/invite/${token}`, { data: { display_name: 'Ossie', name: 'ossie', email: 'ossie@example.com', password: PASSWORD }, headers: TAB })
   expect(joined.ok(), await joined.text()).toBe(true)
   await outside.dispose()
   await fetch(`${ISSUER}/next`, { method: 'POST', body: JSON.stringify({ sub: 'ossie-33', preferred_username: 'someone-else' }) })
   const own = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   const ossie = await own.newPage()
   await ossie.goto('/login')
-  await ossie.getByLabel('Sign-in name').fill('ossie')
+  await ossie.getByLabel('Username or email').fill('ossie@example.com')
   await ossie.getByLabel('Password').fill(PASSWORD)
   await ossie.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(ossie).not.toHaveURL(/\/login/)
@@ -60,8 +61,11 @@ test('sign-in through the provider button ends in a session', async ({ page, bro
   const row = ossie.getByTestId('my-providers').locator('li').filter({ hasText: 'Stand-in 33' })
   await expect(row).toContainText('Not linked')
   await row.getByRole('button', { name: 'Link' }).click()
-  await row.getByLabel('Password').fill(PASSWORD)
-  await row.getByRole('button', { name: 'Link' }).click()
+  // The password is asked in a dialog of the shared kit (bauplaene/ui), as in nexmail.
+  const asking = ossie.getByRole('dialog')
+  await asking.getByLabel('Password').fill(PASSWORD)
+  await asking.getByRole('button', { name: 'Link' }).click()
+  // The provider answers at /account; the page shows Security, where the providers are.
   await expect(ossie).toHaveURL(/\/account\?linked=standin33/)
   // The provider by the name on its button, not by the short name in the address.
   await expect(ossie.getByText('Your account is linked to Stand-in 33.')).toBeVisible()
@@ -95,7 +99,7 @@ test('add, edit and remove a provider; the authentik card lists its steps', asyn
   const problems = collectProblems(page)
   await removeEntry(page, 'stand-in')
   await page.goto('/settings?tab=server&sub=signin')
-  await expect(page.getByRole('heading', { name: 'Sign-in', exact: true })).toBeVisible()
+  await expect(page.locator('#sign-in').getByRole('heading', { name: 'Sign-in', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Sign-in providers' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'authentik in one step' })).toBeVisible()
   await page.getByRole('button', { name: 'Add a provider' }).click()

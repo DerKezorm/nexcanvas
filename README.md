@@ -88,7 +88,9 @@ your own: save a board as a template, with its content or only the skeleton.*
   with a click. Boards and spaces go to the trash for 30 days.
 - **On the phone.** All tools with the finger: the tools sit at the bottom, one finger moves the board, two zoom,
   a long press opens the menu, a double tap starts a text.
-- **Around it, as in nexlore.** Accounts by invitation, second factor with recovery codes, sign-in through any
+- **Around it, as in every nex app.** Accounts by invitation, sign-in with username or mail address, a new password
+  by mail, second factor with recovery codes, passkeys, the own browser sessions at a glance, profile pictures, a
+  mail at a sign-in from a new browser, sign-in through any
   number of OpenID Connect providers (authentik, Microsoft Entra ID, Keycloak, Authelia, Pocket ID), each with a
   button on the sign-in page, authentik set up in one step or by a blueprint, a log in four levels, German and
   English plus languages the operator adds as JSON files, mails in the language of whoever receives them, backups of
@@ -146,8 +148,8 @@ nexcanvas is made to be reachable from outside, for yourself on the road or for 
    `NEXCANVAS_COOKIE_SECURE: "on"`. `NEXCANVAS_TRUSTED_PROXIES` also makes nexcanvas believe the proxy's
    `X-Forwarded-Proto` (the rightmost value of the header): without it the sign-in setup (the authentik button) sees
    the address as `http://` and warns that the redirect address would not match; that warning points here.
-4. **A second factor**: set up your own under My account, Security. Or sign in through an OpenID Connect provider
-   (Settings, Server, Sign-in); accounts are linked only by the provider's identity, never by a mail address.
+4. **A second factor or a passkey**: set up your own under My account, Security. Or sign in through an OpenID
+   Connect provider (Settings, Server, Sign-in); accounts are linked only by the provider's identity, never by a mail address.
 5. **Leave the switches closed you do not need**: public pages and API tokens are off until you open them.
 6. **Optionally keep the operator's settings at home**: `NEXCANVAS_OPERATOR_NETWORKS: "192.168.0.0/16"` refuses them
    from anywhere else (behind a proxy only together with `NEXCANVAS_TRUSTED_PROXIES`).
@@ -184,7 +186,7 @@ With an image: `docker compose pull && docker compose up -d`. Built from source:
 | `NEXCANVAS_SECRET_KEY` | created on first start | Protects server-side secrets; when set, it wins over `secret.key` |
 | `NEXCANVAS_PUBLIC_URL` | from the request | The address people use to reach nexcanvas, for invitation links, public pages and the redirect addresses of the sign-in providers. The setting in the interface wins when set |
 | `NEXCANVAS_TRUSTED_PROXIES` | none | Addresses or networks of reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed, comma separated |
-| `NEXCANVAS_SETUP_TOKEN` | made at start | The code the first account needs |
+| `NEXCANVAS_SETUP_TOKEN` | made at start | The code the first account needs; at least 16 characters, a shorter one is ignored and a code is made at start (in the log) |
 | `NEXCANVAS_OPERATOR_NETWORKS` | none | Networks the operator's settings may be changed from, comma separated |
 | `NEXCANVAS_UPLOAD_MAX_MB` | `50` | The largest photo or file; the operator can lower it in the settings |
 | `NEXCANVAS_SESSION_DAYS` | `30` | A browser session ends after this many days |
@@ -209,11 +211,11 @@ The routes are in [docs/api.md](docs/api.md).
 
 ## Security in short
 
-- Passwords are hashed with Argon2id; failed sign-ins lock an account for a while (its API tokens keep working), and
-  a brake per name and per sender across all names slows guessing on top. A browser that signed in as a name before
-  is counted on its own for that name (until a new password, a block or signing out everywhere): somebody guessing
-  from the same address, that very name included, does not hold it, while its own wrong passwords still slow it
-  down. With a second factor, the password alone opens nothing.
+- Passwords are hashed with Argon2id. A brake per account and per sender slows guessing: after a few free tries
+  every wrong password waits, and ten in a row lock the account for 15 minutes (its API tokens keep working). A
+  browser that signed in as an account before is counted on its own for it (until a new password, a block or
+  signing out everywhere): somebody guessing from the same address does not hold it. With a second factor or a
+  passkey, the password alone opens nothing.
 - Pictures of more than 50 million pixels are refused before they are decoded.
 - Every changing request needs the header `X-Nexcanvas-Client`, which a page on another site cannot send; the live
   connection checks where it comes from and checks the rights of each connection again every 30 seconds, so a
