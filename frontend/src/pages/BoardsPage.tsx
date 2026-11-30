@@ -18,7 +18,8 @@ import { MembersDialog } from '../components/MembersDialog'
 import { NewSpaceDialog } from '../components/NewSpaceDialog'
 import { Popover } from '../components/Popover'
 import { Sidebar } from '../components/Sidebar'
-import { Confirm } from './settings/ui'
+import { ConfirmDialog } from '../vendor/nexui'
+import { troubleText, useAction } from './settings/actions'
 import { ago } from '../lib/time'
 
 type Sort = 'updated' | 'title' | 'created'
@@ -33,6 +34,7 @@ export function BoardsPage() {
   const space = spaceId ? boards.space(spaceId) : undefined
   const [editing, setEditing] = useState(false)
   const [trashing, setTrashing] = useState(false)
+  const trash = useAction()
   const navigate = useNavigate()
   const [sort, setSort] = useState<Sort>('updated')
   const [members, setMembers] = useState(false)
@@ -150,18 +152,26 @@ export function BoardsPage() {
       </main>
       {members && space && <MembersDialog space={space} onClose={() => setMembers(false)} />}
       {trashing && space && (
-        <Confirm
+        <ConfirmDialog
           title={t('space.trashTitle', { name: space.name })}
           text={t('space.trashText')}
-          confirm={t('space.trash')}
-          danger
-          onCancel={() => setTrashing(false)}
-          onConfirm={async () => {
-            await spacesApi.trash(space.id)
+          confirm={{ label: t('space.trash'), kind: 'danger', icon: 'Trash2' }}
+          cancel={t('common.cancel')}
+          closeLabel={t('common.close')}
+          busy={trash.busy}
+          error={troubleText(trash.problem) || undefined}
+          onCancel={() => {
             setTrashing(false)
-            await boards.refresh()
-            navigate('/')
+            trash.clear()
           }}
+          onConfirm={() =>
+            void trash.run(async () => {
+              await spacesApi.trash(space.id)
+              setTrashing(false)
+              await boards.refresh()
+              navigate('/')
+            })
+          }
         />
       )}
       {editing && space && (

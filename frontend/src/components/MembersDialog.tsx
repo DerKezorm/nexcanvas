@@ -6,10 +6,10 @@ import { api, ApiError, spacesApi, type Invite, type Role } from '../api/client'
 import type { Space } from '../board/store'
 import { useBoards } from '../board/store'
 import { errorText } from '../lib/errors'
-import { Button, CopyLink, Input, Select } from '../pages/settings/ui'
 import { useAuth } from '../state/auth'
+import { Box, Button, Buttons, Checkbox, CopyRow, Dialog, Field, Notice, Row, Rows, SelectField } from '../vendor/nexui'
 import { Avatar } from './Avatar'
-import { Dialog } from './Dialog'
+import { Quiet, RowSelect } from './KitExtras'
 import { TeamBadge, useDirectory } from './Teams'
 
 type Listing = Awaited<ReturnType<typeof spacesApi.members>>
@@ -86,239 +86,246 @@ export function MembersDialog({ space, onClose }: { space: Space; onClose: () =>
   }
   const roleOptions = ROLES.map((role) => ({ value: role, label: t(`roles.${role}`) }))
 
+  const withdraw = (path: string) =>
+    void run(async () => {
+      await api(path, { method: 'DELETE' })
+      await load()
+    })
+
   return (
-    <Dialog title={t('members.title', { space: space.name })} onClose={onClose} medium>
-      {!manages && operator && data && <p className="-mt-2 mb-3 text-xs text-mist-500">{t('members.resetOnly')}</p>}
-      {!manages && !operator && data && <p className="-mt-2 mb-3 text-xs text-mist-500">{t('members.readOnly')}</p>}
-      {data?.count !== undefined && <p className="mb-2 text-xs text-mist-500">{t('members.count', { count: data.count })}</p>}
-
-      <ul className="divide-y divide-ink-700 rounded-xl border border-ink-700">
-        {data?.members.map((member) => {
-          const shown = known(member.name)
-          return (
-            <li key={member.name} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-              <Avatar person={shown ?? { id: 0, name: member.name, avatar: null }} className="h-7 w-7 text-xs" />
-              <span className="min-w-0 flex-1 truncate font-medium text-mist-100">
-                {shown?.display_name || member.name}
-                {shown?.display_name && <span className="ml-1.5 text-xs font-normal text-mist-500">@{member.name}</span>}
-                {member.you && <span className="ml-2 text-xs font-normal text-mist-500">{t('members.you')}</span>}
-              </span>
-              {!mayChange ? (
-                <span className="flex items-center gap-2 text-xs text-mist-400">
-                  {t(`roles.${member.role}`)}
-                  {member.you && (
-                    <Button small danger busy={busy} onClick={() => changeOwn(null)}>
-                      {t('members.leave')}
-                    </Button>
-                  )}
-                </span>
-              ) : (
-                <>
-              <label className="sr-only" htmlFor={`role-${member.name}`}>
-                {t('members.roleOf', { name: member.name })}
-              </label>
-              <select
-                id={`role-${member.name}`}
-                value={member.role}
-                disabled={busy}
-                onChange={(event) => {
-                  const role = event.target.value as Role
-                  if (member.you) return changeOwn(role)
-                  void run(async () => {
-                    await spacesApi.setMember(space.id, member.name, role)
-                    await load()
-                    void boards.refresh()
-                  })
-                }}
-                className="rounded-md border border-ink-700 bg-ink-850 px-2 py-1 text-xs text-mist-200"
-              >
-                {roleOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <Button
-                small
-                danger
-                busy={busy}
-                label={member.you ? t('members.leave') : t('members.remove', { name: member.name })}
-                onClick={() => {
-                  if (member.you) return changeOwn(null)
-                  void run(async () => {
-                    await spacesApi.removeMember(space.id, member.name)
-                    await load()
-                  })
-                }}
-              >
-                {member.you ? t('members.leave') : t('members.removeShort')}
-              </Button>
-                </>
-              )}
-            </li>
-          )
-        })}
-        {data && data.members.length === 0 && <li className="px-4 py-3 text-sm text-mist-500">{t('members.none')}</li>}
-      </ul>
-      {(data?.teams?.length ?? 0) > 0 && (
-        <>
-          <h3 className="mt-4 mb-1.5 text-xs font-medium text-mist-400">{t('members.teams')}</h3>
-          <ul className="divide-y divide-ink-700 rounded-xl border border-ink-700" data-testid="space-teams">
-            {data?.teams?.map((team) => (
-              <li key={team.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                <TeamBadge team={team} className="h-7 w-7 text-xs" />
-                <span className="min-w-0 flex-1 truncate font-medium text-mist-100">{team.name}</span>
-                <span className="text-xs text-mist-500">{t('members.teamPeople', { count: team.people })}</span>
-                <span className="text-xs text-mist-400">{t(`roles.${team.role}`)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1.5 text-xs text-mist-600">{t('members.teamsRule')}</p>
-        </>
-      )}
-      {lastManager && (
-        <div role="alert" className="mt-3 rounded-xl border border-warn-500/30 bg-warn-500/10 px-4 py-3 text-sm text-mist-100">
-          <p>{lastManager.role === null ? t('members.lastManagerLeave') : t('members.lastManagerRole')}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button small danger busy={busy} onClick={() => changeOwn(lastManager.role, true)}>
-              {lastManager.role === null ? t('members.leaveAnyway') : t('members.changeAnyway')}
-            </Button>
-            <Button small onClick={() => setLastManager(null)}>
-              {t('common.cancel')}
-            </Button>
+    <Dialog title={t('members.title', { space: space.name })} onClose={onClose} closeLabel={t('common.close')} wide testId="members-dialog">
+      <div className="flex flex-col gap-4">
+        {(data?.count !== undefined || (!manages && data)) && (
+          <div className="flex flex-col gap-1">
+            {!manages && operator && data && <Quiet small>{t('members.resetOnly')}</Quiet>}
+            {!manages && !operator && data && <Quiet small>{t('members.readOnly')}</Quiet>}
+            {data?.count !== undefined && <Quiet small>{t('members.count', { count: data.count })}</Quiet>}
           </div>
-        </div>
-      )}
+        )}
 
-      {mayChange && (
-      <form
-        className="mt-4 flex flex-wrap items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!person.trim()) return
-          const name = person.trim().toLowerCase()
-          setInvitedName(null)
-          void run(async () => {
-            const answer = await spacesApi.setMember(space.id, name, personRole)
-            setPerson('')
-            if (answer.invited) setInvitedName(name)
-            await load()
-          })
-        }}
-      >
-        <Input label={t('members.addName')} value={person} onChange={setPerson} className="min-w-40 flex-1" list={`people-${space.id}`} />
-        <datalist id={`people-${space.id}`}>
-          {directory?.people
-            .filter((entry) => !data?.members.some((member) => member.name === entry.name))
-            .map((entry) => (
-              <option key={entry.id} value={entry.name}>
-                {entry.display_name || entry.name}
-              </option>
-            ))}
-        </datalist>
-        <Select label={t('members.role')} value={personRole} options={roleOptions} onChange={setPersonRole} />
-        <Button type="submit" busy={busy}>
-          {manages ? t('members.inviteName') : t('members.add')}
-        </Button>
-      </form>
-      )}
-      {invitedName && (
-        <p role="status" className="mt-2 text-xs text-mist-400">
-          {t('members.invitedName', { name: invitedName })}
-        </p>
-      )}
-      {(data?.asked?.length ?? 0) > 0 && (
-        <>
-          <h3 className="mt-4 mb-1.5 text-xs font-medium text-mist-400">{t('members.asked')}</h3>
-          <ul className="divide-y divide-ink-700 rounded-xl border border-ink-700 text-xs" data-testid="space-asked">
-            {data?.asked?.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-mist-300">
-                <span className="flex-1">
-                  {entry.name} · {t(`roles.${entry.role}`)}
-                </span>
-                <Button
-                  small
-                  danger
-                  busy={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await api(`/api/spaces/${space.id}/asked/${entry.id}`, { method: 'DELETE' })
-                      await load()
-                    })
-                  }
-                >
-                  {t('invite.withdraw')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+        {data && (
+          <div className="rounded-[12px] border border-solid border-[var(--nexui-line)] px-4">
+            <Rows testId="space-members">
+              {data.members.map((member) => {
+                const shown = known(member.name)
+                return (
+                  <Row
+                    key={member.name}
+                    lead={<Avatar person={shown ?? { id: 0, name: member.name, avatar: null }} className="h-8 w-8 text-xs" />}
+                    name={shown?.display_name || member.name}
+                    sub={[shown?.display_name ? `@${member.name}` : '', member.you ? t('members.you') : ''].filter(Boolean).join(' ') || undefined}
+                    detail={!mayChange ? t(`roles.${member.role}`) : undefined}
+                    action={
+                      !mayChange ? (
+                        member.you ? (
+                          <Button size="sm" kind="danger" icon="LogOut" busy={busy} onClick={() => changeOwn(null)}>
+                            {t('members.leave')}
+                          </Button>
+                        ) : undefined
+                      ) : (
+                        <span className="flex flex-wrap items-center gap-2">
+                          <label className="sr-only" htmlFor={`role-${member.name}`}>
+                            {t('members.roleOf', { name: member.name })}
+                          </label>
+                          <RowSelect
+                            id={`role-${member.name}`}
+                            value={member.role}
+                            disabled={busy}
+                            onChange={(event) => {
+                              const role = event.target.value as Role
+                              if (member.you) return changeOwn(role)
+                              void run(async () => {
+                                await spacesApi.setMember(space.id, member.name, role)
+                                await load()
+                                void boards.refresh()
+                              })
+                            }}
+                          >
+                            {roleOptions.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </RowSelect>
+                          <Button
+                            size="sm"
+                            kind="danger"
+                            icon={member.you ? 'LogOut' : 'UserX'}
+                            busy={busy}
+                            aria-label={member.you ? t('members.leave') : t('members.remove', { name: member.name })}
+                            onClick={() => {
+                              if (member.you) return changeOwn(null)
+                              void run(async () => {
+                                await spacesApi.removeMember(space.id, member.name)
+                                await load()
+                              })
+                            }}
+                          >
+                            {member.you ? t('members.leave') : t('members.removeShort')}
+                          </Button>
+                        </span>
+                      )
+                    }
+                  />
+                )
+              })}
+              {data.members.length === 0 && <Row name={<span className="text-[var(--nexui-text-muted)]">{t('members.none')}</span>} />}
+            </Rows>
+          </div>
+        )}
 
-      {manages && (
-        <div className="mt-6 border-t border-ink-700 pt-4">
-          <h3 className="text-sm font-semibold text-mist-100">{t('members.inviteLink.title')}</h3>
-          <p className="mt-0.5 text-xs text-mist-500">{t('members.inviteLink.text')}</p>
+        {(data?.teams?.length ?? 0) > 0 && (
+          <Box title={t('members.teams')} hint={t('members.teamsRule')}>
+            <Rows testId="space-teams">
+              {data?.teams?.map((team) => (
+                <Row
+                  key={team.id}
+                  lead={<TeamBadge team={team} className="h-8 w-8 text-xs" />}
+                  name={team.name}
+                  sub={t('members.teamPeople', { count: team.people })}
+                  detail={t(`roles.${team.role}`)}
+                />
+              ))}
+            </Rows>
+          </Box>
+        )}
+
+        {lastManager && (
+          <div role="alert">
+            <Notice tone="warn">
+              {lastManager.role === null ? t('members.lastManagerLeave') : t('members.lastManagerRole')}
+              <div className="mt-2">
+                <Buttons>
+                  <Button size="sm" kind="danger" icon={lastManager.role === null ? 'LogOut' : 'ShieldOff'} busy={busy} onClick={() => changeOwn(lastManager.role, true)}>
+                    {lastManager.role === null ? t('members.leaveAnyway') : t('members.changeAnyway')}
+                  </Button>
+                  <Button size="sm" kind="secondary" icon="X" onClick={() => setLastManager(null)}>
+                    {t('common.cancel')}
+                  </Button>
+                </Buttons>
+              </div>
+            </Notice>
+          </div>
+        )}
+
+        {mayChange && (
           <form
-            className="mt-3 grid gap-2 sm:grid-cols-3"
+            className="flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault()
+              if (!person.trim()) return
+              const name = person.trim().toLowerCase()
+              setInvitedName(null)
               void run(async () => {
-                setMade(await api<NewInvite>(`/api/spaces/${space.id}/invites`, { method: 'POST', body: { role: inviteRole, days: Number(days), email: email.trim(), send: send && !!email.trim(), language: i18n.language } }))
+                const answer = await spacesApi.setMember(space.id, name, personRole)
+                setPerson('')
+                if (answer.invited) setInvitedName(name)
                 await load()
               })
             }}
           >
-            <Select label={t('members.role')} value={inviteRole} options={roleOptions} onChange={setInviteRole} />
-            <Select label={t('invite.valid')} value={days} options={DAYS.map((value) => ({ value, label: t('invite.days', { count: Number(value) }) }))} onChange={setDays} />
-            <Input label={t('invite.email')} value={email} onChange={setEmail} type="email" hint={me?.mail ? undefined : t('invite.noMail')} />
-            {me?.mail && email.trim() && (
-              <label className="flex items-center gap-2 text-xs text-mist-400 sm:col-span-2">
-                <input type="checkbox" checked={send} onChange={(event) => setSend(event.target.checked)} className="accent-accent-500" />
-                {t('invite.send')}
-              </label>
-            )}
-            <div className="sm:col-span-3">
-              <Button type="submit" accent busy={busy}>
-                <Link2 className="h-4 w-4" strokeWidth={1.8} /> {t('invite.create')}
-              </Button>
+            <div className="min-w-40 flex-1">
+              <Field label={t('members.addName')} value={person} onChange={(event) => setPerson(event.target.value)} autoComplete="off" list={`people-${space.id}`} />
             </div>
+            <datalist id={`people-${space.id}`}>
+              {directory?.people
+                .filter((entry) => !data?.members.some((member) => member.name === entry.name))
+                .map((entry) => (
+                  <option key={entry.id} value={entry.name}>
+                    {entry.display_name || entry.name}
+                  </option>
+                ))}
+            </datalist>
+            <div className="min-w-32">
+              <SelectField label={t('members.role')} value={personRole} options={roleOptions} onChange={(event) => setPersonRole(event.target.value as Role)} />
+            </div>
+            <Button type="submit" kind="secondary" icon="UserPlus" busy={busy}>
+              {manages ? t('members.inviteName') : t('members.add')}
+            </Button>
           </form>
-          {made && (
-            <div className="mt-3 space-y-1">
-              <CopyLink value={made.link} label={t('invite.copy')} />
-              <p className="text-xs text-mist-500">{made.sent ? t('invite.sent', { email: made.email }) : t('invite.once')}</p>
-            </div>
-          )}
-          {data && data.invites.length > 0 && (
-            <ul className="mt-4 divide-y divide-ink-700 rounded-xl border border-ink-700 text-xs" data-testid="space-invites">
-              {data.invites.map((invite) => (
-                <li key={invite.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-mist-300">
-                  <span className="flex-1">
-                    {t(`roles.${invite.role}`)}
-                    {invite.email && ` · ${invite.email}`} · {t('invite.until', { when: new Date(invite.expires_at).toLocaleDateString(i18n.language) })}
-                  </span>
-                  <Button
-                    small
-                    danger
-                    busy={busy}
-                    onClick={() =>
-                      void run(async () => {
-                        await api(`/api/invites/${invite.id}`, { method: 'DELETE' })
-                        await load()
-                      })
-                    }
-                  >
-                    {t('invite.withdraw')}
-                  </Button>
-                </li>
+        )}
+        {invitedName && (
+          <p role="status" className="m-0 text-xs leading-4 text-[var(--nexui-text-muted)]">
+            {t('members.invitedName', { name: invitedName })}
+          </p>
+        )}
+        {(data?.asked?.length ?? 0) > 0 && (
+          <Box title={t('members.asked')}>
+            <Rows testId="space-asked">
+              {data?.asked?.map((entry) => (
+                <Row
+                  key={entry.id}
+                  name={entry.name}
+                  detail={t(`roles.${entry.role}`)}
+                  action={
+                    <Button size="sm" kind="danger" icon="Undo2" busy={busy} onClick={() => withdraw(`/api/spaces/${space.id}/asked/${entry.id}`)}>
+                      {t('invite.withdraw')}
+                    </Button>
+                  }
+                />
               ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {problem && <p className="mt-3 text-sm text-bad-500">{errorText(problem)}</p>}
-      {!data && !problem && <p className="text-sm text-mist-600">{t('common.loading')}</p>}
+            </Rows>
+          </Box>
+        )}
+
+        {manages && (
+          <Box title={t('members.inviteLink.title')} hint={t('members.inviteLink.text')}>
+            <form
+              className="grid gap-3 sm:grid-cols-3"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void run(async () => {
+                  setMade(await api<NewInvite>(`/api/spaces/${space.id}/invites`, { method: 'POST', body: { role: inviteRole, days: Number(days), email: email.trim(), send: send && !!email.trim(), language: i18n.language } }))
+                  await load()
+                })
+              }}
+            >
+              <SelectField label={t('members.role')} value={inviteRole} options={roleOptions} onChange={(event) => setInviteRole(event.target.value as Role)} />
+              <SelectField
+                label={t('invite.valid')}
+                value={days}
+                options={DAYS.map((value) => ({ value, label: t('invite.days', { count: Number(value) }) }))}
+                onChange={(event) => setDays(event.target.value as (typeof DAYS)[number])}
+              />
+              <Field label={t('invite.email')} value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="off" hints={me?.mail ? [] : [t('invite.noMail')]} />
+              {me?.mail && email.trim() && (
+                <div className="sm:col-span-3">
+                  <Checkbox label={t('invite.send')} checked={send} onChange={setSend} />
+                </div>
+              )}
+              <div className="sm:col-span-3">
+                <Button type="submit" kind="primary" icon={Link2} busy={busy}>
+                  {t('invite.create')}
+                </Button>
+              </div>
+            </form>
+            {made && (
+              <div className="flex flex-col gap-1">
+                <CopyRow value={made.link} label={t('invite.copy')} />
+                <Quiet small>{made.sent ? t('invite.sent', { email: made.email }) : t('invite.once')}</Quiet>
+              </div>
+            )}
+            {data && data.invites.length > 0 && (
+              <Rows testId="space-invites">
+                {data.invites.map((invite) => (
+                  <Row
+                    key={invite.id}
+                    name={t(`roles.${invite.role}`)}
+                    sub={[invite.email, t('invite.until', { when: new Date(invite.expires_at).toLocaleDateString(i18n.language) })].filter(Boolean).join(' · ')}
+                    action={
+                      <Button size="sm" kind="danger" icon="Undo2" busy={busy} onClick={() => withdraw(`/api/invites/${invite.id}`)}>
+                        {t('invite.withdraw')}
+                      </Button>
+                    }
+                  />
+                ))}
+              </Rows>
+            )}
+          </Box>
+        )}
+        {problem && <Notice tone="danger">{errorText(problem)}</Notice>}
+        {!data && !problem && <Quiet>{t('common.loading')}</Quiet>}
+      </div>
     </Dialog>
   )
 }

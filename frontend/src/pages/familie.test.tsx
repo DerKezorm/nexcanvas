@@ -598,8 +598,8 @@ describe('a refusal in the settings says the numbers it names (useAction)', () =
   })
 
   it('a code of the page itself still reads as before', async () => {
-    const { Feedback } = await import('./settings/ui')
-    await render(<Feedback problem="network" />)
+    const { Outcome } = await import('./settings/Outcome')
+    await render(<Outcome problem="network" />)
     expect(box.querySelector('[role="alert"]')?.textContent).toBe(i18n.t('errors.network'))
   })
 })

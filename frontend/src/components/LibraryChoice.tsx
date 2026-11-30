@@ -1,4 +1,4 @@
-import { Shapes } from 'lucide-react'
+import { Eye, EyeOff, Shapes } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -8,9 +8,9 @@ import { ICON_PACKAGES, loadIconPackages } from '../board/library/icons'
 import { ShapeTile } from '../board/library/LibShape'
 import { named, type ShapePackage } from '../board/library/types'
 import { useBoards } from '../board/store'
-import { Button, Feedback, SubHead } from '../pages/settings/ui'
+import { Outcome } from '../pages/settings/Outcome'
 import { useAuth } from '../state/auth'
-import { Section } from './Section'
+import { Box, Button, Card, CheckboxRow } from '../vendor/nexui'
 
 /** Four shapes spread over the package, as its picture. */
 function sample(pkg: ShapePackage) {
@@ -85,50 +85,55 @@ export function LibraryChoice({ me }: { me: Me }) {
   const iconPackages: ShapePackage[] = ICON_PACKAGES.map((known) => icons.find((p) => p.id === known.id) ?? { id: known.id, name: known.name, version: '', author: '', license: '', shapes: [] })
 
   const group = (title: string, text: string, packages: ShapePackage[]) => (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <SubHead title={title} text={text} />
-        <div className="flex gap-1.5">
-          <Button small onClick={() => switchAll(packages.map((p) => p.id), true)}>
+    <Box
+      title={title}
+      hint={text}
+      actions={
+        <>
+          <Button size="sm" kind="secondary" icon={Eye} onClick={() => switchAll(packages.map((p) => p.id), true)}>
             {t('libraryChoice.allOn')}
           </Button>
-          <Button small onClick={() => switchAll(packages.map((p) => p.id), false)}>
+          <Button size="sm" kind="secondary" icon={EyeOff} onClick={() => switchAll(packages.map((p) => p.id), false)}>
             {t('libraryChoice.allOff')}
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
       <div className="grid gap-2 sm:grid-cols-2">
         {packages.map((pkg) => {
           const name = named(pkg.name, i18n.language)
           const on = !hidden.has(pkg.id)
           return (
-            <label key={pkg.id} data-package-choice={pkg.id} className={'flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ' + (on ? 'border-ink-700 bg-ink-850' : 'border-ink-800 bg-ink-900 opacity-70')}>
-              <span className="flex shrink-0 gap-0.5" aria-hidden>
-                {sample(pkg).map((def) => (
-                  <ShapeTile key={def.id} def={def} size={22} />
-                ))}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-mist-100">{name}</span>
-                <span className="block text-xs text-mist-500">{pkg.shapes.length ? t('libraryChoice.count', { count: pkg.shapes.length }) : '…'}</span>
-              </span>
-              <input type="checkbox" checked={on} onChange={(e) => switchOne(pkg.id, e.target.checked)} aria-label={name} className="h-5 w-5 shrink-0 accent-accent-500" />
-            </label>
+            // The kit's row to tick, its picture of four shapes in the line under the name; a package switched off fades.
+            <div key={pkg.id} data-package-choice={pkg.id} className={'min-w-0 transition-opacity ' + (on ? '' : 'opacity-70')}>
+              <CheckboxRow
+                label={name}
+                hint={
+                  <span className="mt-1 flex items-center gap-2">
+                    <span className="flex shrink-0 gap-0.5" aria-hidden>
+                      {sample(pkg).map((def) => (
+                        <ShapeTile key={def.id} def={def} size={22} />
+                      ))}
+                    </span>
+                    {pkg.shapes.length ? t('libraryChoice.count', { count: pkg.shapes.length }) : '…'}
+                  </span>
+                }
+                checked={on}
+                onChange={(value) => switchOne(pkg.id, value)}
+              />
+            </div>
           )
         })}
       </div>
-    </div>
+    </Box>
   )
 
   return (
-    <Section icon={Shapes} title={t('libraryChoice.title')} id="library-choice">
-      <div className="space-y-4">
-        <p className="text-sm text-mist-400">{t('libraryChoice.text')}</p>
-        <Feedback problem={problem} />
-        {group(t('libraryChoice.shipped'), t('libraryChoice.shippedText'), BUILTIN)}
-        {group(t('libraryChoice.icons'), t('libraryChoice.iconsText'), iconPackages)}
-        {installed.length > 0 && group(t('libraryChoice.installed'), t('libraryChoice.installedText'), installed)}
-      </div>
-    </Section>
+    <Card id="library-choice" icon={Shapes} title={t('libraryChoice.title')} subtitle={t('libraryChoice.text')}>
+      <Outcome problem={problem} />
+      {group(t('libraryChoice.shipped'), t('libraryChoice.shippedText'), BUILTIN)}
+      {group(t('libraryChoice.icons'), t('libraryChoice.iconsText'), iconPackages)}
+      {installed.length > 0 && group(t('libraryChoice.installed'), t('libraryChoice.installedText'), installed)}
+    </Card>
   )
 }

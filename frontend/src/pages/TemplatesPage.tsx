@@ -12,7 +12,8 @@ import { Dialog } from '../components/Dialog'
 import { TEMPLATE_ICONS, useOwnTemplates } from '../components/Templates'
 import { errorText } from '../lib/errors'
 import { useAuth } from '../state/auth'
-import { Confirm } from './settings/ui'
+import { ConfirmDialog } from '../vendor/nexui'
+import { troubleText, useAction } from './settings/actions'
 import { useTitle } from '../lib/title'
 
 function asBoard(id: string, doc: Doc): Board {
@@ -36,6 +37,7 @@ export function TemplatesPage() {
   const mayChange = (template: OwnTemplate) => (template.scope === 'server' ? operator : managed.some((s) => s.id === template.space))
   const [renaming, setRenaming] = useState<OwnTemplate | null>(null)
   const [removing, setRemoving] = useState<OwnTemplate | null>(null)
+  const removal = useAction()
   const [importing, setImporting] = useState(false)
   const say = (key: string, values?: Record<string, unknown>) => t(key, values as never) as unknown as string
   const docs = useMemo(() => new Map(CATALOG.map(({ id }) => [id, catalogDoc(id, say, i18n.language)])), [i18n.language]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -121,17 +123,25 @@ export function TemplatesPage() {
       </div>
       {renaming && <RenameDialog template={renaming} onClose={() => setRenaming(null)} onDone={() => { setRenaming(null); own.reload() }} />}
       {removing && (
-        <Confirm
+        <ConfirmDialog
           title={t('templates.removeTitle', { name: removing.name })}
           text={t('templates.removeText')}
-          confirm={t('templates.remove')}
-          danger
-          onCancel={() => setRemoving(null)}
-          onConfirm={async () => {
-            await api(`/api/board-templates/${removing.key}`, { method: 'DELETE' })
+          confirm={{ label: t('templates.remove'), kind: 'danger', icon: 'Trash2' }}
+          cancel={t('common.cancel')}
+          closeLabel={t('common.close')}
+          busy={removal.busy}
+          error={troubleText(removal.problem) || undefined}
+          onCancel={() => {
             setRemoving(null)
-            own.reload()
+            removal.clear()
           }}
+          onConfirm={() =>
+            void removal.run(async () => {
+              await api(`/api/board-templates/${removing.key}`, { method: 'DELETE' })
+              setRemoving(null)
+              own.reload()
+            })
+          }
         />
       )}
       {importing && <ImportDialog spaces={managed.map((s) => ({ id: s.id, name: s.name }))} operator={operator} onClose={() => setImporting(false)} onDone={() => { setImporting(false); own.reload() }} />}

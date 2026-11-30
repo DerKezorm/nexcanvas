@@ -5,14 +5,21 @@
 import { useCallback, useState } from 'react'
 
 import { ApiError } from '../../api/client'
+import { errorText, problemText } from '../../lib/errors'
 
 /** What went wrong: a code, or the server's refusal with the values its sentence needs ("({{max_mb}} MB)"). */
 export type Trouble = string | ApiError | null
 
+/** The sentence for a `Trouble`: a code of the page itself, or the server's refusal with its values. */
+export function troubleText(problem: Trouble): string {
+  if (!problem) return ''
+  return typeof problem === 'string' ? errorText(problem) : problemText(problem)
+}
+
 /** What a `run` job returns when it has asked a question instead of working: no success message, no problem. */
 export const ASKED = Symbol('asked')
 
-/** Runs a change, remembers whether it worked; the card shows it with `Outcome` (or `Feedback`). */
+/** Runs a change, remembers whether it worked; the card shows it with `Outcome`. */
 export function useAction() {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<Trouble>(null)
@@ -34,7 +41,12 @@ export function useAction() {
       setBusy(false)
     }
   }, [])
-  return { busy, problem, done, run }
+  /** Forgets what the last change came to (a dialog closed after a refusal opens clean the next time). */
+  const clear = useCallback(() => {
+    setProblem(null)
+    setDone(null)
+  }, [])
+  return { busy, problem, done, run, clear }
 }
 
 export function saveAsFile(name: string, data: Blob) {
