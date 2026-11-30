@@ -275,15 +275,14 @@ class KeyStore:
         return Holder(id=row.id, name=row.name, display_name=row.display_name or "", out=account_out(row))
 
     def areas_of(self, account_id: int | str, kind: str) -> list[Area]:
-        """The spaces the account may read, by name: what a token may be limited to (as 0.10.0's ``make``). For an
-        MCP key never by the operator's powers: a program sees what the account sees as a member (FRAGEN M5), so the
-        form offers only those."""
+        """The spaces a key of this account may be limited to, by name, for both kinds alike: never by the operator's
+        powers, since a key sees only what its account sees as a member (FRAGEN M5, C6; as nexlore and nextasks). The
+        old way of 0.10.0 (``/api/api-tokens``) keeps its own check."""
         account = self.db.get(Account, int(account_id))
         if account is None or kind not in ("api", "mcp"):
             return []
-        if kind == "mcp":
-            self.db.expunge(account)
-            account.via_key = True
+        self.db.expunge(account)
+        account.via_key = True
         readable = rights.readable_ids(self.db, account)
         if not readable:
             return []

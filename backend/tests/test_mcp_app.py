@@ -122,10 +122,12 @@ def test_a_key_of_the_operator_never_has_the_operators_powers(client: TestClient
     assert space_id not in {space["id"] for space in spaces["spaces"]}
     renamed = tool(client, secret, "rename_board", board_id=board_id, title="Meins")
     assert renamed.get("isError")
-    # The key's form offers only the operator's own spaces too (an API token's form keeps 0.10.0's list).
+    # The forms of both kinds offer only the operator's own spaces (C6, as nexlore and nextasks).
+    own = client.post("/api/spaces", json={"name": "Mine"}).json()["id"]
     kinds = {kind["id"]: kind for kind in client.get("/api/connections/keys").json()["kinds"]}
-    assert space_id not in {area["id"] for area in kinds["mcp"]["areas"]}
-    assert space_id in {area["id"] for area in kinds["api"]["areas"]}
+    for kind in ("mcp", "api"):
+        offered = {area["id"] for area in kinds[kind]["areas"]}
+        assert space_id not in offered and own in offered
 
 
 def test_hidden_frames_stay_hidden_over_mcp(client: TestClient, operator: Account, space: int) -> None:
