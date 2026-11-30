@@ -717,7 +717,13 @@
     "backToLogin": "Zur Anmeldung",
     "reset": {
       "text": "Für {{name}}. Alle Anmeldungen im Browser enden; danach meldest du dich mit dem neuen Passwort an.",
-      "submit": "Passwort setzen"
+      "submit": "Passwort setzen",
+      "doneTitle": "Passwort gesetzt",
+      "doneText": "Melde dich jetzt mit dem neuen Passwort an.",
+      "expiredTitle": "Link abgelaufen",
+      "expiredText": "Dieser Link ist abgelaufen. Bitte den Betreiber um einen neuen.",
+      "invalidTitle": "Link nicht gültig",
+      "invalidText": "Dieser Link wurde schon benutzt oder durch einen neueren ersetzt."
     }
   },
   "accounts": {
@@ -768,7 +774,9 @@
   "roles": {
     "read": "Lesen",
     "write": "Schreiben",
-    "manage": "Verwalten"
+    "manage": "Verwalten",
+    "operator": "Betreiber",
+    "member": "Mitglied"
   },
   "space": {
     "name": "Name",

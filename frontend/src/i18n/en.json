@@ -717,7 +717,13 @@
     "backToLogin": "To the sign-in",
     "reset": {
       "text": "For {{name}}. Every sign-in in a browser ends; then you sign in with the new password.",
-      "submit": "Set the password"
+      "submit": "Set the password",
+      "doneTitle": "Password set",
+      "doneText": "Sign in with your new password now.",
+      "expiredTitle": "Link expired",
+      "expiredText": "This link has expired. Ask the operator for a new one.",
+      "invalidTitle": "Link not valid",
+      "invalidText": "This link has been used already or was replaced by a newer one."
     }
   },
   "accounts": {
@@ -768,7 +774,9 @@
   "roles": {
     "read": "Read",
     "write": "Write",
-    "manage": "Manage"
+    "manage": "Manage",
+    "operator": "Operator",
+    "member": "Member"
   },
   "space": {
     "name": "Name",

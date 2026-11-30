@@ -25,7 +25,7 @@ export function NoticeList({ notices }: { notices: Notice[] }) {
       <ul className="space-y-1">
         {notices.map((notice) => (
           <li key={notice.id} data-notice={notice.kind} className="rounded-lg px-2.5 py-1.5 text-[13px] text-mist-300">
-            <p>{t(`notices.${notice.kind}${notice.kind.startsWith('operator_') && aboutMe(notice, me) ? '_self' : ''}`, { actor: notice.actor, subject: notice.subject, space: notice.space, role: notice.role ? t(`roles.${notice.role}`) : '' })}</p>
+            <p>{t(`notices.${notice.kind}${notice.kind.startsWith('operator_') && notice.kind !== 'operator_unlinked' && aboutMe(notice, me) ? '_self' : ''}`, { actor: notice.actor, subject: notice.subject, space: notice.space, role: notice.role ? t(`roles.${notice.role}`) : '' })}</p>
             <div className="mt-1 flex gap-1.5">
               {notice.kind === 'invite' ? (
                 <>
