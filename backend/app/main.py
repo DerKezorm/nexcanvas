@@ -19,6 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import __version__, private
 from .config import get_settings
 from .db import SessionLocal, init_db
+from .deps import require_operator
 from .errors import detail
 from .middleware import ForwardedProtoMiddleware, GuardMiddleware, RequestContextMiddleware, unhandled_error
 from .routers import (
@@ -43,7 +44,6 @@ from .routers import (
 from .routers import avatars as avatars_router
 from .routers import backups as backups_router
 from .routers import directory as directory_router
-from .routers import locales as locales_router
 from .routers import logs as logs_router
 from .routers import settings as settings_router
 from .routers import totp as totp_router
@@ -55,11 +55,20 @@ from .services.konten_store import KontenStore
 from .vendor import nexkonten, nexoidc
 from .vendor.nexkonten import factor as konten_factor
 from .vendor.nexkonten import setup as konten_setup
+from .vendor.nexsprachen import api as nexsprachen_api
 
 logger = logging.getLogger("nexcanvas")
 
+#: The operationIds of /api/locales in /api/openapi.json from before the module sprachen (E53); they stay.
+LOCALES_OPERATION_IDS = {
+    "list": "list_locales_api_locales_get",
+    "read": "read_locale_api_locales__code__get",
+    "upload": "upload_locale_api_locales__code__put",
+    "remove": "delete_locale_api_locales__code__delete",
+}
+
 ROUTERS = [
-    health, about, locales_router, logs_router, auth, accounts, resets, passkeys, totp_router, oidc, members,
+    health, about, logs_router, auth, accounts, resets, passkeys, totp_router, oidc, members,
     settings_router, server_signin, server_mail, backups_router, avatars_router, spaces, directory_router, boards,
     media, shares, shapes, templates, apitokens, v1_router,
 ]
@@ -120,6 +129,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     for directory in (settings.media_dir, settings.locales_dir):
         if directory is not None:
             directory.mkdir(parents=True, exist_ok=True)
+    # What a stopped upload of a language left behind goes (module sprachen, E52).
+    locales.tidy_at_start()
     with SessionLocal() as db:
         folded = boards_service.fold_leftovers(db)
     if folded:
@@ -208,6 +219,13 @@ app.add_exception_handler(Exception, unhandled_error)
 
 for module in ROUTERS:
     app.include_router(module.router)
+# The operator's own languages (module sprachen 1.0.2): /api/locales as before, read without signing in.
+app.include_router(nexsprachen_api.router(
+    operator=require_operator,
+    # The names these routes had in /api/openapi.json before the module (FastAPI's, from nexcanvas' own router).
+    operation_ids=LOCALES_OPERATION_IDS,
+    schema_names={"LanguageEntry": "LocaleEntry"},
+))
 
 # The shared sign-in module learns who it runs in before the first request (vendor/nexoidc).
 oidc_store.configure()
