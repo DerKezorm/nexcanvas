@@ -121,3 +121,55 @@ Medien nicht ausgepackt, Fakt `boards` umbenannt, Datenbank nicht zurückkopiert
 
 - Modul mcp an der beschriebenen Andockstelle; Karte „KI-Werkzeuge (MCP)“, MCP unter „Schnittstellen“.
 - Fachkarten Teams, Formpakete und das Mitgliederfenster nutzen intern noch `pages/settings/ui.tsx` (FRAGEN B3).
+
+### Durchgang „Module“, Phase C (30.11.2026)
+
+Zweig `mcp-werkzeuge` (Phase M, `8d3590a`, `db04658`) mit `--no-ff` übernommen und an Phase A angepasst
+(`live.push(…, account.name, account.id)`: der Verlauf hängt an der Konto-ID; Listen nennen `updated_by` mit dem
+Namen von heute). Modul aus `bauplaene` `8f51e0e` per `tools/sync.py copy`, `check` aller elf Module grün. Kein
+Modulfehler, kein Umweg mit `TODO`. Fragen C1 bis C10 in `nexcanvas-umbau/FRAGEN.md`.
+
+| Modul | Fassung | was nexcanvas dafür gebaut hat | alte Wege (bleiben) |
+|---|---|---|---|
+| mcp | 1.1.5 | `models_mcp.py` (neue Tabellen `mcp_keys`, `mcp_clients`, `mcp_codes`, `mcp_spent`, `mcp_tool_rights`, `mcp_requests`, nur `create_all`), `services/mcp_store.py` (`McpStore` über `KeyStore`, Prüfung der Schlüssel über `nexschluessel.authenticate` mit Art `mcp`), `services/mcp.py` (`CONFIG`, acht Werkzeuge aus `mcp_tools`, Konto mit den Marken eines Tokens, Zeile der Rückfrage DE/EN, Mail „Ein Programm wartet auf dein Ja“), `routers/mcp.py` (Router des Moduls: `/api/mcp`, OAuth unter `/api/oauth`, `/.well-known/…`, `/api/connections/mcp/…`), `middleware.PROGRAM_PATHS`, Schalter `mcp_enabled` (aus) und `mcp_programs`/`mcp_max_level`/`mcp_blocked_tools`, Vorsilben `nxm_`/`nxmr_`/`nxmc_` im Log geschwärzt; Oberfläche `mcp/words.ts`, `mcp/Pages.tsx` (Zustimmung `/oauth/authorize`, Rückfrage `/mcp/requests/<id>`), `tokens/KeysCards.tsx` (`ToolsCard` mit `ToolRights` und `PendingRequests`, `McpOperatorSettings` in `after.mcp`), Wörter `mcp.*` de/en | nichts (nexcanvas hatte kein MCP); `/api/v1` und API-Token `nxa_` unverändert, ein API-Token öffnet `/api/mcp` nie |
+| schluessel | 1.2.0 | zweite Art `mcp` (`nxm_`, lesen/schreiben, Bereiche, Programme zählen mit), `programs=True`, `mcp_path`, `key_id=str` (MCP-Schlüssel heißen `mcp-<n>`), Schalter `mcp`; `KeyStore` über beide Tabellen | API-Token behalten Zahl, Vorsilbe, Liste, alte Wege |
+
+**Werkzeuge** (Bauplan „nexcanvas auf die Module“): `list_spaces`, `list_boards`, `read_board`, `search_boards` (read),
+`add_note` (draft, Stufe write), `create_board`, `rename_board` (change), `trash_board` (risky, immer Rückfrage mit
+`confirm`), dazu `request_status`. Jeder Aufruf lädt das Konto neu und setzt `via_key`, `key_spaces` (FRAGEN M5, Bauplan
+C5): nie die Betreiberrechte der Oberfläche. `Refused` → `ToolError` (Satz der App), `LookupError` → „Not found.“.
+„KI erlaubt“ gibt es in nexcanvas nicht (Entscheidung 10 nennt vier andere Apps): wie nexnotes immer ja.
+
+**Orte** (Bauplan Einstellungen): Mein Konto › Verbindungen › „KI-Werkzeuge (MCP)“ (Platz 6, nach „API-Schlüssel“);
+Server › Verbindungen › „Schnittstellen“ mit „MCP-Zugang“ und darunter den Einstellungen des Betreibers (E67).
+
+**Konten**: Sperren/Löschen beendet verbundene Programme (E42), MCP-Schlüssel von Hand ruhen (E41); „Alle Zugänge
+entfernen“ und endgültiges Löschen nehmen sie mit; „Noch Zugriff“ listet sie.
+
+**Zusatzauftrag** (Browser-Durchlauf der Bau-Leitung): `roles.operator`/`roles.member` fehlten (Einstellungen zeigten
+„roles.operator“), dazu `auth.reset.*Title/*Text` und `notices.operator_unlinked` bei Namensgleichheit (FRAGEN C10).
+
+**Tests**: `tests/nexmcp` (Vertrag, Adapter `tests/nexmcp_adapter.py`), `tests/test_mcp_app.py` (Ende zu Ende über
+HTTP: Schlüssel, `initialize`, `tools/list` = acht plus `request_status`, `read_board`, `add_note` kommt im offenen
+Live-Dokument an, `trash_board` nur über Rückfrage mit `confirm`; Betreiber-Schlüssel ohne Betreiberrechte; Schlüssel
+mit Bereichen; versteckte Rahmen; Mail der Rückfrage; Sperren), `test_bestand.py` (MCP auf einer Datenbank von 0.10.0
+aus, ihre API-Token öffnen `/api/mcp` nie), `test_mcp_tools.py` (Verlauf an der Konto-ID); vitest `src/nexmcp.test.tsx`
+(Vorlage), `src/mcp/mcp.test.tsx`, `src/pages/roleWords.test.tsx`.
+
+**Mutationen** (je Rückgabecode 1, mit `git checkout` zurückgenommen; Werkzeug
+`nexcanvas-umbau/scratch/C/mutationen.py`): `via_key` weg (M5), `key_spaces` weg, `trash_board` nicht gefährlich,
+`PROGRAM_PATHS` leer, keine Mail, `Refused` als „Not found.“, Programme beim Sperren nicht beendet, Bereichswahl mit
+Betreiberrechten, API-Token öffnet `/api/mcp`, versteckte Rahmen offen, Verlauf ohne Konto-ID, `mcp_enabled` ab Werk an,
+`roles.operator` (en) und `roles.member` (de) fehlen, `auth.reset.expiredTitle` fehlt, Werkzeugwörter fehlen.
+
+### Läufe Phase C (30.11.2026)
+
+| Lauf | Ergebnis |
+|---|---|
+| Backend `pytest -q` | 1234 bestanden, 12 übersprungen (7 wie Phase B; nexmcp 5: ältere Fassung ohne MCP und ohne OAuth, Schalter war nie an, kein „KI erlaubt“, kein Werkzeug mit Extra); davon `tests/nexmcp` 42 + 5 übersprungen |
+| `ruff check .` | sauber (nexmcp samt Vertragstests ausgenommen wie die übrigen Module) |
+| `npx tsc -b`, `npm run lint` | sauber |
+| `vitest run --maxWorkers=2` | 55 Dateien, 555 Tests grün |
+| `npm run build` | gebaut; `index` 823 kB, Warnung wie bisher |
+| `sync.py check` ui, konten, post, oidc, log, sicherung, sprachen, schluessel, updates, wasneu, mcp | ok |
+| Playwright | nicht gelaufen (Bauphase); kein Spec betroffen (`e2e/nexoidc.spec.ts` berührt MCP nicht) |
