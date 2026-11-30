@@ -23,7 +23,7 @@ PAGES = {
     nexkonten.MAIL_CONFIRM_EMAIL: "/email/",
 }
 #: The page Security, where the mail "New sign-in" leads (its button "See signed-in devices", post 1.0.0).
-SECURITY_PAGE = "/settings/security"
+SECURITY_PAGE = "/account?tab=security"
 
 
 def link_for(db: Session, mail: nexkonten.Mail) -> str:

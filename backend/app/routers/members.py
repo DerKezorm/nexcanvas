@@ -159,7 +159,8 @@ def members(space_id: SpaceId, account: Account, db: DbSession) -> dict[str, Any
         "space_id": space.id,
         "members": [
             {"name": person.name, "role": membership.role, "you": person.id == account.id}
-            for membership, person in rows
+            # A deleted account keeps its right for the 30 days it may come back, unseen (Bauplan E33).
+            for membership, person in rows if person.deleted_at is None
         ],
         "teams": [{"id": team.id, "name": team.name, "color": team.color, "role": grant.role,
                    "people": len(in_teams[team.id])} for grant, team in grants],

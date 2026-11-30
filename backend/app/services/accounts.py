@@ -266,3 +266,23 @@ def invites_of(db: Session, *, space_id: int | None, all_spaces: bool = False, e
     if not all_spaces:
         query = query.where(Invite.space_id.is_(None) if space_id is None else Invite.space_id == space_id)
     return list(db.scalars(query.order_by(Invite.created_at)))
+
+
+def color_keys(db: Session, accounts: list[Account]) -> dict[int, str]:
+    """What the colour of a person comes from (its letter, its pointer on a board): the first username the account
+    ever had (its oldest former name), else the one of now. So every colour of before stays, and a new username does
+    not change it (the colour follows the account, not its name)."""
+    from ..models_accounts import FormerName
+
+    ids = [account.id for account in accounts]
+    first: dict[int, str] = {}
+    if ids:
+        for account_id, name in db.execute(
+            select(FormerName.account_id, FormerName.name).where(FormerName.account_id.in_(ids)).order_by(FormerName.id)
+        ):
+            first.setdefault(int(account_id), name)
+    return {account.id: first.get(account.id, account.name) for account in accounts}
+
+
+def color_key(db: Session, account: Account) -> str:
+    return color_keys(db, [account])[account.id]

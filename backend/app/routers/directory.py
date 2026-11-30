@@ -19,7 +19,7 @@ from ..deps import Account, DbSession, OperatorAccount
 from ..errors import error
 from ..models import OPERATOR, TEAM_LOCAL, Team
 from ..models import Account as AccountRow
-from ..services import settings_service, teams
+from ..services import accounts, settings_service, teams
 
 logger = logging.getLogger("nexcanvas.teams")
 
@@ -46,10 +46,12 @@ def _fail(exc: teams.TeamError) -> Exception:
     return error(exc.code, exc.text, exc.status)
 
 
-def person_view(row: AccountRow) -> dict[str, Any]:
+def person_view(row: AccountRow, color_key: str | None = None) -> dict[str, Any]:
     return {
         "id": row.id,
         "name": row.name,
+        # What the person's colour comes from: its first username (``accounts.color_keys``).
+        "color_key": color_key or row.name,
         "display_name": row.display_name or row.name,
         "avatar": row.avatar_at.isoformat() if row.avatar_at else None,
     }
@@ -58,14 +60,15 @@ def person_view(row: AccountRow) -> dict[str, Any]:
 @router.get("/directory", summary="Everybody on the server and every team")
 def directory(account: Account, db: DbSession) -> dict[str, Any]:
     # As people read them: by the shown name, any case (b3-20).
-    people = sorted(db.scalars(select(AccountRow)),
+    # A deleted account (30 days to bring it back) is gone for everybody here.
+    people = sorted(db.scalars(select(AccountRow).where(AccountRow.deleted_at.is_(None))),
                     key=lambda row: ((row.display_name or row.name).casefold(), row.name))
-    # Blocked accounts (here, or gone or blocked in the directory service) are no colleagues to pick; the operator still
-    # sees them, marked.
+    keys = accounts.color_keys(db, people)
+    # Blocked accounts are no colleagues to pick; the operator still sees them, marked.
     operator = account.role == "operator"
     return {
         "me": account.id,
-        "people": [{**person_view(row), "blocked": row.blocked_at is not None} for row in people
+        "people": [{**person_view(row, keys[row.id]), "blocked": row.blocked_at is not None} for row in people
                    if operator or row.blocked_at is None],
         "teams": [teams.view(db, team) for team in db.scalars(select(Team).order_by(Team.name))],
     }

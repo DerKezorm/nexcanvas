@@ -18,7 +18,7 @@ from ..deps import Account, DbSession
 from ..errors import error
 from ..models import MANAGE, OPERATOR, SPACE_ROLES, Board, Membership, Space, Team, TeamGrant, TeamMember
 from ..models import Account as AccountRow
-from ..services import rights, spaces
+from ..services import accounts, rights, spaces
 
 logger = logging.getLogger("nexcanvas.spaces")
 
@@ -49,9 +49,11 @@ def _view(db: DbSession, account: AccountRow, space: Space) -> dict[str, Any]:
     rows = db.execute(
         select(Membership, AccountRow)
         .join(AccountRow, AccountRow.id == Membership.account_id)
-        .where(Membership.space_id == space.id)
+        # A deleted account keeps its rights for the 30 days it may come back, unseen (Bauplan E33).
+        .where(Membership.space_id == space.id, AccountRow.deleted_at.is_(None))
         .order_by(AccountRow.name)
     ).all()
+    keys = accounts.color_keys(db, [person for _membership, person in rows])
     count = db.scalar(
         select(func.count()).select_from(Board).where(Board.space_id == space.id, Board.deleted_at.is_(None))
     )
@@ -74,6 +76,7 @@ def _view(db: DbSession, account: AccountRow, space: Space) -> dict[str, Any]:
             {
                 "id": person.id,
                 "name": person.name,
+                "color_key": keys[person.id],
                 "display_name": person.display_name,
                 "role": membership.role,
                 "avatar": person.avatar_at.isoformat() if person.avatar_at else None,
