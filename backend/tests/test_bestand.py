@@ -569,3 +569,101 @@ def test_after_the_change_the_operator_makes_a_link_instead_of_setting_a_passwor
     assert alt.status_code == 410 and alt.json()["detail"]["code"] == "use_reset_link"
     link = chef.post(f"/api/accounts/{ben_id}/reset-link", json=bestaetigt)
     assert link.status_code == 201, link.text
+
+
+# --- Phase B of the module pass: API keys (module schluessel) and backups (module sicherung) ------------------------
+
+
+@pytest.mark.parametrize("konto", [k for k in KONTEN if k.get("api_token")], ids=_name)
+def test_after_the_change_a_token_of_0_10_0_stands_in_the_shared_key_list_and_rests_while_blocked(bestand, konto):
+    """Module schluessel: the token of 0.10.0 is one of the account's API keys (My account › Connections), the old
+    list names the same one, and the operator's block over the module's route takes it off ``/api/v1`` until
+    unblocked. Its secret never stands in an answer."""
+    token = konto["api_token"]
+    bearer = {"Authorization": f"Bearer {token}"}
+    eigen = angemeldet(_name(konto))
+    liste = eigen.get("/api/connections/keys")
+    assert liste.status_code == 200, liste.text
+    schluessel = [k for k in liste.json()["keys"] if k["prefix"] == token[:8]]
+    assert len(schluessel) == 1 and schluessel[0]["kind"] == "api" and schluessel[0]["right"] == "read"
+    assert token not in liste.text
+    alt = eigen.get("/api/api-tokens").json()["tokens"]
+    assert [t["id"] for t in alt if t["prefix"] == token[:8]] == [schluessel[0]["id"]]
+    chef = angemeldet("anna")
+    alle = chef.get("/api/connections/admin/keys")
+    assert alle.status_code == 200 and schluessel[0]["id"] in [k["id"] for k in alle.json()["keys"]]
+    assert chef.post(f"/api/connections/admin/keys/{schluessel[0]['id']}/block").status_code == 200
+    assert browser().get("/api/v1/dashboard", headers=bearer).status_code == 401
+    assert chef.post(f"/api/connections/admin/keys/{schluessel[0]['id']}/unblock").status_code == 200
+    assert browser().get("/api/v1/dashboard", headers=bearer).status_code == 200
+
+
+def _archiv_wie_0_10_0(ziel: Path, foto: bytes) -> str:
+    """A backup as 0.10.0's ``services/backups.create`` wrote it: the 0.10.0 database of the fixture as
+    ``database/nexcanvas.db``, one photo under ``media/`` (stored, not deflated), and the manifest last, as its
+    dataclass ``Manifest`` (every field, in this order). The name in the form of 0.10.0."""
+    import hashlib
+    import tempfile
+    import zipfile
+
+    from app.services import backups
+
+    name = "nexcanvas-2026-10-01-030000.zip"
+    with tempfile.TemporaryDirectory() as ordner:
+        datenbank = Path(ordner) / "nexcanvas.db"
+        verbindung = sqlite3.connect(str(datenbank))
+        try:
+            verbindung.executescript(gzip.decompress(dump_datei().read_bytes()).decode("utf-8"))
+            verbindung.commit()
+            bretter = verbindung.execute("SELECT count(*) FROM boards WHERE deleted_at IS NULL").fetchone()[0]
+        finally:
+            verbindung.close()
+        manifest = {"version": "0.10.0", "created": "2026-10-01T03:00:00+00:00", "kind": "scheduled", "note": "",
+                    "boards": bretter, "files": 1, "bytes": len(foto),
+                    "media": {"bestandfoto01": [len(foto), hashlib.sha256(foto).hexdigest()]}}
+        backups.folder().mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(ziel / name, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archiv:
+            archiv.write(datenbank, "database/nexcanvas.db")
+            archiv.writestr("media/bestandfoto01", foto, compress_type=zipfile.ZIP_STORED)
+            archiv.writestr("nexcanvas-backup.json", json.dumps(manifest, ensure_ascii=False))
+    return name
+
+
+def test_after_the_change_a_backup_of_0_10_0_is_listed_checked_and_restored(bestand, monkeypatch):
+    """Module sicherung: an archive 0.10.0 made is listed (old and new way, with its boards and files), checks whole
+    and comes back at the next start: the accounts of 0.10.0 sign in with their passwords again, the token reads
+    ``/api/v1/dashboard``, the photo is in the media folder. Asked as the operator, the password once more."""
+    from app.services import backups
+    from app.vendor.nexsicherung import restore
+
+    foto = b"photo of 0.10.0 " * 64
+    name = _archiv_wie_0_10_0(backups.folder(), foto)
+    chef = angemeldet("anna")
+    alt = {e["name"]: e for e in chef.get("/api/backups").json()}
+    assert alt[name]["version"] == "0.10.0" and alt[name]["kind"] == "scheduled"
+    assert alt[name]["boards"] >= 1 and alt[name]["files"] == 1
+    neu = {e["name"]: e for e in chef.get("/api/server/storage/backups").json()["backups"]}
+    assert neu[name]["readable"] is True and neu[name]["facts"]["files"] == 1
+    geprueft = chef.post(f"/api/backups/{name}/check")
+    assert geprueft.status_code == 200 and geprueft.json()["usable"] is True, geprueft.text
+    # Something changed since the backup: ben's password, every token gone.
+    with engine.begin() as verbindung:
+        verbindung.exec_driver_sql("UPDATE accounts SET password_hash = 'x' WHERE name = 'ben'")
+        verbindung.exec_driver_sql("DELETE FROM api_tokens")
+    monkeypatch.setattr(restore, "restart_soon", lambda *_args, **_kw: None)
+    zurueck = chef.post(f"/api/server/storage/backups/{name}/restore",
+                        json={"password": konto_von("anna")["passwort"]})
+    assert zurueck.status_code == 202, zurueck.text
+    # The next start, as Docker makes it.
+    engine.dispose()
+    with TestClient(app, base_url=ADRESSE_DER_APP, headers=TAB):
+        pass
+    brake.forget()
+    for konto in OFFEN:
+        code_wieder_frei()
+        brake.forget()
+        anmelden(browser(), konto)
+    for konto in [k for k in KONTEN if k.get("api_token")]:
+        antwort = browser().get("/api/v1/dashboard", headers={"Authorization": f"Bearer {konto['api_token']}"})
+        assert antwort.status_code == 200, antwort.text
+    assert (backups.media_root() / "bestandfoto01").read_bytes() == foto
