@@ -91,9 +91,11 @@ def test_the_environment_fixes_the_level(client: TestClient, operator: str, monk
     from app.config import get_settings
 
     monkeypatch.setattr(get_settings(), "log_level", "debug")
+    # The fields of 0.10.0 unchanged; the module adds the variable's name (log 1.0.0).
     assert client.get("/api/logs/level").json() == {
         "mode": "detailed", "until": None, "fixed_by_env": True,
         "modes": ["quiet", "normal", "detailed", "trace"], "durations": list(logs.ALLOWED_MINUTES),
+        "variable": "NEXCANVAS_LOG_LEVEL",
     }
     refused = client.put("/api/logs/level", json={"mode": "quiet"})
     assert refused.status_code == 409 and refused.json()["detail"]["code"] == "log_level_from_environment"

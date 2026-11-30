@@ -4,7 +4,9 @@ line-length = 120
 # The shared modules (sign-in, accounts, post) and their contract tests come unchanged from the modules' own repository
 # and are linted there.
 extend-exclude = ["app/vendor/nexoidc", "tests/nexoidc", "app/vendor/nexkonten", "tests/nexkonten", "app/vendor/nexpost",
-                  "tests/nexpost"]
+                  "tests/nexpost", "app/vendor/nexlog", "tests/nexlog", "app/vendor/nexsicherung", "tests/nexsicherung",
+                  "app/vendor/nexsprachen", "tests/nexsprachen", "app/vendor/nexschluessel", "tests/nexschluessel",
+                  "app/vendor/nexupdates", "tests/nexupdates", "app/vendor/nexwasneu", "tests/nexwasneu"]
 
 [tool.ruff.lint]
 extend-select = ["E501", "E402", "S608", "B", "I"]
