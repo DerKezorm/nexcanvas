@@ -203,7 +203,6 @@ def operator_reset(
     """Through the shared account module (``factor.operator_reset``): the time-based code, the recovery codes and,
     with ``remove_passkeys``, the passkeys go, every browser session and waiting sign-in ends, with
     ``disconnect_devices`` the paired devices too, and a confirmed address hears of it."""
-    # Connected: the second factor is the directory service's (or authentik's); the emergency account keeps its own.
     confirm_operator(request, db, operator, payload.current_password)
     if account_id == operator.id:
         raise error("use_disable", "Turn your own second factor off on your account page, with your password.", 409)
@@ -244,8 +243,7 @@ def login_code(payload: CodeIn, request: Request, response: Response, db: DbSess
         _clear_pending_cookie(response)
         raise error("second_factor_expired", "Start again with your password.", 401)
     if account_out(row):
-        # Blocked or deleted between the password and the code (here or in the directory service): no session, and the
-        # same answer as after the password.
+        # Blocked or deleted between the password and the code: no session, and the same answer as after the password.
         totp.finish_pending(token)
         _clear_pending_cookie(response)
         logger.warning("Sign-in refused at the code, account blocked or deleted name=%s", row.name)

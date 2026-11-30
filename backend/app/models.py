@@ -124,7 +124,7 @@ class Account(Base):
     #: Somebody opened a link mailed to the address (a confirmation link). 0.10.0 mailed none; the first start of the
     #: module pass marks every address that counts (E23, ``services/konten_wanderung``).
     email_proven: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    #: Where ``email`` came from: "" (an invitation, the directory service, or from before this was kept) or
+    #: Where ``email`` came from: "" (an invitation, typed by hand, or from before this was kept) or
     #: ``provider`` (a sign-in provider's address). An address from a provider goes with the account's last link (the
     #: shared sign-in module). ``server_default`` on this and the next two: 0.3 does not know the columns and still
     #: writes accounts on a database this version made.
@@ -274,10 +274,10 @@ class OidcProvider(Base):
     auto_create: Mapped[bool] = mapped_column(Boolean, default=False)
     #: "The provider checks the second factor itself": on from the start.
     trusts_second_factor: Mapped[bool] = mapped_column(Boolean, default=True)
-    #: "" by hand, "authentik" made by the authentik button, and the coupled value from the coupling.
+    #: "" by hand, "authentik" made by the authentik button; an older coupled value counts as by hand (oidc 1.3.0).
     managed: Mapped[str] = mapped_column(String(20), default="")
     position: Mapped[int] = mapped_column(Integer, default=0)
-    #: A callback path the provider knew before (a migration or a coupling sets it); "" is the standard one.
+    #: A callback path the provider knew before (a migration sets it); "" is the standard one.
     redirect_path: Mapped[str] = mapped_column(String(300), default="")
     #: The redirect address the authentik button registered at authentik the last time ("" for none; an entry of
     #: before 1.0.10 has none). The card reports ``stale`` when today's address is another.
