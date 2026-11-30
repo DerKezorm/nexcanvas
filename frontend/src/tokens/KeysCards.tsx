@@ -20,6 +20,10 @@ import { AllKeysCard, ApiKeysCard, InterfacesCard, type AdminKey, type AppWords,
 export const keyRequest: KeyRequest = <T,>(path: string, init: Parameters<KeyRequest>[1] = {}) =>
   api<T>(path, { method: init.method, query: init.query, body: init.body })
 
+/** Where the programming interface is described: `docs/api.md` of the repository (nexcanvas serves no description of
+ * `/api/v1` itself). */
+export const DOCS = 'https://github.com/DerKezorm/nexcanvas/blob/main/docs/api.md'
+
 function useWords(): AppWords {
   const { t } = useTranslation()
   // One wording for every app (schluessel 1.1.1, M-5): "Alle Bereiche, auch spätere", "Nur diese Bereiche".
@@ -36,6 +40,7 @@ export function ConnectionKeys() {
       things={t('settings.things')}
       thingsDative={t('settings.thingsDative')}
       words={useWords()}
+      docsHref={DOCS}
       securityHref="/settings/security"
       operator={me?.role === 'operator'}
       language={i18n.language}
@@ -46,7 +51,7 @@ export function ConnectionKeys() {
 /** Server › Connections: "Schnittstellen". */
 export function Interfaces() {
   const { i18n } = useTranslation()
-  return <InterfacesCard request={keyRequest} language={i18n.language} />
+  return <InterfacesCard request={keyRequest} docsHref={DOCS} language={i18n.language} />
 }
 
 /** Server › Accounts, place 4: "API-Schlüssel aller Konten". */
