@@ -49,7 +49,7 @@ from ..security import (
     sessions_ended,
     start_session,
 )
-from ..services import accounts, avatars, kontenpost, locales, mailer, settings_service, spaces, totp
+from ..services import accounts, avatars, kontenpost, locales, mailer, settings_service, spaces, totp, updates
 from ..services.accounts import AccountError
 from ..services.konten_store import KontenStore
 from ..services.oidc_store import SqlStore, offered_address
@@ -84,6 +84,9 @@ class SetupIn(BaseModel):
     code: str = Field(default="", max_length=200)
     #: The username (0.10.0 asked for it alone); left out, a suggestion from the display name.
     name: str | None = Field(default=None, max_length=64)
+    #: "Nach neuen Versionen sehen" of the setup page (module updates, U1); a request of 0.10.0 sends none, and the
+    #: check stays on as it was.
+    update_check: bool | None = None
 
 
 class LoginIn(BaseModel):
@@ -382,6 +385,9 @@ def setup(payload: SetupIn, request: Request, response: Response, db: DbSession)
     assert account is not None
     # A first space to start in, named in the language chosen here.
     spaces.create(db, account, "Persönlich" if language == "de" else "Personal")
+    if payload.update_check is not None:
+        # U1: the answer of the setup, stored only while nothing is (an installation from before keeps its value).
+        updates.at_setup(payload.update_check)
     return sign_in(db, request, response, account)
 
 

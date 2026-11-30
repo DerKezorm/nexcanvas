@@ -49,7 +49,7 @@ from .routers import settings as settings_router
 from .routers import totp as totp_router
 from .routers import v1 as v1_router
 from .security import HashingBusy, purge_sessions
-from .services import backups, cleanup, locales, logs, oidc_store, post_store, settings_service, totp
+from .services import backups, cleanup, locales, logs, oidc_store, post_store, settings_service, totp, updates
 from .services import boards as boards_service
 from .services.konten_store import KontenStore
 from .vendor import nexkonten, nexoidc
@@ -131,6 +131,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             directory.mkdir(parents=True, exist_ok=True)
     # What a stopped upload of a language left behind goes (module sprachen, E52).
     locales.tidy_at_start()
+    # The update check on this data (module updates); no bell, no devices: no look in the background (U19).
+    updates.configure()
     with SessionLocal() as db:
         folded = boards_service.fold_leftovers(db)
     if folded:
