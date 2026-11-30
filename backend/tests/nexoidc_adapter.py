@@ -44,6 +44,8 @@ class Adapter(StandardAdapter):
     trusted_before = True
     old_callback_paths: tuple[str, ...] = ()
     operator_name = OPERATOR_NAME
+    #: Back from linking, the settings (Security shows the answer); 0.10.0 sent ``/account``, which leads there.
+    account_page = "/settings"
 
     def start(self) -> None:
         # tests/conftest.py emptied the database before this test.

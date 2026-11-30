@@ -175,7 +175,7 @@ describe('the account page', () => {
   }
 
   it('has a row per provider with its state; "Link" asks for the password first', async () => {
-    await account('/account?tab=security', [
+    await account('/settings/security', [
       { slug: 'authentik', label: 'authentik', linked: true, managed: 'authentik' },
       { slug: 'entra', label: 'Microsoft', linked: false, managed: '' },
     ])
@@ -197,12 +197,12 @@ describe('the account page', () => {
   })
 
   it('back from linking names the provider by its button, not its short name', async () => {
-    await account('/account?linked=entra', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '' }])
+    await account('/settings/security?linked=entra', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '' }])
     expect(box.textContent).toContain(i18n.t('me.linked', { name: 'Microsoft' }))
   })
 
   it('says that the profile is saved, and that a provider is linked, in one green notice of the shared kit, as nexmail does', async () => {
-    await account('/account?linked=entra', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '' }])
+    await account('/settings/security?linked=entra', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '' }])
     const plain = (line: Element | null) => {
       expect(line).not.toBeNull()
       expect(line!.className).toContain('var(--nexui-ok)')
@@ -223,13 +223,13 @@ describe('the account page', () => {
   })
 
   it('keeps the last link of an account without a password, and says so', async () => {
-    await account('/account?tab=security', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '' }], { sign_in: 'oidc' })
+    await account('/settings/security', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '' }], { sign_in: 'oidc' })
     expect(buttons()).not.toContain(i18n.t('oidc.account.unlink'))
     expect(box.textContent).toContain(i18n.t('oidc.account.only', { name: 'Microsoft' }))
   })
 
   it('offers the address a provider knows; taking it asks the own password, then the server', async () => {
-    await account('/account', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '' }], { provider_email: 'alex@example.com' })
+    await account('/settings/profile', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '' }], { provider_email: 'alex@example.com' })
     const offer = box.querySelector('[data-testid="mail-offer"]')?.textContent ?? ''
     expect(offer).toContain(i18n.t('account.providerEmailOffer', { provider: 'Microsoft' }))
     expect(offer).toContain('alex@example.com')

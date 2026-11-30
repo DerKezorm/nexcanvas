@@ -57,7 +57,9 @@ logger = logging.getLogger("nexcanvas.oidc")
 APP_NAME = "nexcanvas"
 #: Where nexcanvas' sign-in and account pages are, as the module sends the browser there.
 LOGIN_PAGE = "/login"
-ACCOUNT_PAGE = "/account"
+#: The settings (``/settings``): back from linking a provider (``?linked=``, ``?error=``) they show Security; the
+#: address of 0.10.0 (``/account``) leads there too.
+ACCOUNT_PAGE = "/settings"
 HOME = "/"
 #: Where ``Account.email`` came from when a provider gave it.
 FROM_PROVIDER = "provider"

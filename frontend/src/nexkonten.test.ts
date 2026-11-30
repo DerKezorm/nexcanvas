@@ -79,12 +79,12 @@ const APP_RENDER: Partial<Record<keyof typeof SCREENS, () => Promise<Shown>>> = 
   reset: () => show('/reset/:token', '/reset/abcdefghijklmnopqrstuvwxyz', 'ResetPage', {
     reset: { name: 'Anna', min_password: PASSWORD_MIN, expires_at: '2026-12-01T00:00:00Z' },
   }),
-  profile: () => show('/account', '/account', createElement(AccountTab as ComponentType<{ part?: AccountPart }>, { part: 'profile' }), { me: ME }),
+  profile: () => show('/settings/:tab', '/settings/profile', createElement(AccountTab as ComponentType<{ part?: AccountPart }>, { part: 'profile' }), { me: ME }),
 }
 
 // nexcanvas (since 0.3.8): the page "Security" of an account with a password (Account › Security).
 const APP_PAGE_RENDER: { security?: () => Promise<Shown> } = {
-  security: () => show('/account', '/account?tab=security', createElement(AccountTab as ComponentType<{ part?: AccountPart }>, { part: 'security' }), { me: ME }),
+  security: () => show('/settings/:tab', '/settings/security', createElement(AccountTab as ComponentType<{ part?: AccountPart }>, { part: 'security' }), { me: ME }),
 }
 
 // nexcanvas (since 0.3.8): the text keys of the buttons nexcanvas words itself, by their role in BUTTONS.
@@ -153,7 +153,7 @@ const APP_OWN: readonly OwnAction[] = []
 // nexcanvas (since 0.3.9): the operator's account list, signed in as the operator, the own account first and Kim with an
 // address, an authenticator and a provider labelled 'Pocket ID' last.
 const APP_ACCOUNTS_RENDER: { list?: () => Promise<Shown> } = {
-  list: () => show('/settings', '/settings?tab=server&sub=accounts', createElement(AccountsTab), { me: operatorMe(), accounts: ACCOUNTS }),
+  list: () => show('/settings/:tab', '/settings/accounts', createElement(AccountsTab), { me: operatorMe(), accounts: ACCOUNTS }),
 }
 
 /** The operator signed in, and the list the server gives: the operator first, Kim with everything last. */
