@@ -5,13 +5,14 @@ numbers for a dashboard and a small picture of a board. The API only reads; noth
 
 ## Switching it on
 
-API tokens are off until the operator switches them on, under **Settings → Server → API**. Then every account makes
-its own tokens under **My account → Connections**:
+API keys (called tokens below) are off until the operator switches them on, under **Server › Connections ›
+Interfaces**. Then every account makes its own under **My account › Connections › API keys**:
 
 - A token reads what its account may read, never more. It can be limited to some spaces.
 - It runs out after 30, 90 or 365 days, or never. The list marks a token a week before it runs out.
 - It is shown once, right after it was made. nexcanvas keeps only a checksum.
-- The operator sees every token (never the token itself) and can block one for good.
+- The operator sees every token (never the token itself) under **Server › Accounts › API keys of all accounts** and
+  can block one, and unblock it again.
 - An account locked for a while after wrong passwords keeps its tokens: a stranger guessing cannot switch off your
   programs. Blocking the account or deleting it ends them.
 

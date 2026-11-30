@@ -144,13 +144,14 @@ nexcanvas is made to be reachable from outside, for yourself on the road or for 
    through, and send HSTS from the proxy.
 3. **Tell nexcanvas about the proxy**: `NEXCANVAS_PUBLIC_URL` (the address people use), `NEXCANVAS_TRUSTED_PROXIES`
    (the proxy's address or network; without it every sign-in seems to come from the proxy and the brake against
-   guessing cannot tell people apart; Settings, Server says so while it is missing), and
+   guessing cannot tell people apart; Server › Sign-in › Ready for the internet? says so while it is missing), and
    `NEXCANVAS_COOKIE_SECURE: "on"`. `NEXCANVAS_TRUSTED_PROXIES` also makes nexcanvas believe the proxy's
    `X-Forwarded-Proto` (the rightmost value of the header): without it the sign-in setup (the authentik button) sees
    the address as `http://` and warns that the redirect address would not match; that warning points here.
-4. **A second factor or a passkey**: set up your own under My account, Security. Or sign in through an OpenID
-   Connect provider (Settings, Server, Sign-in); accounts are linked only by the provider's identity, never by a mail address.
-5. **Leave the switches closed you do not need**: public pages and API tokens are off until you open them.
+4. **A second factor or a passkey**: set up your own under My account › Security. Or sign in through an OpenID
+   Connect provider (Server › Sign-in); accounts are linked only by the provider's identity, never by a mail address.
+5. **Leave the switches closed you do not need**: public pages and API keys are off until you open them (Server › General › Features for all accounts, Server ›
+   Connections › Interfaces).
 6. **Optionally keep the operator's settings at home**: `NEXCANVAS_OPERATOR_NETWORKS: "192.168.0.0/16"` refuses them
    from anywhere else (behind a proxy only together with `NEXCANVAS_TRUSTED_PROXIES`).
 7. **Backups somewhere else**: they hold everything, photos and files included. Copy one off the machine now and
@@ -164,12 +165,12 @@ Everything lives in `/data`: the SQLite database `nexcanvas.db` (accounts, space
 Mount it from a local disk, never from an SMB or NFS share: SQLite's locking does not work reliably over network
 filesystems.
 
-Back it up with nexcanvas's own backups (Settings, Server, Backup), which copy the database consistently while it
+Back it up with nexcanvas's own backups (Server › Storage and backups), which copy the database consistently while it
 runs and take every photo and file along. A backup is a plain ZIP; whoever has it has everything, so keep
 downloaded copies as carefully as the data directory itself.
 
-Moving to a new server: download a backup, set up nexcanvas there, upload the backup under Settings, Server,
-Backup, check it and restore it. Afterwards the new server has the old accounts, spaces, boards, photos and files.
+Moving to a new server: download a backup, set up nexcanvas there, upload the backup under Server › Storage and
+backups, check it and restore it. Afterwards the new server has the old accounts, spaces, boards, photos and files.
 
 ## Updating
 
@@ -205,14 +206,15 @@ a group a frame, and a file card the photo or file of that name from the archive
 
 ## For programs
 
-n8n and your own scripts can read nexcanvas with an API token: the boards, numbers for a dashboard and a small
-picture of each board. Off until the operator switches it on; every account then makes its own tokens. Reading only.
+n8n and your own scripts can read nexcanvas with an API key: the boards, numbers for a dashboard and a small
+picture of each board. Off until the operator switches it on (Server › Connections › Interfaces); every account then
+makes its own keys under My account › Connections › API keys. Reading only.
 The routes are in [docs/api.md](docs/api.md).
 
 ## Security in short
 
 - Passwords are hashed with Argon2id. A brake per account and per sender slows guessing: after a few free tries
-  every wrong password waits, and ten in a row lock the account for 15 minutes (its API tokens keep working). A
+  every wrong password waits, and ten in a row lock the account for 15 minutes (its API keys keep working). A
   browser that signed in as an account before is counted on its own for it (until a new password, a block or
   signing out everywhere): somebody guessing from the same address does not hold it. With a second factor or a
   passkey, the password alone opens nothing.
