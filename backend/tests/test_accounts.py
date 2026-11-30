@@ -245,3 +245,23 @@ def test_a_name_is_taken_once_whatever_its_case(client: TestClient, operator: Ac
     assert bad.status_code == 422 and bad.json()["detail"]["code"] == "invalid_account_name"
     # The invitation is still there after both refusals.
     assert stranger.post(f"/api/invite/{token}", json={"name": "dora", "password": GOOD}).status_code == 200
+
+
+def test_an_api_token_rests_while_its_account_is_deleted_and_works_again_when_it_comes_back(
+    client: TestClient, operator: Account
+) -> None:
+    """Bauplan E41: the account's own keys rest while it is out (deleted for 30 days to bring back) and count again
+    once it is back; only the purge takes them away."""
+    from app.services import apitokens, settings_service
+
+    anna = make_account("anna")
+    with SessionLocal() as db:
+        settings_service.save(db, {"api_tokens_allowed": True})
+        row = db.get(Account, anna.id)
+        _token_row, token = apitokens.make(db, row, "Skript", level="read", spaces=None, days=None)
+    program = TestClient(client.app)
+    assert program.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    assert client.request("DELETE", f"/api/accounts/{anna.id}", json={"current_password": PASSWORD}).status_code == 204
+    assert program.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+    assert client.post(f"/api/accounts/{anna.id}/restore", json={"current_password": PASSWORD}).status_code == 200
+    assert program.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
