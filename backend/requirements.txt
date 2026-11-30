@@ -13,3 +13,6 @@ pyjwt==2.15.1
 httpx==0.28.1
 segno==1.6.6
 pycrdt==0.14.8
+# Passkeys (shared module konten, WebAuthn): the version the module is tested with (its manifest test asks).
+webauthn==3.0.1
+cbor2==6.3.0

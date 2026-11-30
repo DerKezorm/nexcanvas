@@ -17,14 +17,19 @@ from datetime import datetime
 from typing import Protocol
 
 DEFAULT_SCOPES = "openid profile email"
-#: The slug of the entry that came from the settings of a single-provider app, and of the nexsuite coupling: its
-#: callback is the old address ``<api>/oidc/callback``.
+#: The slug of the entry that came from the settings of a single-provider app: its callback is the old address
+#: ``<api>/oidc/callback``.
 LEGACY_SLUG = "oidc"
-#: ``managed`` values. Only the authentik button touches an entry with ``MANAGED_AUTHENTIK``; an entry with
-#: ``MANAGED_NEXSUITE`` changes only through the coupling, never through the form.
+#: ``managed`` values. Only the authentik button touches an entry with ``MANAGED_AUTHENTIK``. Any other value counts
+#: as made by hand (``by_hand``): ``MANAGED_HAND``, and one the module no longer writes (an older installation's), so
+#: such an entry can be edited and removed like every other.
 MANAGED_HAND = ""
 MANAGED_AUTHENTIK = "authentik"
-MANAGED_NEXSUITE = "nexsuite"
+
+
+def by_hand(managed: str) -> bool:
+    """Whether an entry with this ``managed`` value is one by hand: everything but ``MANAGED_AUTHENTIK``."""
+    return managed != MANAGED_AUTHENTIK
 
 
 @dataclass(frozen=True)
@@ -46,7 +51,7 @@ class Provider:
     position: int = 0
     #: The callback path the provider knows, relative to the app root; "" for the standard one
     #: (``<api>/oidc/<slug>/callback``, for the entry ``oidc`` ``<api>/oidc/callback``). Set only by a migration
-    #: (an address a provider knew before the module) or a coupling, never by the form.
+    #: (an address a provider knew before the module), never by the form.
     redirect_path: str = ""
     created_at: datetime | None = None
     #: The redirect address the authentik button last registered at authentik for this entry, "" when it never did
@@ -102,6 +107,8 @@ class Identity:
     email: str | None = None
     preferred_username: str | None = None
     name: str | None = None
+    #: The claim ``picture`` (since 1.1.0): the address of the person's picture at the provider, for display only.
+    picture: str | None = None
 
 
 @dataclass(frozen=True)
@@ -195,10 +202,23 @@ class Store(Protocol):
 
     def name_taken(self, name: str) -> bool: ...
 
-    def create_account(self, name: str, *, invite: Invite | None, email: str | None) -> int:
+    def create_account(
+        self, name: str, *, invite: Invite | None, email: str | None, display_name: str = "", picture: str = ""
+    ) -> int:
         """A new account that signs in through a provider only (no password). With ``invite`` it gets the rights
         of the invitation, without one it is a plain member. ``email`` is the provider's address; whether the account
-        takes it as its own is the app's rule. Single account: unused."""
+        takes it as its own is the app's rule. Since 1.1.0: ``display_name`` is the claim ``name`` ("" when the
+        provider sends none; the app may take the invitation's then), ``picture`` the claim ``picture`` ("" for
+        none), for an app that keeps the address; the picture itself comes through ``provider_picture``. Single
+        account: unused."""
+        ...
+
+    def provider_picture(self, account_id: int, picture: str, issuer: str) -> None:
+        """Since 1.1.0, after every sign-in through a provider that sends a picture (a new account and a known one),
+        once the sign-in is committed: an account without any picture of its own gets the provider's; one the person
+        set is never replaced. The store hands this to a worker (the fetch may take seconds, never in the request or
+        the event loop), there with a store of its own, e.g. ``nexkonten.take_provider_picture(store, account_id,
+        picture, issuer)``. Whatever fails, the sign-in goes on."""
         ...
 
     # --- Invitations (single account: unused) ---------------------------------------------------------------------
