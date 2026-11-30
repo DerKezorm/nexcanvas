@@ -34,7 +34,7 @@ def _database_busy(exc: BaseException) -> bool:
 QUIET_PATHS = ("/api/health", "/api/logs")
 SLOW_MS = 3000
 #: What takes long by nature: backups grow with the vault.
-SLOW_EXPECTED = ("/api/backups",)
+SLOW_EXPECTED = ("/api/backups", "/api/server/storage/backups")
 
 #: The editor and the graph set inline styles, hence 'unsafe-inline' for styles only. Scripts stay strict.
 #: ``blob:`` for images: a pasted picture is shown before it is uploaded.
@@ -164,7 +164,12 @@ API_PREFIX = "/api/v1/"
 MAX_BODY = 16 * 1024 * 1024
 #: Where a larger body is expected, with its own limit checked while streaming. An upload's limit is the operator's
 #: setting, checked by the route while the file arrives; this is only the ceiling above every setting.
-LARGE_BODIES = {"/api/media": 4 * 1024**3, "/api/backups/upload": 64 * 1024**3}
+LARGE_BODIES = {
+    "/api/media": 4 * 1024**3,
+    "/api/backups/upload": 64 * 1024**3,
+    # The same upload on the way of the shared module sicherung (Server › Speicher und Sicherung).
+    "/api/server/storage/backups/upload": 64 * 1024**3,
+}
 
 
 class BodyTooLarge(Exception):

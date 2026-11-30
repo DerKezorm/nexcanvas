@@ -58,6 +58,8 @@ def clean_db(schema: None) -> Iterator[None]:
     assert MEDIA.resolve().is_relative_to(Path(_DATA).resolve())
     shutil.rmtree(MEDIA, ignore_errors=True)
     MEDIA.mkdir(parents=True)
+    # The backups of a test before: two in the same second would get "-2" names the contract tests do not expect.
+    shutil.rmtree(Path(_DATA) / "backups", ignore_errors=True)
     brake.forget()
     totp.forget()
     updates.forget()

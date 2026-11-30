@@ -18,6 +18,8 @@ DEFAULTS: dict[str, Any] = {
     #: off | daily | weekly. Daily in the night unless the operator decides otherwise.
     "backup_schedule": "daily",
     "backup_keep": 7,
+    #: The time of day of a scheduled backup (module sicherung); the night's hours of before began at 03:00.
+    "backup_time": "03:00",
     #: Largest single photo or file on a board, in MB; never above ``NEXCANVAS_UPLOAD_MAX_MB``.
     "upload_max_mb": 50,
     #: Remove the place and the device from photos and videos on upload.

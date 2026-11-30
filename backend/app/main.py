@@ -118,8 +118,15 @@ async def _sweep_forever(stop: asyncio.Event) -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     logs.setup()
+    # The shared backup module on this data folder (a test may have moved it since the import); what a stopped backup
+    # left behind goes at once, a staged restore is swapped in before anything opens the database (sicherung 1.0.5).
+    backups.configure()
+    backups.tidy_at_start()
+    backups.warn_at_start()
     backups.apply_pending()
     init_db()
+    # A restore that failed at this start: the operator hears of it on the page (the old data runs on).
+    backups.report_failed_restore()
     # The single sign-in provider of the settings becomes the entry "oidc" of the list, once (backup first).
     oidc_store.migrate_settings()
     # The TLS context of the calls to providers and authentik, read once here outside the event loop (vendor/nexoidc).
