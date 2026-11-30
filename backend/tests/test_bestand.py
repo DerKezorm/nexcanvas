@@ -667,3 +667,18 @@ def test_after_the_change_a_backup_of_0_10_0_is_listed_checked_and_restored(best
         antwort = browser().get("/api/v1/dashboard", headers={"Authorization": f"Bearer {konto['api_token']}"})
         assert antwort.status_code == 200, antwort.text
     assert (backups.media_root() / "bestandfoto01").read_bytes() == foto
+
+
+@pytest.mark.parametrize("konto", [k for k in KONTEN if k.get("api_token")], ids=_name)
+def test_mcp_comes_off_and_an_api_token_of_0_10_0_never_opens_it(bestand, konto):
+    """Module mcp (new in nexcanvas): an installation of 0.10.0 starts with "MCP-Zugang" off (MCP decision 5),
+    ``/api/mcp`` answers 404 like a route that is not there; switched on, an API token of 0.10.0 is still no MCP key
+    (401), and it keeps reading ``/api/v1`` as before."""
+    bearer = {"Authorization": f"Bearer {konto['api_token']}"}
+    hallo = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+    chef = angemeldet("anna")
+    assert chef.get("/api/connections/interfaces").json()["mcp"] is False
+    assert browser().post("/api/mcp", headers=bearer, json=hallo).status_code == 404
+    assert chef.put("/api/connections/interfaces", json={"mcp": True}).status_code == 200
+    assert browser().post("/api/mcp", headers=bearer, json=hallo).status_code == 401
+    assert browser().get("/api/v1/dashboard", headers=bearer).status_code == 200
