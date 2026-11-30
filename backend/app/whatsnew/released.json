@@ -1,0 +1,50 @@
+{
+  "0.1.0": {
+    "de": "sha256-0kbN2nVJTdkuEiuKmyYoOtjpCaoJ3scrTC/eLOu+jsw=",
+    "en": "sha256-bahJ0QwSHYkHWU0OxcEAm5Pn7J1wSoVyZj6lA1rZ9mc="
+  },
+  "0.2.0": {
+    "de": "sha256-ih1tmsEMY4DxvKm5ih4h2phqSDUyltMharwKWDOZxtA=",
+    "en": "sha256-359g5nby48majN9S0XeJoxqiMfn+1Ut6eqX1z+qVRC4="
+  },
+  "0.2.1": {
+    "de": "sha256-SgIUSdYHy529GBw0yyE1dp/gQkmvQvaydtHqPwCGBJA=",
+    "en": "sha256-hA20+PSHsL7SQdmzYaXuQYT3HLN8pj4+dolcvjbQfX8="
+  },
+  "0.3.0": {
+    "de": "sha256-z9MGtuGuM8PjOSMZsvYoi4ILFy3TPRDjMWb95FoH6uY=",
+    "en": "sha256-D5Hheemio6E23fAG99kWPVpnL4TFGpZaldR3HcbqNfc="
+  },
+  "0.4.0": {
+    "de": "sha256-9Wuo38MZhA61BN2DTZ2qe/4NIZoKiv97kReKeY2ZsYc=",
+    "en": "sha256-1mFWFZnfOqexzCUg/PuQXZQjiqihqIpF/UBg14ppj38="
+  },
+  "0.4.2": {
+    "de": "sha256-Dv97WcfQDqUwqCsVBC2vCKrwvED/iaujqY3aFjNvQvU=",
+    "en": "sha256-y0KHYZQbzi3YhEUTTk24X8x0hVOhpWMeYWVGK3WGweE="
+  },
+  "0.5.0": {
+    "de": "sha256-Mz3Kvx7vtLsnfB45Rfg3+vl9vKkaNG5yrK33vGe0jwI=",
+    "en": "sha256-eeZVQnn/fek7pZ742Lhn2fM9QNpw+lDIH8qdFtVvHlE="
+  },
+  "0.5.1": {
+    "de": "sha256-B2XgCRkR8d97ChXkwwlnvfG4AkAZOvnOgpP+1eZBtRU=",
+    "en": "sha256-5ihaRmbnaevPYuk78r4P4WllAvH6vU+xi8KHzKZLxCo="
+  },
+  "0.6.0": {
+    "de": "sha256-7E5sxLSiStt0/LlbN+UOEINLxdMTkAGPDTiEgootVDk=",
+    "en": "sha256-dhCaNtPX2Avnd2UZEnyt/k59kZF2c9WfIVugZeCLAA4="
+  },
+  "0.7.0": {
+    "de": "sha256-WfGpUkhNB01CDBoXcKuARi2N132gQ8l1TIRp9heMSqQ=",
+    "en": "sha256-vW/AxqulQhm8YpOeziTgGp8Wbs5+X2SIsm2th3BwbZI="
+  },
+  "0.8.0": {
+    "de": "sha256-KIOS58XvjLCaRI6leN89ghuH0Oyj5XEnixPTP83e0As=",
+    "en": "sha256-0+5rYFCuI0r1XZNpOFzT+F0BxReb5/mPcPk7HEpUq8U="
+  },
+  "0.9.0": {
+    "de": "sha256-FSNzlQFm2LDp4AUgz9F/dpuJb+Ml2wIt9CEOTnnx6aw=",
+    "en": "sha256-rZuiWIF5y74X3l5n8W6p6dQiLwLrZj+1wiZt9s+/0/4="
+  }
+}

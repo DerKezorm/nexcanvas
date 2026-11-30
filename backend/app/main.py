@@ -19,7 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import __version__, private
 from .config import get_settings
 from .db import SessionLocal, init_db
-from .deps import require_operator
+from .deps import require_operator, whats_new_viewer
 from .errors import detail
 from .middleware import ForwardedProtoMiddleware, GuardMiddleware, RequestContextMiddleware, unhandled_error
 from .routers import (
@@ -52,10 +52,11 @@ from .security import HashingBusy, purge_sessions
 from .services import backups, cleanup, locales, logs, oidc_store, post_store, settings_service, totp, updates
 from .services import boards as boards_service
 from .services.konten_store import KontenStore
-from .vendor import nexkonten, nexoidc
+from .vendor import nexkonten, nexoidc, nexwasneu
 from .vendor.nexkonten import factor as konten_factor
 from .vendor.nexkonten import setup as konten_setup
 from .vendor.nexsprachen import api as nexsprachen_api
+from .vendor.nexwasneu import api as wasneu_api
 
 logger = logging.getLogger("nexcanvas")
 
@@ -228,6 +229,11 @@ app.include_router(nexsprachen_api.router(
     operation_ids=LOCALES_OPERATION_IDS,
     schema_names={"LanguageEntry": "LocaleEntry"},
 ))
+# "What's new" from the shared module (vendor/nexwasneu): the texts of every version in the package (whatsnew/), so the
+# image carries them; the banner after an update, the row on "About" and the history ask these routes.
+nexwasneu.configure(nexwasneu.AppConfig(app_name="nexcanvas", version=lambda: __version__,
+                                        folder=Path(__file__).parent / "whatsnew", languages=("de", "en")))
+app.include_router(wasneu_api.router(viewer=whats_new_viewer))
 
 # The shared sign-in module learns who it runs in before the first request (vendor/nexoidc).
 oidc_store.configure()
