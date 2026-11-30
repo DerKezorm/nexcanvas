@@ -23,7 +23,8 @@ class Adapter(StandardAdapter):
     prefix = "/api/connections"
 
     def start(self) -> None:
-        """Three accounts with passwords and no second factor, each in a space of its own; API tokens switched on."""
+        """Three accounts with passwords and no second factor, each in a space of its own; API tokens and MCP keys
+        switched on."""
         from app.db import SessionLocal
         from app.models import MEMBER, OPERATOR, Account
         from app.security import brake, hash_password
@@ -47,7 +48,8 @@ class Adapter(StandardAdapter):
                 account = db.get(Account, self.ids[name])
                 assert account is not None
                 self.spaces[name] = spaces.create(db, account, f"Space of {name}").id
-            settings_service.save(db, {"api_tokens_allowed": True})
+            # API tokens and, since the module mcp, MCP keys switched on (both are off on a new installation).
+            settings_service.save(db, {"api_tokens_allowed": True, "mcp_enabled": True})
 
     def stop(self) -> None:
         for client in self.clients.values():
@@ -104,7 +106,11 @@ class Adapter(StandardAdapter):
         brake.forget()
         apitokens.forget()
         client = self.client("anonymous")
-        return client.get("/api/v1/me", headers={"Authorization": f"Bearer {secret}"}).status_code
+        headers = {"Authorization": f"Bearer {secret}"}
+        if kind == "mcp":
+            return client.post("/api/mcp", headers=headers,
+                               json={"jsonrpc": "2.0", "id": 1, "method": "initialize"}).status_code
+        return client.get("/api/v1/me", headers=headers).status_code
 
     def owe_factor(self) -> None:
         """The operator requires a second factor; the owner signs in with a password and has none. Its browser still

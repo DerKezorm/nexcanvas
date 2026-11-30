@@ -401,6 +401,14 @@ class KontenStore:
             .order_by(ApiToken.created_at)
         )
         found = [Access(row.id, nexkonten.ACCESS_API_KEY, row.name, row.last_used_at) for row in tokens]
+        # MCP keys and connected programs (module mcp) are keys too: listed and removed with the API tokens.
+        from ..models_mcp import McpKey
+
+        mcp_keys = self.db.scalars(
+            select(McpKey).where(McpKey.account_id == int(account_id), McpKey.blocked_at.is_(None))
+            .order_by(McpKey.created_at)
+        )
+        found += [Access(f"mcp-{row.id}", nexkonten.ACCESS_API_KEY, row.name, row.last_used_at) for row in mcp_keys]
         # Sessions of the module's kind "device" (nexcanvas pairs no app today; the table holds them as the module
         # keeps them).
         found += [
@@ -415,7 +423,10 @@ class KontenStore:
         return found
 
     def revoke_access(self, account_id: AccountId) -> int:
+        from .schluessel_store import KeyStore
+
         gone = int(self.db.execute(delete(ApiToken).where(ApiToken.account_id == int(account_id))).rowcount or 0)
+        gone += KeyStore(self.db).end_mcp_keys_of(account_id)
         gone += int(self.db.execute(delete(AuthSession).where(AuthSession.account_id == int(account_id),
                                                               AuthSession.kind == KIND_DEVICE)).rowcount or 0)
         gone += self.remove_passkeys(account_id)
@@ -910,8 +921,12 @@ class KontenStore:
         work again once it is back (Bauplan E41); device sessions of the module's kind rest as well (G26). A sign-in
         waiting for its code stays as it is but counts for nothing while the account is out: the code step hears that
         the account is blocked (``routers/totp``), as in 0.10.0."""
+        from .schluessel_store import KeyStore
+
         self.db.execute(delete(AuthSession).where(AuthSession.account_id == int(account_id),
                                                   AuthSession.kind.in_((KIND_BROWSER, KIND_WAITING))))
+        # Connected AI programs end like the sessions (E42); MCP keys made by hand rest like API tokens (E41).
+        KeyStore(self.db).end_programs_of(account_id)
         self.renew_device_key(account_id)
 
     def on_shut_out(self, account: KontoAccount) -> None:
@@ -936,8 +951,10 @@ class KontenStore:
         if row is None:
             return
         from . import totp
+        from .schluessel_store import KeyStore
 
         self.db.execute(delete(ApiToken).where(ApiToken.account_id == row.id))
+        KeyStore(self.db).end_mcp_keys_of(row.id)
         self.db.execute(delete(AuthSession).where(AuthSession.account_id == row.id))
         self.db.execute(update(FormerName).where(FormerName.account_id == row.id).values(account_id=None))
         self.db.add(FormerName(account_id=None, name=row.name))

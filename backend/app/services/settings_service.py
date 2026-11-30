@@ -51,6 +51,13 @@ DEFAULTS: dict[str, Any] = {
     "shares_allowed": False,
     #: Tokens for programs such as n8n or nexdeck (``/api/v1``): closed until the operator opens it.
     "api_tokens_allowed": False,
+    #: AI programs over MCP (``/api/mcp``, module mcp): off on every installation until the operator opens it (MCP
+    #: decision 5; nexcanvas had no MCP before). The module's settings beside it: whether programs may connect by
+    #: OAuth, the highest level and the blocked tools (``None``: the module's defaults).
+    "mcp_enabled": False,
+    "mcp_programs": None,
+    "mcp_max_level": None,
+    "mcp_blocked_tools": None,
     #: Whether the lead of a team changes its members: off unless the operator turns it on, also in installations from
     #: before. Taking somebody into a team gives them the team's rights in
     #: every space.

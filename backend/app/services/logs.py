@@ -26,8 +26,9 @@ from ..vendor import nexlog
 from ..vendor.nexlog import *
 
 #: The prefixes of nexcanvas' own keys (the API tokens, and the calendar-like keys of 0.10.0 the log blacked out as
-#: ``nx[aclr]_``): what follows them never reaches the log.
-KEY_PREFIXES = ("nxa_", "nxc_", "nxl_", "nxr_")
+#: ``nx[aclr]_``), and the MCP keys, refresh tokens and codes of the module mcp (``nxm_``, ``nxmr_``, ``nxmc_``): what
+#: follows them never reaches the log.
+KEY_PREFIXES = ("nxa_", "nxc_", "nxl_", "nxr_", "nxm_", "nxmr_", "nxmc_")
 #: Tokens that stand in an address without a prefix of their own, besides the module's (``/invite/``, ``/public/``,
 #: ``/s/``, ``/oauth/authorize/`` …): as 0.10.0 blacked them out.
 TOKEN_PATHS = ("invite", "public", "s", "oauth/authorize")
