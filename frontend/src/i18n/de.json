@@ -1121,5 +1121,20 @@
       "rename_board": "Board umbenennen",
       "trash_board": "Board in den Papierkorb legen"
     }
+  },
+  "pwa": {
+    "update": "Es gibt eine neue Version von nexcanvas.",
+    "reload": "Neu laden",
+    "install": {
+      "title": "Auf diesem Gerät installieren",
+      "text": "Installiert startet nexcanvas wie eine App: im eigenen Fenster ohne Browserleiste und mit eigenem Symbol.",
+      "button": "Installieren",
+      "asked": "Der Browser hat gefragt. Hast du zugestimmt, findest du nexcanvas bei deinen Apps.",
+      "ios": "Auf iPhone und iPad: Teilen › Zum Home-Bildschirm.",
+      "installed": "nexcanvas läuft auf diesem Gerät schon als installierte App.",
+      "safari": "In Safari auf dem Mac: Ablage › Zum Dock hinzufügen.",
+      "firefox": "Firefox kann Web-Apps nicht installieren. Öffne nexcanvas dafür in einem anderen Browser, etwa Chrome, Edge oder Safari.",
+      "other": "Bietet dein Browser hier keinen Knopf an, findest du das Installieren in seinem Menü, etwa unter „App installieren“ oder „Zum Startbildschirm hinzufügen“."
+    }
   }
 }

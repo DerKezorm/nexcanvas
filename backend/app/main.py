@@ -276,11 +276,17 @@ app.include_router(wasneu_api.router(viewer=whats_new_viewer))
 oidc_store.configure()
 
 
-#: Files at the top of ``frontend/public`` that a browser asks the server about again before each use: the mark and the
-#: theme script. ``no-cache`` does not mean "do not keep", it means "ask first"; an unchanged file comes back as 304.
+#: Files at the top of ``frontend/public`` that a browser asks the server about again before each use: the mark, the
+#: theme script, the service worker and the manifest. ``no-cache`` does not mean "do not keep", it means "ask first";
+#: an unchanged file comes back as 304.
 #: ⚠️ The mark belongs here: without a header the browser guesses how long it may keep it, and after a sister app's new
 #: mark the tab kept the old one. test_basics.py checks that every file at the top of public/ is listed.
-FRESH = frozenset({"logo.svg", "theme.js"})
+FRESH = frozenset({"logo.svg", "theme.js", "sw.js", "manifest.webmanifest"})
+#: The installable web app: the service worker and the manifest with their own types, not left to the guess of the
+#: system's type table (older ones know no ``.webmanifest``); a new build is a new worker, so both are in FRESH.
+TYPES = {"sw.js": "text/javascript", "manifest.webmanifest": "application/manifest+json"}
+#: The mark of the start page: the one answer to a page the service worker may keep (``public/sw.js``).
+SHELL_HEADER = "X-Nexcanvas-Shell"
 
 
 def _mount_frontend(target: FastAPI, dist: Path) -> None:
@@ -298,8 +304,9 @@ def _mount_frontend(target: FastAPI, dist: Path) -> None:
             return JSONResponse(status_code=404, content={"detail": detail("not_found", "Not found.")})
         candidate = (dist / path).resolve()
         if path and candidate.is_file() and root in candidate.parents and candidate != start_page:
-            return FileResponse(candidate, headers={"Cache-Control": "no-cache"} if path in FRESH else None)
-        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+            return FileResponse(candidate, media_type=TYPES.get(path),
+                                headers={"Cache-Control": "no-cache"} if path in FRESH else None)
+        return FileResponse(index, headers={"Cache-Control": "no-cache", SHELL_HEADER: "1"})
 
 
 _mount_frontend(app, get_settings().frontend_dist)

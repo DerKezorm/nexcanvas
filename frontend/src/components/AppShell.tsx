@@ -11,6 +11,7 @@ import { NewSpaceDialog } from './NewSpaceDialog'
 import { QuickSwitcher } from './QuickSwitcher'
 import { ThemeSwitcher } from './ThemeSwitcher'
 import { tabFetch } from '../lib/tabFetch'
+import { UpdateBanner } from '../pwa/register'
 import { useAuth } from '../state/auth'
 import { WhatsNewAfterUpdate } from '../vendor/nexwasneu'
 
@@ -103,6 +104,8 @@ export function AppShell() {
             <AccountMenu />
           </div>
         </header>
+        {/* A new version of the installed app waits (public/sw.js): "Neu laden" takes it. */}
+        <UpdateBanner />
         {/* "What's new" after an update, from the shared module wasneu: the texts of the server, read per account. */}
         <WhatsNewAfterUpdate app="nexcanvas" logo="/logo.svg" fetcher={tabFetch} language={i18n.language} onSeen={() => void refresh()} />
         <div className="flex min-h-0 flex-1">

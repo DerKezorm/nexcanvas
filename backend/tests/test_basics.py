@@ -104,6 +104,30 @@ def test_the_mark_and_the_theme_script_are_asked_for_again(tmp_path: Path) -> No
     assert "cache-control" not in client.get("/favicon.svg").headers
 
 
+def test_the_service_worker_and_the_manifest_come_with_their_types_and_are_asked_for_again(tmp_path: Path) -> None:
+    """The installable web app: a browser takes a worker only as JavaScript and a manifest best as its own type, and a
+    kept old worker would hold every tab to an old build. Only the start page carries the mark the worker keeps."""
+    client = _built(tmp_path)
+    dist = tmp_path / "dist"
+    (dist / "sw.js").write_bytes(b"// made up worker")
+    (dist / "manifest.webmanifest").write_bytes(b'{"name": "nexcanvas"}')
+    worker = client.get("/sw.js")
+    assert worker.status_code == 200 and worker.text == "// made up worker"
+    assert worker.headers["content-type"].startswith("text/javascript")
+    assert worker.headers["cache-control"] == "no-cache"
+    assert "x-nexcanvas-shell" not in worker.headers
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200 and manifest.json() == {"name": "nexcanvas"}
+    assert manifest.headers["content-type"].startswith("application/manifest+json")
+    assert manifest.headers["cache-control"] == "no-cache"
+    # The start page, under any address of the app, is the one answer marked for the worker; a built file is not.
+    for address in ("/", "/b/12", "/settings/connections"):
+        page = client.get(address)
+        assert page.headers["x-nexcanvas-shell"] == "1" and page.headers["cache-control"] == "no-cache", address
+    assert "x-nexcanvas-shell" not in client.get("/assets/app.js").headers
+    assert "x-nexcanvas-shell" not in client.get("/api/nothing").headers
+
+
 def test_every_file_at_the_top_of_public_is_asked_for_again() -> None:
     frontend = Path(__file__).resolve().parents[2] / "frontend"
     files = {path.name for path in (frontend / "public").iterdir() if path.is_file()}

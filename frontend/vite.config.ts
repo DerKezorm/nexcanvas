@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -55,8 +55,40 @@ function pdfjsData(): Plugin {
   }
 }
 
+/** The built files the start page names itself (its script, its styles, the chunks it preloads): the shell the
+ * service worker keeps (`public/sw.js`), as nextime's. Nothing else: no icons, no manifest, no data of pdf.js. */
+export function namedAssets(html: string): string[] {
+  const found = new Set<string>()
+  for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^"?#]+)"/g)) found.add(match[1])
+  return [...found].sort()
+}
+
+/** The service worker learns its build: a stamp from the start page and the worker itself, and the files of the shell
+ * (`public/sw.js`). A new build is a new worker, and its cache has a name of its own. */
+function serviceWorker(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'service-worker',
+    apply: 'build',
+    configResolved(config) {
+      outDir = config.build.outDir
+    },
+    writeBundle() {
+      const root = new URL('./', import.meta.url)
+      const dist = new URL(outDir.replace(/\\/g, '/') + '/', root)
+      const html = readFileSync(new URL('index.html', dist), 'utf8')
+      const worker = readFileSync(new URL('sw.js', dist), 'utf8')
+      const shell = namedAssets(html)
+      const stamp = createHash('sha256').update(html).update(worker).update(shell.join('\n')).digest('hex').slice(0, 16)
+      const written = worker.replace("'__NEXCANVAS_BUILD__'", JSON.stringify(stamp)).replace('/* __NEXCANVAS_SHELL__ */ []', JSON.stringify(shell))
+      if (written === worker) throw new Error('sw.js: the marks for the build are missing')
+      writeFileSync(new URL('sw.js', dist), written)
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), iconWithChecksum(), pdfjsData()],
+  plugins: [react(), tailwindcss(), iconWithChecksum(), pdfjsData(), serviceWorker()],
   build: {
     rollupOptions: {
       output: {

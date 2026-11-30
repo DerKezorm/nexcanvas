@@ -5,6 +5,7 @@
  */
 import { useTranslation } from 'react-i18next'
 
+import { InstallCard } from '../../pwa/InstallCard'
 import { AllKeys, ConnectionKeys, Interfaces } from '../../tokens/KeysCards'
 import { Button, Notice, type GeneralPart } from '../../vendor/nexui'
 import { AboutArea } from './AboutArea'
@@ -38,7 +39,13 @@ export function AreaContent({ area }: { area: AreaSlug }) {
     case 'shapes':
       return <ShapesArea />
     case 'connections':
-      return <ConnectionKeys />
+      // "Auf diesem Gerät installieren" first, where nextime has it (after its devices, which nexcanvas has none of).
+      return (
+        <>
+          <InstallCard />
+          <ConnectionKeys />
+        </>
+      )
     case 'general':
       return <GeneralArea />
     case 'server-connections':
