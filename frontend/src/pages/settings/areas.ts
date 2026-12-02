@@ -3,8 +3,9 @@
  * every account (Profile, Security, Appearance, then nexcanvas' own Spaces and Shapes, Connections), "Server" for
  * the operator only (General, Connections, Sign-in, Mail, Storage and backups, nexcanvas' own Shapes for everybody,
  * Accounts, Log), and "Über nexcanvas" (`/settings/about`) for everyone, set apart at the end. Titles and lines of the
- * shared areas come from the ui kit (`areaText`); nexcanvas' own keep theirs (`settings.areas.<slug>`). There is no area
- * "Benachrichtigungen": nexcanvas sends nothing one could choose a way for (its notices stand in the app).
+ * shared areas come from the ui kit (`areaText`); nexcanvas' own keep theirs (`settings.areas.<slug>`). Since 0.12.0
+ * (teilen 0.1.3) the shared area "Benachrichtigungen" after nexcanvas' own ones, as nexlore has it: the mail way and the
+ * switch of the mail when somebody shares a space (nexcanvas' notices stand in the app).
  *
  * The addresses of 0.10.0 lead to their area: `/account?tab=…`, `/settings?tab=…&sub=…`, `/about`
  * (`formerAddress`), with what else they carried (`?packages=` of a space, `?linked=` of a provider). The area "Teams" of
@@ -23,6 +24,7 @@ export type AreaSlug =
   | 'appearance'
   | 'spaces'
   | 'shapes'
+  | 'notifications'
   | 'connections'
   | 'general'
   | 'server-connections'
@@ -45,6 +47,7 @@ export const AREAS: Area[] = [
   { slug: 'appearance', group: 'account', icon: 'Palette' },
   { slug: 'spaces', group: 'account', icon: Box, own: true },
   { slug: 'shapes', group: 'account', icon: Shapes, own: true },
+  { slug: 'notifications', group: 'account', icon: 'Bell' },
   { slug: 'connections', group: 'account', icon: 'Plug' },
   { slug: 'general', group: 'server', icon: 'SlidersHorizontal' },
   { slug: 'server-connections', group: 'server', icon: 'Plug' },

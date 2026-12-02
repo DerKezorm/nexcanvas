@@ -828,6 +828,9 @@ PREFERENCES: dict[str, tuple[Any, ...]] = {
     "start": ("boards", "last"),
     #: The shape library beside the tools of a board: folded (its shapes then only in the tools) or open.
     "library_open": (False, True),
+    #: The mail "X shared a space with you" (teilen 0.1.3, decision 8): on from the start, the person switches it off
+    #: under My account › Notifications; the module asks it through ``TeilenStore.share_mail``.
+    "share_mail": (True, False),
 }
 #: Lists an account keeps: shapes it starred and the ones it took last, as ``package/shape``; the most of each.
 PREFERENCE_LISTS: dict[str, int] = {"library_favorites": 200, "library_recent": 12}

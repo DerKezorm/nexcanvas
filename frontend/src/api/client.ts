@@ -195,6 +195,8 @@ export type Preferences = {
   library_recent?: string[]
   /** Packages switched off for the own library, by id. */
   library_hidden?: string[]
+  /** The mail when somebody shares a space with the account (teilen 0.1.3): on until switched off. */
+  share_mail?: boolean
 }
 
 export type Member = { id: number; name: string; color_key?: string; display_name: string; role: Role; avatar: string | null }

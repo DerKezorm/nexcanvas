@@ -507,6 +507,11 @@
     "spacesMine": "Your spaces",
     "things": "boards",
     "thingsDative": "boards",
+    "notifications": {
+      "noAddress": "Your account has no mail address yet. Add it under Profile.",
+      "shareMailNoServer": "This server has no mail server yet; until it has one, no mail goes out.",
+      "shareMailNoAddress": "Your account has no mail address; add it under Profile and the mail will come."
+    },
     "areas": {
       "spaces": {
         "title": "Spaces",
@@ -833,7 +838,6 @@
     "accept": "Accept",
     "decline": "Decline",
     "seen": "Seen",
-    "leave": "Leave",
     "menu_one": "One message for you",
     "menu_other": "{{count}} messages for you",
     "section_one": "New for you",

@@ -11,6 +11,7 @@ import { api, ApiError, type AddressQuestion, type SpaceInfo } from '../../api/c
 import { actsBeyond, SpaceShareDialog } from '../../components/SpaceShareDialog'
 import { MailCard as PostMailCard } from '../../vendor/nexpost/MailCard'
 import type { PostRequest } from '../../vendor/nexpost/mailserver'
+import { useShareTexts } from '../../vendor/nexteilen'
 import { Button, Card, Row, Rows } from '../../vendor/nexui'
 import { ASKED, useAction } from './actions'
 import { Outcome } from './Outcome'
@@ -81,7 +82,8 @@ type AdminSpace = { id: number; name: string; members: number; managers: string[
 
 /** Every space with who manages it, without its contents: the operator resets rights here. */
 export function AllSpacesCard() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const terms = useShareTexts(i18n.language).terms
   const [spaces, setSpaces] = useState<AdminSpace[]>([])
   const [open, setOpen] = useState<AdminSpace | null>(null)
   const { problem, run } = useAction()
@@ -108,7 +110,7 @@ export function AllSpacesCard() {
               }
               action={
                 <Button size="sm" kind="secondary" icon={actsBeyond(space) ? 'Users' : Share2} onClick={() => setOpen(space)} testId={`all-spaces-rights-${space.id}`}>
-                  {actsBeyond(space) ? t('server.allSpaces.rights') : t('share.button')}
+                  {actsBeyond(space) ? t('server.allSpaces.rights') : terms.share}
                 </Button>
               }
             />

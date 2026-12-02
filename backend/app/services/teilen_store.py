@@ -18,8 +18,9 @@ through a team; teams are gone since 0.12.0 (their rights are shares of each mem
 
 Sharing is **direct**, as in every nex app: the person has the space at once and finds a notice under "New" with
 "Leave" beside it (``notices.SHARED``), and the module's mail "X shared Y with you" goes out when a mail server is set
-up. Until 0.10.0 a manager only invited by name and the person accepted under "New"; open invitations of before can
-still be accepted.
+up, unless the person switched it off under My account › Notifications (``share_mail``, since teilen 0.1.3). Until
+0.10.0 a manager only invited by name and the person accepted under "New"; open invitations of before can still be
+accepted.
 
 No link for guests over the module: nexcanvas' public pages of a board (``routers/shares.py``: expiry, password) stay
 its own tool and would do the same twice.
@@ -212,9 +213,18 @@ class TeilenStore:
 
     # --- Mail ---------------------------------------------------------------------------------------------------
 
+    def share_mail(self, account: Any) -> bool:
+        """Whether the person wants the mail "X shared Y with you" (teilen 0.1.3, decision 8): on from the start, off
+        only where it switched it off under My account › Notifications (``preferences["share_mail"]``, kept with the
+        account's other preferences, ``PUT /api/me/preferences``)."""
+        row = self.db.get(Account, int(account)) if str(account).isdigit() else None
+        chosen = row.preferences if row is not None and isinstance(row.preferences, dict) else {}
+        return chosen.get("share_mail") is not False
+
     def notify(self, account: Any) -> Any:
-        """The module's mail "X shared Y with you", in the person's language (the post module's chain), when a mail
-        server and the public address are set up (a link in a mail never points anywhere a request made up)."""
+        """Where the module's mail "X shared Y with you" goes, in the person's language (the post module's chain),
+        when a mail server and the public address are set up (a link in a mail never points anywhere a request made
+        up). Whether the person wants it at all is ``share_mail``'s."""
         row = self.db.get(Account, int(account))
         if row is None or row.deleted_at is not None or row.blocked_at is not None or not row.email:
             return None

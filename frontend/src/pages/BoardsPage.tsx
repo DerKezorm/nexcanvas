@@ -19,6 +19,7 @@ import { Popover } from '../components/Popover'
 import { Sidebar } from '../components/Sidebar'
 import { actsBeyond, SpaceShareDialog } from '../components/SpaceShareDialog'
 import { useAuth } from '../state/auth'
+import { useShareTexts } from '../vendor/nexteilen'
 import { ConfirmDialog } from '../vendor/nexui'
 import { troubleText, useAction } from './settings/actions'
 import { ago } from '../lib/time'
@@ -28,6 +29,7 @@ type Sort = 'updated' | 'title' | 'created'
 /** The overview: all boards or those of one space, as cards with a small picture. */
 export function BoardsPage() {
   const { t, i18n } = useTranslation()
+  const terms = useShareTexts(i18n.language).terms
   const boards = useBoards()
   const shell = useShell()
   const [params] = useSearchParams()
@@ -96,7 +98,7 @@ export function BoardsPage() {
                 {space?.role === 'manage' && (
                   <button type="button" onClick={() => setSharing(true)} className="flex items-center gap-1.5 rounded-full border border-ink-700 px-3 py-1 text-xs text-mist-300 hover:bg-ink-850 hover:text-mist-100" data-testid="space-share">
                     <Share2 className="h-3.5 w-3.5" />
-                    {actsBeyond(space) ? t('server.allSpaces.rights') : t('share.button')}
+                    {actsBeyond(space) ? t('server.allSpaces.rights') : terms.share}
                   </button>
                 )}
                 {space && (

@@ -6,11 +6,14 @@ import { useBoards } from '../board/store'
 import { errorText } from '../lib/errors'
 import { aboutMe, answerNotice, leaveFromNotice, type Notice } from '../lib/notices'
 import { useAuth } from '../state/auth'
+import { useShareTexts } from '../vendor/nexteilen'
 
 /** The waiting notices as lines with their buttons, as in nexlore's sidebar: a shared space to keep ("Seen") or leave,
  * an invitation of before to accept or decline, anything else to mark seen. */
 export function NoticeList({ notices }: { notices: Notice[] }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  // "Verlassen" in the module's word (teilen 0.1.3, decision 10).
+  const terms = useShareTexts(i18n.language).terms
   const { me } = useAuth()
   const boards = useBoards()
   const [problem, setProblem] = useState<string | null>(null)
@@ -41,7 +44,7 @@ export function NoticeList({ notices }: { notices: Notice[] }) {
                     {t('notices.seen')}
                   </button>
                   <button type="button" onClick={() => leave(notice)} className="rounded-md px-2 py-0.5 text-xs text-mist-400 hover:bg-ink-850" data-testid="notice-leave">
-                    {t('notices.leave')}
+                    {terms.leave}
                   </button>
                 </>
               ) : notice.kind === 'invite' ? (

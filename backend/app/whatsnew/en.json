@@ -13,6 +13,11 @@
         "body": "The page “Teams” and the button “Teams” at every space are gone. A space is shared with “Share” at the space, with every account of the server to choose from."
       },
       {
+        "title": "The mail of a share, yours to switch off",
+        "where": "My account › Notifications",
+        "body": "When somebody shares a space with you, a mail with the name, your access and a button to it still comes as soon as the server can send mail. In the new area “Notifications” you switch it off for yourself and on again; it is on from the start."
+      },
+      {
         "title": "Rights in spaces of others",
         "where": "Server › Accounts › All spaces",
         "body": "A space that is not shared with you opens “Rights in …”: change members and their rights, put somebody in by username or take them out. Everybody in the space is told under “New for you”, as before.",
@@ -23,6 +28,7 @@
     "small": [
       "The tables of the teams stay unchanged in the database, and a backup is made before the change. That is the way back to 0.11.0.",
       "The switch “Team leads change their teams” is gone.",
+      "The board search (Ctrl K) and the shape search empty with the X or with Escape, the cursor stays in them; a second Escape closes the board search.",
       "No new variables, ports or paths."
     ]
   },

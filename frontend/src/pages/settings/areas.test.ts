@@ -5,7 +5,7 @@ import { AREAS, areasFor, formerAddress, resolveArea } from './areas'
 describe('the areas of the settings', () => {
   it('stand in the order of the plan: My account, then the server', () => {
     expect(AREAS.map((area) => area.slug)).toEqual([
-      'profile', 'security', 'appearance', 'spaces', 'shapes', 'connections',
+      'profile', 'security', 'appearance', 'spaces', 'shapes', 'notifications', 'connections',
       'general', 'server-connections', 'sign-in', 'mail', 'storage', 'server-shapes', 'accounts', 'log',
     ])
   })

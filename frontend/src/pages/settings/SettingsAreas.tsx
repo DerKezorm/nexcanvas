@@ -1,6 +1,6 @@
 /**
  * What each area of the settings shows, in the order of the plan "Einstellungen": only cards. The cards stay in their
- * files (`AccountTab`, `AppearanceArea`, `SpacesArea`, `GeneralCards`, `SignInArea`, `ServerCards`, `StorageArea`,
+ * files (`AccountTab`, `AppearanceArea`, `SpacesArea`, `NotificationsArea`, `GeneralCards`, `SignInArea`, `ServerCards`, `StorageArea`,
  * `AccountsTab`, `LogCard`, `AboutArea`, `tokens/KeysCards`); an area only picks them.
  */
 import { useTranslation } from 'react-i18next'
@@ -15,6 +15,7 @@ import { AppearanceArea } from './AppearanceArea'
 import type { AreaSlug } from './areas'
 import { FeaturesCard, LanguagesCard, LimitsCard } from './GeneralCards'
 import { LogCard } from './LogCard'
+import { NotificationsArea } from './NotificationsArea'
 import { AllSpacesCard, MailCard, useServerSettings } from './ServerCards'
 import { SignInArea } from './SignInArea'
 import { ServerShapesArea, ShapesArea, SpacesArea } from './SpacesArea'
@@ -36,6 +37,8 @@ export function AreaContent({ area }: { area: AreaSlug }) {
       return <SpacesArea />
     case 'shapes':
       return <ShapesArea />
+    case 'notifications':
+      return <NotificationsArea />
     case 'connections':
       // "Auf diesem Gerät installieren" first, where nextime has it (after its devices, which nexcanvas has none of).
       return (

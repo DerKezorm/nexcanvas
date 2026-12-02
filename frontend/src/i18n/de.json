@@ -507,6 +507,11 @@
     "spacesMine": "Deine Bereiche",
     "things": "Boards",
     "thingsDative": "Boards",
+    "notifications": {
+      "noAddress": "Dein Konto hat noch keine Mail-Adresse. Trag sie unter Profil ein.",
+      "shareMailNoServer": "Auf diesem Server ist noch kein Mailserver eingerichtet; bis dahin kommt keine Mail.",
+      "shareMailNoAddress": "Dein Konto hat keine Mail-Adresse; trag sie unter Profil ein, dann kommt die Mail."
+    },
     "areas": {
       "spaces": {
         "title": "Bereiche",
@@ -833,7 +838,6 @@
     "accept": "Annehmen",
     "decline": "Ablehnen",
     "seen": "Gesehen",
-    "leave": "Verlassen",
     "menu_one": "Eine Nachricht für dich",
     "menu_other": "{{count}} Nachrichten für dich",
     "section_one": "Neu für dich",

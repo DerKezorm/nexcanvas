@@ -17,6 +17,7 @@ import { LibraryChoice } from '../../components/LibraryChoice'
 import { PackageList } from '../../components/ShapePackages'
 import { actsBeyond, SpaceShareDialog } from '../../components/SpaceShareDialog'
 import { useAuth } from '../../state/auth'
+import { useShareTexts } from '../../vendor/nexteilen'
 import { Button, Card, ConfirmDialog, Row, Rows } from '../../vendor/nexui'
 import { troubleText, useAction } from './actions'
 import { Outcome } from './Outcome'
@@ -24,7 +25,8 @@ import { Outcome } from './Outcome'
 type Binned = { id: number; name: string; color: string; deleted_at: string }
 
 export function SpacesArea() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const terms = useShareTexts(i18n.language).terms
   const boards = useBoards()
   const [sharing, setSharing] = useState<Space | null>(null)
   const [leaving, setLeaving] = useState<Space | null>(null)
@@ -64,7 +66,7 @@ export function SpacesArea() {
                   )}
                   {s.role === 'manage' ? (
                     <Button size="sm" kind="secondary" icon={actsBeyond(s) ? 'Users' : Share2} onClick={() => setSharing(s)} testId={`space-share-${s.id}`}>
-                      {actsBeyond(s) ? t('server.allSpaces.rights') : t('share.button')}
+                      {actsBeyond(s) ? t('server.allSpaces.rights') : terms.share}
                     </Button>
                   ) : (
                     <Button size="sm" kind="secondary" icon={LogOut} onClick={() => setLeaving(s)} testId={`space-leave-${s.id}`}>

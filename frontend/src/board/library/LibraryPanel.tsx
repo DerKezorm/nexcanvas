@@ -1,8 +1,9 @@
-import { ChevronDown, ChevronRight, PanelLeftClose, Search, Shapes, Star, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, PanelLeftClose, Shapes, Star, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
+import { SearchField } from '../../vendor/nexui'
 import { ShapeTile } from './LibShape'
 import { useLibrary } from './registry'
 import { named, shapeKey, type ShapeDef, type ShapePackage } from './types'
@@ -152,10 +153,8 @@ export function LibraryPanel({
           {sheet ? <X className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </button>
       </div>
-      <label className="flex items-center gap-2 rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1.5">
-        <Search className="h-3.5 w-3.5 text-mist-500" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('library.search')} aria-label={t('library.search')} className="min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none placeholder:text-mist-600" />
-      </label>
+      {/* The kit's search field (ui 1.5.0): an X and Escape empty it, the focus stays. */}
+      <SearchField value={query} onValue={setQuery} label={t('library.search')} size="sm" testId="library-search" />
       <div className="nc-scroll -mx-1 mt-1 min-h-0 flex-1 overflow-y-auto px-1">
         {found ? (
           <>

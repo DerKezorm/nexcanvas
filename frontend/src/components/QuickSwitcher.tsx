@@ -1,13 +1,15 @@
-import { LayoutDashboard, Plus, Search } from 'lucide-react'
+import { LayoutDashboard, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
 import { useBoards } from '../board/store'
 import type { Board } from '../board/types'
+import { SearchField } from '../vendor/nexui'
 import { useShell } from './AppShell'
 
-/** Ctrl K, as in nexlore: type, arrows, Enter. Finds boards by name and by the words on them. */
+/** Ctrl K, as in nexlore: type, arrows, Enter. Finds boards by name and by the words on them. The field is the kit's
+ * search field (ui 1.5.0): Escape with words empties it, Escape in an empty field closes the switcher. */
 export function QuickSwitcher({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -46,17 +48,17 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim p-4 pt-[12vh]" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={t('search.button')} className="w-full max-w-xl overflow-hidden rounded-2xl border border-ink-700 bg-ink-900 shadow-2xl shadow-black/50">
-        <div className="flex items-center gap-3 border-b border-ink-700/70 px-4">
-          <Search className="h-4 w-4 text-mist-500" />
-          <input
+        <div className="flex items-center gap-3 border-b border-ink-700/70 px-3 py-2.5">
+          <SearchField
             autoFocus
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
+            onValue={(value) => {
+              setQuery(value)
               setIndex(0)
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') onClose()
+              // With words Escape empties the field (the kit's way); in an empty field it closes the switcher.
+              if (e.key === 'Escape' && !query) onClose()
               if (e.key === 'ArrowDown') {
                 e.preventDefault()
                 setIndex((i) => (i + 1) % rows)
@@ -67,8 +69,9 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
               }
               if (e.key === 'Enter') open(index)
             }}
+            label={t('search.button')}
             placeholder={t('search.placeholder')}
-            className="w-full bg-transparent py-3.5 text-sm text-mist-100 placeholder:text-mist-600 focus:outline-none"
+            testId="quick-search"
           />
           <kbd>Esc</kbd>
         </div>

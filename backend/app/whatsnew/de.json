@@ -13,6 +13,11 @@
         "body": "Die Seite „Teams“ und der Knopf „Teams“ an jedem Bereich sind weg. Teilen geht über „Teilen“ am Bereich, mit allen Konten des Servers zur Auswahl."
       },
       {
+        "title": "Mail beim Teilen, für dich abschaltbar",
+        "where": "Mein Konto › Benachrichtigungen",
+        "body": "Teilt jemand einen Bereich mit dir, kommt wie bisher eine Mail mit dem Namen, deinem Recht und einem Knopf dorthin, sobald der Server Mail verschicken kann. Im neuen Bereich „Benachrichtigungen“ schaltest du sie für dich ab und wieder an; ab Werk ist sie an."
+      },
+      {
         "title": "Rechte in Bereichen anderer",
         "where": "Server › Konten › Alle Bereiche",
         "body": "Ein Bereich, der nicht mit dir geteilt ist, öffnet „Rechte in …“: Mitglieder und ihr Recht ändern, jemanden mit Benutzernamen aufnehmen oder herausnehmen. Alle im Bereich erfahren es unter „Neu für dich“, wie bisher.",
@@ -23,6 +28,7 @@
     "small": [
       "Die Tabellen der Teams bleiben unverändert in der Datenbank stehen, und vor der Umstellung entsteht eine Sicherung. So führt der Weg zurück zu 0.11.0.",
       "Der Schalter „Teamleitungen ändern ihre Teams“ ist weg.",
+      "Die Board-Suche (Strg K) und die Formensuche leeren sich mit dem X oder mit Escape, der Cursor bleibt drin; ein zweites Escape schließt die Board-Suche.",
       "Keine neuen Variablen, Ports oder Pfade."
     ]
   },
