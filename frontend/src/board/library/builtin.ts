@@ -9,6 +9,13 @@ import { bpmn } from './bpmn'
 import { BLUE, circle, ellipse, gearPath, LIGHT, line, lines, mark, outline, path, polygonPoints, rect, starPoints, stroke, through } from './draw'
 import { house } from './house'
 import { signs } from './signs'
+import * as moreBasic from './packs/more-basic'
+import * as moreRoom from './packs/more-room'
+import * as moreProject from './packs/more-project'
+import * as moreNetwork from './packs/more-network'
+import * as moreUml from './packs/more-uml'
+import * as moreHouse from './packs/more-house'
+import * as moreSigns from './packs/more-signs'
 import type { ShapeDef, ShapePackage } from './types'
 import { uml } from './uml'
 
@@ -364,14 +371,15 @@ const net: ShapeDef[] = [
   { id: 'reverse-proxy', name: { de: 'Reverse Proxy', en: 'Reverse proxy' }, words: ['proxy', 'nginx', 'traefik', 'caddy', 'vorschalt'], vw: 90, vh: 50, keep: true, elements: [rect(0, 0, 90, 50, { rx: 8 }), stroke('M14 25H44M36 17L44 25L36 33M76 15H54M62 9L54 15L62 21M76 35H54M62 29L54 35L62 41', 2)], text: beside, fill: BLUE },
 ]
 
+/** The packages in the first page's code; the 17 of 0.13 come with the first board (`extra.ts`, `EXTRA_PACKAGES`). */
 export const BUILTIN: ShapePackage[] = [
-  { ...META, id: 'basic', name: { de: 'Grundformen', en: 'Basic shapes' }, shapes: basic },
+  { ...META, id: 'basic', name: { de: 'Grundformen', en: 'Basic shapes' }, shapes: [...basic, ...moreBasic.SHAPES] },
   { ...META, id: 'flow', name: { de: 'Ablaufdiagramm', en: 'Flowchart' }, shapes: flow },
-  { ...META, id: 'room', name: { de: 'Raumplan', en: 'Floor plan' }, shapes: room },
-  { ...META, id: 'project', name: { de: 'Projektmanagement', en: 'Project management' }, shapes: project },
-  { ...META, id: 'network', name: { de: 'Netzwerk', en: 'Network' }, shapes: net },
-  { ...META, id: 'uml', name: { de: 'UML und Software', en: 'UML and software' }, shapes: uml },
+  { ...META, id: 'room', name: { de: 'Raumplan', en: 'Floor plan' }, shapes: [...room, ...moreRoom.SHAPES] },
+  { ...META, id: 'project', name: { de: 'Projektmanagement', en: 'Project management' }, shapes: [...project, ...moreProject.SHAPES] },
+  { ...META, id: 'network', name: { de: 'Netzwerk', en: 'Network' }, shapes: [...net, ...moreNetwork.SHAPES] },
+  { ...META, id: 'uml', name: { de: 'UML und Software', en: 'UML and software' }, shapes: [...uml, ...moreUml.SHAPES] },
   { ...META, id: 'bpmn', name: { de: 'BPMN', en: 'BPMN' }, shapes: bpmn },
-  { ...META, id: 'house', name: { de: 'Haus und Elektro', en: 'House and electrics' }, shapes: house },
-  { ...META, id: 'signs', name: { de: 'Symbole und Pfeile', en: 'Signs and arrows' }, shapes: signs },
+  { ...META, id: 'house', name: { de: 'Haus und Elektro', en: 'House and electrics' }, shapes: [...house, ...moreHouse.SHAPES] },
+  { ...META, id: 'signs', name: { de: 'Symbole und Pfeile', en: 'Signs and arrows' }, shapes: [...signs, ...moreSigns.SHAPES] },
 ]

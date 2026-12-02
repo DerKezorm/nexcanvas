@@ -828,6 +828,8 @@ PREFERENCES: dict[str, tuple[Any, ...]] = {
     "start": ("boards", "last"),
     #: The shape library beside the tools of a board: folded (its shapes then only in the tools) or open.
     "library_open": (False, True),
+    #: The look the own library shows its shapes in and new shapes get: smooth, by hand, as a line drawing (0.13).
+    "library_look": ("smooth", "sketch", "line"),
     #: The mail "X shared a space with you" (teilen 0.1.3, decision 8): on from the start, the person switches it off
     #: under My account › Notifications; the module asks it through ``TeilenStore.share_mail``.
     "share_mail": (True, False),

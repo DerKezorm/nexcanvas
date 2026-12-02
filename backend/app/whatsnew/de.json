@@ -1,6 +1,6 @@
 {
   "0.13.0": {
-    "lead": "nexcanvas sieht jetzt aus und bedient sich wie die anderen nex-Apps: Seitenleiste, Menüs, Symbole und Farben. Dazu drei Wünsche aus dem Unterricht: kräftige Farben, kein Schloss über allem Gesperrten und Einrasten beim Ändern der Größe.",
+    "lead": "nexcanvas sieht jetzt aus und bedient sich wie die anderen nex-Apps: Seitenleiste, Menüs, Symbole und Farben. Die Formenbibliothek ist viel größer, rund 1.230 Formen in 26 Paketen, jede glatt, als Skizze oder als Linienzeichnung. Dazu drei Wünsche aus dem Unterricht: kräftige Farben, kein Schloss über allem Gesperrten und Einrasten beim Ändern der Größe.",
     "sections": [
       {
         "title": "Kräftige Farben",
@@ -41,6 +41,26 @@
         "title": "Teilen wie überall",
         "where": "Bereich › … › Teilen",
         "body": "Ein Bereich wird über sein „…“ geteilt. Der Knopf „Teilen“ im Board fällt weg: Die Leseseite eines Boards heißt jetzt „Link für Gäste“ und steht im „…“ des Boards. Neue Links für Gäste haben kein Passwort mehr, wie in den anderen nex-Apps; ein Link mit Passwort von früher behält es, bis du es entfernst. Jeder schon verschickte Link öffnet weiter."
+      },
+      {
+        "title": "17 neue Formpakete",
+        "where": "Board › Formen",
+        "body": "Neu sind Menschen und Rollen, Gesichter und Gefühle, Tiere, Natur und Wetter, Essen und Trinken, Verkehr und Reisen, Gebäude und Orte, Schule und Wissenschaft, Sport und Freizeit, Gesundheit, Büro und Geld, Technik und Geräte, Werkzeug und Handwerk, Musik und Kunst, Feiern, Bildschirm-Entwurf und Infografik. Auch die bisherigen Pakete sind gewachsen, etwa die Grundformen, der Raumplan um einen Garten und die Symbole und Pfeile."
+      },
+      {
+        "title": "Glatt, Skizze oder Linie",
+        "where": "Board › Formen",
+        "body": "Oben in der Formenbibliothek wählst du den Stil. Die Bibliothek zeigt dann alle Formen so, und neue Formen kommen so aufs Board, auch die aus der Werkzeugleiste. Die Wahl gilt nur für dich."
+      },
+      {
+        "title": "Der Stil an jeder Form",
+        "where": "Board › Form › Rand",
+        "body": "Neben der Linienstärke stellst du für jede Form einzeln Glatt, Skizze oder Linie ein. Alle drei folgen Füllung, Randfarbe und Linienstärke, und die Skizze sieht bei jedem Öffnen gleich aus. Das gilt auch für selbst gespeicherte und installierte Formen und für die Grundformen der Werkzeugleiste."
+      },
+      {
+        "title": "Jedes Paket einzeln an und aus",
+        "where": "Mein Konto › Formen in der Leiste",
+        "body": "Auch die neuen Pakete schaltest du einzeln aus und wieder an. Was schon auf einem Board liegt, bleibt dort."
       }
     ],
     "smallTitle": "Außerdem",
@@ -50,6 +70,8 @@
       "Die Tabellen der früheren Teams werden beim ersten Start gelöscht; ihre Rechte sind seit 0.12.0 eigene Freigaben. Vorher entsteht eine Sicherung.",
       "PDFs zeigt jetzt pdf.js 6.",
       "Die Knöpfe in allen Dialogen sehen aus wie in den anderen nex-Apps.",
+      "Auch die Board-Bilder für andere Programme zeigen jede Form in ihrem Stil.",
+      "Eine ältere Version von nexcanvas zeigt jede Form glatt; der Stil bleibt dabei erhalten.",
       "Keine neuen Variablen, Ports oder Pfade."
     ]
   },

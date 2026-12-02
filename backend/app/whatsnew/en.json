@@ -1,6 +1,6 @@
 {
   "0.13.0": {
-    "lead": "nexcanvas now looks and works like the other nex apps: sidebar, menus, symbols and colours. And three wishes from the classroom: strong colours, no lock over everything locked and snapping while changing the size.",
+    "lead": "nexcanvas now looks and works like the other nex apps: sidebar, menus, symbols and colours. The shape library is much larger, about 1,230 shapes in 26 packages, each smooth, as a sketch or as a line drawing. And three wishes from the classroom: strong colours, no lock over everything locked and snapping while changing the size.",
     "sections": [
       {
         "title": "Strong colours",
@@ -41,6 +41,26 @@
         "title": "Sharing as everywhere",
         "where": "Space › … › Share",
         "body": "A space is shared from its “…”. The “Share” button on the board is gone: a board’s reading page is now called “Link for guests” and sits in the board’s “…”. New links for guests no longer have a password, as in the other nex apps; a link with a password from before keeps it until you remove it. Every link already sent still opens."
+      },
+      {
+        "title": "17 new shape packages",
+        "where": "Board › Shapes",
+        "body": "New are People and roles, Faces and feelings, Animals, Nature and weather, Food and drink, Transport and travel, Buildings and places, School and science, Sports and leisure, Health, Office and money, Tech and devices, Tools and crafts, Music and arts, Celebrations, Wireframe and Infographic. The packages you know have grown too, among them the basic shapes, the floor plan with a garden, and signs and arrows."
+      },
+      {
+        "title": "Smooth, sketch or line",
+        "where": "Board › Shapes",
+        "body": "At the top of the shape library you choose the style. The library then shows every shape that way, and new shapes go onto the board in it, those from the toolbar too. The choice is yours alone."
+      },
+      {
+        "title": "The style of each shape",
+        "where": "Board › Shape › Outline",
+        "body": "Beside the line thickness you set smooth, sketch or line for each shape. All three follow the fill, the outline colour and the line thickness, and a sketch looks the same every time the board opens. This holds for shapes you saved or installed and for the basic shapes of the toolbar as well."
+      },
+      {
+        "title": "Each package on and off",
+        "where": "My account › Shapes in the library",
+        "body": "The new packages too are switched off and on one by one. What is already on a board stays there."
       }
     ],
     "smallTitle": "Also",
@@ -50,6 +70,8 @@
       "The tables of the former teams are deleted at the first start; their rights are shares of their own since 0.12.0. A backup is made before.",
       "PDFs are shown by pdf.js 6.",
       "The buttons in every dialog look as in the other nex apps.",
+      "The board pictures for other programs show each shape in its style as well.",
+      "An older version of nexcanvas shows every shape smooth; the style is kept all the same.",
       "No new variables, ports or paths."
     ]
   },

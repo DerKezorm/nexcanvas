@@ -3,7 +3,8 @@ import { NOTE_COLORS, paint } from './palette'
 import { OUTLINE_WEIGHT, outlineOf, type Board, type Item } from './types'
 import { backgroundStyle, effectiveBackground, inkVariables } from './background'
 import { LibShape } from './library/LibShape'
-import { makeLookup, outlineFor, type Lookup } from './library/registry'
+import { lookOf, nativeDef } from './library/looks'
+import { makeLookup, outlineFor, useExtraPackages, usesExtra, type Lookup } from './library/registry'
 import { inkPath } from './ink'
 import { drawOrder } from './order'
 import { mediaUrl } from '../api/client'
@@ -13,6 +14,8 @@ import { shownOf } from './hiding'
 export function Thumb({ board: whole }: { board: Board }) {
   // What lies in a hidden frame stays covered here too, as on the board.
   const board = { ...whole, ...shownOf(whole) }
+  // Shapes of the packages of 0.13 load their drawings first; an overview without any stays light.
+  useExtraPackages(usesExtra(board.items))
   // The board's own background, small; without one, the dots of the overview.
   const shown = effectiveBackground(board.background, true)
   const look = backgroundStyle(shown, { x: 0, y: 0, zoom: 14 / 24 })
@@ -48,7 +51,9 @@ function ThumbItem({ item, lookup }: { item: Item; lookup: Lookup }) {
       return <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={6} fill={NOTE_COLORS[item.color]} />
     case 'shape': {
       const def = item.lib ? lookup(item.lib) : undefined
-      if (def) return <LibShape def={def} x={item.x} y={item.y} w={item.w} h={item.h} colors={{ fill: item.fill, line: item.stroke }} weight={outlineOf(item) / OUTLINE_WEIGHT} className="" interactive={false} />
+      const look = lookOf(item.look)
+      if (def) return <LibShape def={def} x={item.x} y={item.y} w={item.w} h={item.h} colors={{ fill: item.fill, line: item.stroke }} weight={outlineOf(item) / OUTLINE_WEIGHT} className="" interactive={false} look={look} skey={item.lib} />
+      if (look !== 'smooth') return <LibShape def={nativeDef(item.shape, item.w, item.h)} x={item.x} y={item.y} w={item.w} h={item.h} colors={{ fill: item.fill, line: item.stroke }} weight={outlineOf(item) / OUTLINE_WEIGHT} className="" interactive={false} look={look} skey={`native/${item.shape}`} />
       return (
         <path
           transform={`translate(${item.x} ${item.y})`}

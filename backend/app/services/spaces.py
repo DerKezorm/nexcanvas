@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import MANAGE, Account, Membership, Space, utcnow
-from . import looks
+from . import marks
 from .names import CONTROL_TEXT, has_control
 
 logger = logging.getLogger("nexcanvas.spaces")
@@ -50,8 +50,8 @@ def clean_icon(icon: str | None, fallback: str) -> str:
     if icon is None:
         return fallback
     try:
-        return looks.clean_icon(icon)
-    except looks.LookError as exc:
+        return marks.clean_icon(icon)
+    except marks.LookError as exc:
         raise SpaceError(exc.code, exc.text) from exc
 
 

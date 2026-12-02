@@ -67,3 +67,34 @@ describe('the words beside a symbol of the library', () => {
     expect(out).toContain('width:162px')
   })
 })
+
+describe('the look of a shape (since 0.13)', () => {
+  const library = { lookup: makeLookup([], {}), packages: [], reload: () => {} }
+  const shown = (item: ShapeItem) =>
+    renderToStaticMarkup(
+      <LibraryContext.Provider value={library}>
+        <ItemView item={item} editing={false} onDone={noop} onMeasure={noop} />
+      </LibraryContext.Provider>,
+    )
+  const paths = (out: string) => [...out.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1])
+  const router: ShapeItem = { id: 'rout1', kind: 'shape', x: 0, y: 0, w: 64, h: 50, shape: 'rect', lib: 'network/router', fill: '#60a5fa', stroke: 'none', text: '' }
+  const box: ShapeItem = { id: 'box001', kind: 'shape', x: 0, y: 0, w: 160, h: 120, shape: 'round', fill: '#60a5fa', stroke: 'none', text: '' }
+
+  it('draws a shape of a package and one of the toolbar by hand: curved, wobbly lines', () => {
+    for (const item of [router, box]) {
+      const sketch = paths(shown({ ...item, look: 'sketch' }))
+      expect(sketch.filter((d) => d.includes('Q')).length).toBeGreaterThan(1)
+      expect(sketch).not.toEqual(paths(shown(item)))
+    }
+  })
+
+  it('draws it as a line drawing with the fill as a moved patch', () => {
+    for (const item of [router, box]) expect(shown({ ...item, look: 'line' })).toMatch(/transform="translate\([\d.]+ [\d.]+\)/)
+  })
+
+  it('draws a look it does not know, or none, as drawn', () => {
+    const odd = { ...box, look: 'neon' } as unknown as ShapeItem
+    expect(shown(odd)).toBe(shown(box))
+    expect(shown(box)).toContain(`d="M24 0H136`)
+  })
+})

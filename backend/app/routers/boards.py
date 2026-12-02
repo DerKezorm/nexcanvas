@@ -26,7 +26,7 @@ from ..errors import error
 from ..models import MANAGE, READ, WRITE, Board, BoardVersion, Favorite, Share, Visit, utcnow
 from ..models import Account as AccountRow
 from ..security import SESSION_COOKIE, session_account
-from ..services import boards, canvas_file, hiding, live, looks, media_store, rights, settings_service, totp
+from ..services import boards, canvas_file, hiding, live, marks, media_store, rights, settings_service, totp
 
 logger = logging.getLogger("nexcanvas.boards")
 
@@ -62,7 +62,7 @@ class FavoriteIn(BaseModel):
     on: bool
 
 
-def _fail(exc: rights.RightsError | boards.BoardError | looks.LookError) -> Exception:
+def _fail(exc: rights.RightsError | boards.BoardError | marks.LookError) -> Exception:
     return error(exc.code, exc.text, exc.status)
 
 
@@ -161,9 +161,9 @@ def change(board_id: BoardId, payload: BoardChange, account: Account, db: DbSess
             board.title = boards.clean_title(payload.title)
         # Its look, with the rights of renaming (write in its space).
         if payload.icon is not None:
-            board.icon = looks.clean_icon(payload.icon)
+            board.icon = marks.clean_icon(payload.icon)
         if payload.color is not None:
-            board.color = looks.clean_color(payload.color, none=True)
+            board.color = marks.clean_color(payload.color, none=True)
         if payload.space_id is not None and payload.space_id != board.space_id:
             # Moving takes it out of one circle of people and shows it to another: write in both.
             rights.check(db, account, payload.space_id, WRITE)
@@ -171,7 +171,7 @@ def change(board_id: BoardId, payload: BoardChange, account: Account, db: DbSess
             # A public page belongs to the old space's decision; it does not travel along.
             for share in db.scalars(select(Share).where(Share.board_id == board.id)):
                 db.delete(share)
-    except (rights.RightsError, boards.BoardError, looks.LookError) as exc:
+    except (rights.RightsError, boards.BoardError, marks.LookError) as exc:
         raise _fail(exc) from exc
     board.words = boards.words_of(board.title, board.snapshot or {})
     db.commit()

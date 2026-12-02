@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
+from app.services import looks
+
 DATA = Path(__file__).resolve().parent.parent / "data" / "shipped_shapes.json"
 
 HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
@@ -76,6 +78,21 @@ def _weight(item: dict[str, Any]) -> float:
     """How thick a shape's outline is: its ``weight`` when it is a sensible number, else the usual."""
     weight = _num(item.get("weight"), OUTLINE)
     return weight if 0 < weight <= 20 else OUTLINE
+
+
+@lru_cache(maxsize=2048)
+def _shipped_in(key: str, look: str) -> dict[str, Any] | None:
+    """A shipped shape in a look (sketch, line), worked out once (``looks``, as the interface does)."""
+    drawing = shipped().get(key)
+    return looks.styled(drawing, key, look) if drawing is not None else None
+
+
+@lru_cache(maxsize=512)
+def _native_in(kind: str, w: int, h: int, look: str) -> dict[str, Any]:
+    """One of the board's own shapes as a drawing of its size, in a look (``nativeDef`` in ``library/looks.ts``)."""
+    element = {"t": "path", "d": shape_path(kind, w, h), "f": "fill", "s": "line", "w": 2.5}
+    drawing = {"vw": w, "vh": h, "elements": [element]}
+    return looks.styled(drawing, f"native/{kind}", look)
 
 
 def _light(color: str) -> bool:
@@ -332,9 +349,19 @@ def svg(picture: dict[str, Any], title: str, look: str = "dark", width: int = 48
             fill = _colour(item.get("fill"), ink)
             line = _colour(item.get("stroke"), ink)
             lib = item.get("lib")
+            # Smooth, by hand or as a line drawing (``look``, since 0.13): worked out as the interface does.
+            look = looks.look_of(item.get("look"))
             drawing = None
             if isinstance(lib, str):
-                drawing = shipped().get(lib) or (defs.get(lib) if isinstance(defs.get(lib), dict) else None)
+                if look != "smooth" and lib in shipped():
+                    drawing = _shipped_in(lib, look)
+                else:
+                    drawing = shipped().get(lib) or (defs.get(lib) if isinstance(defs.get(lib), dict) else None)
+                    if drawing is not None and look != "smooth":
+                        drawing = looks.styled(drawing, lib, look)
+            if drawing is None and look != "smooth":
+                kind_of = str(item.get("shape"))
+                drawing = _native_in(kind_of, max(1, round(w)), max(1, round(h)), look)
             if drawing is not None:
                 out.extend(_drawing(drawing, fill, line, ink, board, x, y, w, h, _weight(item) / OUTLINE))
             else:

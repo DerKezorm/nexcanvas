@@ -97,7 +97,7 @@ class Space(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(80))
     color: Mapped[str] = mapped_column(String(16), default="#ff8a70")
-    #: Its symbol (since 0.13.0): a lucide name of the kit's catalogue (``services/looks.py``), "" for none (a dot in
+    #: Its symbol (since 0.13.0): a lucide name of the kit's catalogue (``services/marks.py``), "" for none (a dot in
     #: its colour then).
     icon: Mapped[str] = mapped_column(String(40), default="")
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)

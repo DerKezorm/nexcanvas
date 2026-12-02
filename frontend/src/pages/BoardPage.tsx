@@ -8,9 +8,10 @@ import { BackgroundDialog } from '../board/canvas/BackgroundDialog'
 import { BranchMenu, rememberChoice } from '../board/canvas/BranchMenu'
 import { BUILTIN } from '../board/library/builtin'
 import { LibShape } from '../board/library/LibShape'
+import { lookOf, type Look } from '../board/library/looks'
 import { LibraryPanel, SHAPE_DRAG } from '../board/library/LibraryPanel'
 import { SaveShapeDialog } from '../board/library/SaveShapeDialog'
-import { LibraryContext, makeLookup, outlineFor, shipped, useIconPackages, useInstalled, type Library } from '../board/library/registry'
+import { LibraryContext, makeLookup, outlineFor, shipped, useExtraPackages, useIconPackages, useInstalled, type Library } from '../board/library/registry'
 import type { ShapeDef } from '../board/library/types'
 import { ContextBar, type ContextActions } from '../board/canvas/ContextBar'
 import { TextBar } from '../board/canvas/TextBar'
@@ -260,15 +261,17 @@ function Editor({ board }: { board: Board }) {
   const [choosingBackground, setChoosingBackground] = useState(false)
   const { installed, reload: reloadPackages } = useInstalled(board.space)
   const icons = useIconPackages()
+  /** The packages of 0.13, loaded when the board opens; their shapes on the board draw once they are there. */
+  const extra = useExtraPackages()
   /** Packages the account switched off for its own library; what is on the board still draws. */
   const hidden = useMemo(() => new Set(me?.preferences?.library_hidden ?? []), [me])
   const library = useMemo<Library>(
     () => ({
       lookup: makeLookup([...installed, ...icons], doc.defs),
-      packages: [...BUILTIN, ...installed.filter((p) => p.enabled !== false), ...icons].filter((p) => !hidden.has(p.id)),
+      packages: [...BUILTIN, ...extra, ...installed.filter((p) => p.enabled !== false), ...icons].filter((p) => !hidden.has(p.id)),
       reload: reloadPackages,
     }),
-    [installed, icons, hidden, doc.defs, reloadPackages],
+    [installed, icons, extra, hidden, doc.defs, reloadPackages],
   )
   const outlineOf = useMemo(() => outlineFor(library.lookup), [library])
   const { setMe } = useAuth()
@@ -280,13 +283,25 @@ function Editor({ board }: { board: Board }) {
   const [savingTemplate, setSavingTemplate] = useState(false)
   const favorites = useMemo(() => me?.preferences?.library_favorites ?? [], [me])
   const recent = useMemo(() => me?.preferences?.library_recent ?? [], [me])
-  /** The account's library preferences, kept with it (open or folded, starred, last taken). */
+  /** The look the library shows its shapes in and new shapes get, chosen by each person (since 0.13). */
+  const libraryLook = lookOf(me?.preferences?.library_look)
+  /** The account's library preferences, kept with it (open or folded, starred, last taken, the look). */
   const keepLibrary = useCallback(
-    (change: { library_open?: boolean; library_favorites?: string[]; library_recent?: string[] }) => {
+    (change: { library_open?: boolean; library_favorites?: string[]; library_recent?: string[]; library_look?: Look }) => {
       authApi.preferences(change).then((next) => me && setMe({ ...me, preferences: next } as Me), () => undefined)
     },
     [me, setMe],
   )
+  /** Another look for the library: shown at once, then kept with the account. */
+  const chooseLook = useCallback(
+    (look: Look) => {
+      if (me) setMe({ ...me, preferences: { ...me.preferences, library_look: look } } as Me)
+      keepLibrary({ library_look: look })
+    },
+    [me, setMe, keepLibrary],
+  )
+  /** What a new shape gets of the chosen look (nothing for smooth, as before 0.13). */
+  const newLook = useMemo(() => (libraryLook === 'smooth' ? {} : { look: libraryLook }), [libraryLook])
   /** The board's own background, or the account's default where it has none. */
   const bg = effectiveBackground(doc.background, prefs.dots)
   const [keys, setKeys] = useState(false)
@@ -508,14 +523,14 @@ function Editor({ board }: { board: Board }) {
       const r = box ?? { x: at.x - w / 2, y: at.y - h / 2, w, h }
       if (def.native) {
         // One of the board's own shapes: the same as drawn with the toolbar.
-        add({ id: uid(), kind: 'shape', ...r, shape: def.native, fill: def.fill ?? '#60a5fa', stroke: 'none', text: '' })
+        add({ id: uid(), kind: 'shape', ...r, shape: def.native, fill: def.fill ?? '#60a5fa', stroke: 'none', text: '', ...newLook })
       } else {
         if (!shipped(key)) doc.addDefs({ [key]: def })
-        add({ id: uid(), kind: 'shape', ...r, shape: 'rect', lib: key, fill: def.fill ?? '#60a5fa', stroke: 'none', text: def.word ?? '' })
+        add({ id: uid(), kind: 'shape', ...r, shape: 'rect', lib: key, fill: def.fill ?? '#60a5fa', stroke: 'none', text: def.word ?? '', ...newLook })
       }
       keepLibrary({ library_recent: [key, ...recent.filter((k) => k !== key)].slice(0, 12) })
     },
-    [library, doc, add, keepLibrary, recent],
+    [library, doc, add, keepLibrary, recent, newLook],
   )
   /** A shape taken in the library: one of the board's own becomes the toolbar's shape, any other the package's. */
   const pickShape = useCallback(
@@ -1161,7 +1176,7 @@ function Editor({ board }: { board: Board }) {
           placeShape(tools.lib, p, dragged ? drag : undefined)
         } else {
           const r = dragged ? drag : { x: p.x - 80, y: p.y - 60, w: 160, h: 120 }
-          add({ id: uid(), kind: 'shape', ...r, shape: tools.shape, fill: '#60a5fa', stroke: 'none', text: '' })
+          add({ id: uid(), kind: 'shape', ...r, shape: tools.shape, fill: '#60a5fa', stroke: 'none', text: '', ...newLook })
         }
         setDraft(null)
         // Back to Select (unless the account keeps the tool), but keep the new note or text open for writing.
@@ -1812,7 +1827,7 @@ function Editor({ board }: { board: Board }) {
           )}
           {draft?.rect && draft.as === 'shape' && tools.lib && library.lookup(tools.lib) && (
             <div className="pointer-events-none absolute opacity-70" style={{ left: draft.rect.x, top: draft.rect.y, width: draft.rect.w, height: draft.rect.h }} data-testid="draft" data-draft={tools.lib}>
-              <LibShape def={library.lookup(tools.lib)!} w={Math.max(1, draft.rect.w)} h={Math.max(1, draft.rect.h)} colors={{ fill: library.lookup(tools.lib)!.fill ?? '#60a5fa', line: 'none' }} interactive={false} />
+              <LibShape def={library.lookup(tools.lib)!} w={Math.max(1, draft.rect.w)} h={Math.max(1, draft.rect.h)} colors={{ fill: library.lookup(tools.lib)!.fill ?? '#60a5fa', line: 'none' }} interactive={false} look={libraryLook} skey={tools.lib} />
             </div>
           )}
           {draft?.rect && draft.as === 'shape' && !(tools.lib && library.lookup(tools.lib)) && (
@@ -1851,6 +1866,8 @@ function Editor({ board }: { board: Board }) {
             favorites={favorites}
             recent={recent}
             onFavorite={(key, on) => keepLibrary({ library_favorites: on ? [...favorites.filter((k) => k !== key), key] : favorites.filter((k) => k !== key) })}
+            look={libraryLook}
+            onLook={chooseLook}
             space={board.space}
           />
         )}
@@ -1867,6 +1884,8 @@ function Editor({ board }: { board: Board }) {
             favorites={favorites}
             recent={recent}
             onFavorite={(key, on) => keepLibrary({ library_favorites: on ? [...favorites.filter((k) => k !== key), key] : favorites.filter((k) => k !== key) })}
+            look={libraryLook}
+            onLook={chooseLook}
             space={board.space}
           />
         )}

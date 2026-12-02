@@ -381,6 +381,12 @@
     "color": "Farbe",
     "stroke": "Rand",
     "weight": "Linienstärke",
+    "style": "Stil",
+    "styles": {
+      "smooth": "Glatt",
+      "sketch": "Skizze",
+      "line": "Linie"
+    },
     "clear": "Ohne Füllung",
     "weights": {
       "0": "Dünn",
@@ -858,6 +864,7 @@
     "title": "Formen",
     "fold": "Formen einklappen",
     "search": "Formen suchen",
+    "look": "Stil der Formen",
     "found_one": "Ein Treffer",
     "found_other": "{{count}} Treffer",
     "nothing": "Keine Form passt.",

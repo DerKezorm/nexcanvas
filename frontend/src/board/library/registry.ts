@@ -3,11 +3,12 @@
  * carries every shape it uses, so everybody sees them) or, for placing new ones, from the packages installed for the
  * server and the board's space.
  */
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 
 import { api } from '../../api/client'
 import type { Item } from '../types'
 import { BUILTIN } from './builtin'
+import { EXTRA_PACKAGES } from './extraIds'
 import { loadIconPackages } from './icons'
 import type { Part, ShapeDef, ShapePackage } from './types'
 
@@ -15,7 +16,53 @@ export type Lookup = (key: string) => ShapeDef | undefined
 
 const SHIPPED = new Map<string, ShapeDef>()
 for (const pkg of BUILTIN) for (const shape of pkg.shapes) SHIPPED.set(`${pkg.id}/${shape.id}`, shape)
-const SHIPPED_IDS = new Set(BUILTIN.map((p) => p.id))
+// The packages of 0.13 count as shipped from the start (a board never carries them), their drawings come later.
+const SHIPPED_IDS = new Set([...BUILTIN.map((p) => p.id), ...EXTRA_PACKAGES.map((p) => p.id)])
+const EXTRA_IDS = new Set(EXTRA_PACKAGES.map((p) => p.id))
+
+let extra: ShapePackage[] = []
+let extraLoading: Promise<ShapePackage[]> | null = null
+const extraListeners = new Set<() => void>()
+
+/** The drawings of the packages of 0.13, loaded once (a part of their own, so the first page stays light); every
+ * lookup knows them from then on. */
+export function loadExtraPackages(): Promise<ShapePackage[]> {
+  extraLoading ??= import('./extra').then(
+    (module) => {
+      extra = module.EXTRA
+      for (const pkg of extra) for (const shape of pkg.shapes) SHIPPED.set(`${pkg.id}/${shape.id}`, shape)
+      for (const listener of extraListeners) listener()
+      return extra
+    },
+    (error: unknown) => {
+      // Asked again next time (a new version on the server, a dropped connection).
+      extraLoading = null
+      throw error
+    },
+  )
+  return extraLoading
+}
+
+/** Whether something on a board is a shape of the packages of 0.13. */
+export function usesExtra(items: readonly Item[]): boolean {
+  return items.some((item) => item.kind === 'shape' && !!item.lib && EXTRA_IDS.has(item.lib.split('/')[0]))
+}
+
+/** The packages of 0.13: empty until loaded; `wanted` loads them (a board always, an overview when it shows one). The
+ * component draws again once they are there. */
+export function useExtraPackages(wanted = true): ShapePackage[] {
+  const now = useSyncExternalStore(
+    (changed) => {
+      extraListeners.add(changed)
+      return () => extraListeners.delete(changed)
+    },
+    () => extra,
+  )
+  useEffect(() => {
+    if (wanted) loadExtraPackages().catch(() => undefined)
+  }, [wanted])
+  return now
+}
 
 /** Whether a key belongs to a package that comes with nexcanvas (never carried by a board). */
 export function shipped(key: string): boolean {

@@ -6,11 +6,13 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { attach } from '../geometry'
 import type { Item } from '../types'
 import { BUILTIN } from './builtin'
+import { EXTRA } from './extra'
+import { EXTRA_PACKAGES } from './extraIds'
 import { selectionToShape, svgToShape } from './convert'
 import { ICON_PACKAGES, loadIconPackages } from './icons'
 import { LibShape } from './LibShape'
 import type { ShapeDef, ShapeElement } from './types'
-import { makeLookup, outlineFor, shipped } from './registry'
+import { loadExtraPackages, makeLookup, outlineFor, shipped, usesExtra } from './registry'
 
 // The server's rules (backend/app/services/shapepacks.py), here for the shapes that never pass through it.
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/
@@ -20,7 +22,7 @@ const PAINTS = new Set(['fill', 'line', 'ink', 'soft', 'paper', 'none', undefine
 describe('the shipped packages', () => {
   it('keep to the format: ids, names in both languages, paths, colours, places', () => {
     const packages = new Set<string>()
-    for (const pkg of BUILTIN) {
+    for (const pkg of [...BUILTIN, ...EXTRA]) {
       expect(pkg.id).toMatch(ID)
       expect(packages.has(pkg.id)).toBe(false)
       packages.add(pkg.id)
@@ -50,10 +52,10 @@ describe('the shipped packages', () => {
         if (shape.word !== undefined) expect(shape.word.length).toBeLessThanOrEqual(40)
       }
     }
-    expect([...packages]).toEqual(['basic', 'flow', 'room', 'project', 'network', 'uml', 'bpmn', 'house', 'signs'])
-    // More is better than less: every package holds a good handful, together several hundred.
-    for (const pkg of BUILTIN) expect(pkg.shapes.length, pkg.id).toBeGreaterThanOrEqual(25)
-    expect(BUILTIN.reduce((n, pkg) => n + pkg.shapes.length, 0)).toBeGreaterThanOrEqual(300)
+    expect([...packages]).toEqual(['basic', 'flow', 'room', 'project', 'network', 'uml', 'bpmn', 'house', 'signs', 'people', 'faces', 'animals', 'nature', 'food', 'travel', 'places', 'school', 'sport', 'health', 'office', 'tech', 'tools', 'arts', 'party', 'ui', 'infographic'])
+    // More is better than less: every package holds a good handful, together well over a thousand (0.13: 1234).
+    for (const pkg of [...BUILTIN, ...EXTRA]) expect(pkg.shapes.length, pkg.id).toBeGreaterThanOrEqual(25)
+    expect([...BUILTIN, ...EXTRA].reduce((n, pkg) => n + pkg.shapes.length, 0)).toBeGreaterThanOrEqual(1200)
   })
 
   it('begin with the shapes of the toolbar, placed as those', () => {
@@ -285,5 +287,27 @@ describe('a part drawn by the board', () => {
     expect(out).not.toContain('onload')
     expect(out).not.toContain('matrix(')
     expect(out).toContain('fill="none"')
+  })
+})
+
+describe('the packages of 0.13', () => {
+  it('are known by id and name before their drawings, the same as the drawings say', () => {
+    expect(EXTRA.map((p) => [p.id, p.name])).toEqual(EXTRA_PACKAGES.map((p) => [p.id, p.name]))
+    expect(BUILTIN.some((p) => EXTRA_PACKAGES.some((e) => e.id === p.id))).toBe(false)
+  })
+
+  it('count as shipped from the start and are found once loaded', async () => {
+    // Shipped: a board never carries them, whether loaded or not.
+    expect(shipped('animals/cat')).toBe(true)
+    expect(usesExtra([{ id: 'cat001', kind: 'shape', x: 0, y: 0, w: 80, h: 72, shape: 'rect', lib: 'animals/cat', fill: '#fdba74', stroke: 'none', text: '' }])).toBe(true)
+    expect(usesExtra([{ id: 'rout01', kind: 'shape', x: 0, y: 0, w: 64, h: 50, shape: 'rect', lib: 'network/router', fill: '#60a5fa', stroke: 'none', text: '' }])).toBe(false)
+    const lookup = makeLookup()
+    expect(lookup('network/router')).toBeDefined()
+    expect(lookup('animals/cat')).toBeUndefined()
+    const loaded = await loadExtraPackages()
+    expect(loaded.map((p) => p.id)).toEqual(EXTRA_PACKAGES.map((p) => p.id))
+    // A lookup made before the drawings came finds them now too.
+    expect(lookup('animals/cat')?.name.de).toBe('Katze')
+    expect(await loadExtraPackages()).toBe(loaded)
   })
 })

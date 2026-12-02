@@ -4,6 +4,7 @@
  * This test keeps the copy current; `UPDATE_SERVER_SHAPES=1 npx vitest run serverShapes` writes it anew.
  */
 import { BUILTIN } from './builtin'
+import { EXTRA } from './extra'
 
 /** From the frontend folder, where the tests run. */
 const FILE = '../backend/app/data/shipped_shapes.json'
@@ -12,7 +13,7 @@ type Files = { readFileSync: (file: string, encoding: string) => string; writeFi
 
 function drawings(): string {
   const out: Record<string, { vw: number; vh: number; elements: unknown[] }> = {}
-  for (const pkg of BUILTIN) for (const shape of pkg.shapes) if (!shape.native) out[`${pkg.id}/${shape.id}`] = { vw: shape.vw, vh: shape.vh, elements: shape.elements }
+  for (const pkg of [...BUILTIN, ...EXTRA]) for (const shape of pkg.shapes) if (!shape.native) out[`${pkg.id}/${shape.id}`] = { vw: shape.vw, vh: shape.vh, elements: shape.elements }
   return JSON.stringify(out) + '\n'
 }
 
