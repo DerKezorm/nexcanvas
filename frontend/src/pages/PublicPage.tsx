@@ -17,7 +17,7 @@ import { Stage, useStageKeys, wholeScreen } from '../board/canvas/Stage'
 import { Lines } from '../board/canvas/Lines'
 import { MediaBase } from '../board/canvas/media'
 import { backgroundStyle, effectiveBackground, inkVariables } from '../board/background'
-import { LibraryContext, makeLookup } from '../board/library/registry'
+import { LibraryContext, makeLookup, useExtraPackages, usesExtra } from '../board/library/registry'
 import { bounds, type Rect } from '../board/geometry'
 import { wheelZoom } from '../board/gestures'
 import type { Background, Doc, Item, LineItem, View } from '../board/types'
@@ -51,6 +51,8 @@ export function PublicPage() {
   useTitle(page && !page.password ? page.title : null)
 
   const doc: Doc = page?.picture ?? { items: [], lines: [] }
+  // Shapes of the packages of 0.13 load their drawings first (the page draws again once they are there).
+  const extra = useExtraPackages(usesExtra(doc.items))
 
   const frames = useMemo(() => framesInOrder(doc.items), [doc.items])
   const fitTo = useCallback((box: Rect | null, pad: number, most: number) => {
@@ -134,7 +136,7 @@ export function PublicPage() {
   return (
     <MediaBase.Provider value={`/api/public/${encodeURIComponent(page.token ?? token)}/media/`}>
     {/* Shapes of packages come with the board's picture; nothing is looked up anywhere else. */}
-    <LibraryContext.Provider value={{ lookup: makeLookup([], doc.defs), packages: [], reload: () => undefined }}>
+    <LibraryContext.Provider value={{ lookup: makeLookup([], doc.defs), packages: extra, reload: () => undefined }}>
       <div className="flex h-dvh flex-col">
         <header className={'flex shrink-0 items-center gap-3 border-b border-ink-700/80 px-4 py-2.5 ' + (presenting !== null ? 'hidden' : '')}>
           <Logo className="h-7 w-7" />

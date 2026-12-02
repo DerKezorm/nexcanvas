@@ -11,7 +11,7 @@ import { LibShape } from '../board/library/LibShape'
 import { lookOf, type Look } from '../board/library/looks'
 import { LibraryPanel, SHAPE_DRAG } from '../board/library/LibraryPanel'
 import { SaveShapeDialog } from '../board/library/SaveShapeDialog'
-import { LibraryContext, makeLookup, outlineFor, shipped, useIconPackages, useInstalled, type Library } from '../board/library/registry'
+import { LibraryContext, makeLookup, outlineFor, shipped, useExtraPackages, useIconPackages, useInstalled, type Library } from '../board/library/registry'
 import type { ShapeDef } from '../board/library/types'
 import { ContextBar, type ContextActions } from '../board/canvas/ContextBar'
 import { TextBar } from '../board/canvas/TextBar'
@@ -255,15 +255,17 @@ function Editor({ board }: { board: Board }) {
   const [choosingBackground, setChoosingBackground] = useState(false)
   const { installed, reload: reloadPackages } = useInstalled(board.space)
   const icons = useIconPackages()
+  /** The packages of 0.13, loaded when the board opens; their shapes on the board draw once they are there. */
+  const extra = useExtraPackages()
   /** Packages the account switched off for its own library; what is on the board still draws. */
   const hidden = useMemo(() => new Set(me?.preferences?.library_hidden ?? []), [me])
   const library = useMemo<Library>(
     () => ({
       lookup: makeLookup([...installed, ...icons], doc.defs),
-      packages: [...BUILTIN, ...installed.filter((p) => p.enabled !== false), ...icons].filter((p) => !hidden.has(p.id)),
+      packages: [...BUILTIN, ...extra, ...installed.filter((p) => p.enabled !== false), ...icons].filter((p) => !hidden.has(p.id)),
       reload: reloadPackages,
     }),
-    [installed, icons, hidden, doc.defs, reloadPackages],
+    [installed, icons, extra, hidden, doc.defs, reloadPackages],
   )
   const outlineOf = useMemo(() => outlineFor(library.lookup), [library])
   const { setMe } = useAuth()

@@ -4,7 +4,7 @@ import { OUTLINE_WEIGHT, outlineOf, type Board, type Item } from './types'
 import { backgroundStyle, effectiveBackground, inkVariables } from './background'
 import { LibShape } from './library/LibShape'
 import { lookOf, nativeDef } from './library/looks'
-import { makeLookup, outlineFor, type Lookup } from './library/registry'
+import { makeLookup, outlineFor, useExtraPackages, usesExtra, type Lookup } from './library/registry'
 import { inkPath } from './ink'
 import { drawOrder } from './order'
 import { mediaUrl } from '../api/client'
@@ -14,6 +14,8 @@ import { shownOf } from './hiding'
 export function Thumb({ board: whole }: { board: Board }) {
   // What lies in a hidden frame stays covered here too, as on the board.
   const board = { ...whole, ...shownOf(whole) }
+  // Shapes of the packages of 0.13 load their drawings first; an overview without any stays light.
+  useExtraPackages(usesExtra(board.items))
   // The board's own background, small; without one, the dots of the overview.
   const shown = effectiveBackground(board.background, true)
   const look = backgroundStyle(shown, { x: 0, y: 0, zoom: 14 / 24 })

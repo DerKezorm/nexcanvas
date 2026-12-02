@@ -3,6 +3,7 @@
  * held to the cases in `backend/tests/looks_cases.json`, which `UPDATE_LOOKS=1 npx vitest run looks` writes anew.
  */
 import { BUILTIN } from './builtin'
+import { EXTRA } from './extra'
 import { flatten, lineShape, lookOf, nativeDef, seedOf, sequence, sketchShape, styled } from './looks'
 import type { ShapeDef, ShapeElement } from './types'
 
@@ -12,7 +13,7 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 
 const shape = (key: string): ShapeDef => {
   const [pkg, id] = key.split('/')
-  const def = BUILTIN.find((p) => p.id === pkg)?.shapes.find((s) => s.id === id)
+  const def = [...BUILTIN, ...EXTRA].find((p) => p.id === pkg)?.shapes.find((s) => s.id === id)
   if (!def) throw new Error(key)
   return def
 }

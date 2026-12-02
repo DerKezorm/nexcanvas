@@ -16,23 +16,6 @@ import * as moreNetwork from './packs/more-network'
 import * as moreUml from './packs/more-uml'
 import * as moreHouse from './packs/more-house'
 import * as moreSigns from './packs/more-signs'
-import * as peoplePack from './packs/people'
-import * as facesPack from './packs/faces'
-import * as animalsPack from './packs/animals'
-import * as naturePack from './packs/nature'
-import * as foodPack from './packs/food'
-import * as travelPack from './packs/travel'
-import * as placesPack from './packs/places'
-import * as schoolPack from './packs/school'
-import * as sportPack from './packs/sport'
-import * as healthPack from './packs/health'
-import * as officePack from './packs/office'
-import * as techPack from './packs/tech'
-import * as toolsPack from './packs/tools'
-import * as artsPack from './packs/arts'
-import * as partyPack from './packs/party'
-import * as uiPack from './packs/ui'
-import * as infographicPack from './packs/infographic'
 import type { ShapeDef, ShapePackage } from './types'
 import { uml } from './uml'
 
@@ -388,6 +371,7 @@ const net: ShapeDef[] = [
   { id: 'reverse-proxy', name: { de: 'Reverse Proxy', en: 'Reverse proxy' }, words: ['proxy', 'nginx', 'traefik', 'caddy', 'vorschalt'], vw: 90, vh: 50, keep: true, elements: [rect(0, 0, 90, 50, { rx: 8 }), stroke('M14 25H44M36 17L44 25L36 33M76 15H54M62 9L54 15L62 21M76 35H54M62 29L54 35L62 41', 2)], text: beside, fill: BLUE },
 ]
 
+/** The packages in the first page's code; the 17 of 0.13 come with the first board (`extra.ts`, `EXTRA_PACKAGES`). */
 export const BUILTIN: ShapePackage[] = [
   { ...META, id: 'basic', name: { de: 'Grundformen', en: 'Basic shapes' }, shapes: [...basic, ...moreBasic.SHAPES] },
   { ...META, id: 'flow', name: { de: 'Ablaufdiagramm', en: 'Flowchart' }, shapes: flow },
@@ -398,22 +382,4 @@ export const BUILTIN: ShapePackage[] = [
   { ...META, id: 'bpmn', name: { de: 'BPMN', en: 'BPMN' }, shapes: bpmn },
   { ...META, id: 'house', name: { de: 'Haus und Elektro', en: 'House and electrics' }, shapes: [...house, ...moreHouse.SHAPES] },
   { ...META, id: 'signs', name: { de: 'Symbole und Pfeile', en: 'Signs and arrows' }, shapes: [...signs, ...moreSigns.SHAPES] },
-  // Since 0.13: things and topics for school, family and office, each package on or off on its own.
-  { ...META, ...peoplePack.PACK, shapes: peoplePack.SHAPES },
-  { ...META, ...facesPack.PACK, shapes: facesPack.SHAPES },
-  { ...META, ...animalsPack.PACK, shapes: animalsPack.SHAPES },
-  { ...META, ...naturePack.PACK, shapes: naturePack.SHAPES },
-  { ...META, ...foodPack.PACK, shapes: foodPack.SHAPES },
-  { ...META, ...travelPack.PACK, shapes: travelPack.SHAPES },
-  { ...META, ...placesPack.PACK, shapes: placesPack.SHAPES },
-  { ...META, ...schoolPack.PACK, shapes: schoolPack.SHAPES },
-  { ...META, ...sportPack.PACK, shapes: sportPack.SHAPES },
-  { ...META, ...healthPack.PACK, shapes: healthPack.SHAPES },
-  { ...META, ...officePack.PACK, shapes: officePack.SHAPES },
-  { ...META, ...techPack.PACK, shapes: techPack.SHAPES },
-  { ...META, ...toolsPack.PACK, shapes: toolsPack.SHAPES },
-  { ...META, ...artsPack.PACK, shapes: artsPack.SHAPES },
-  { ...META, ...partyPack.PACK, shapes: partyPack.SHAPES },
-  { ...META, ...uiPack.PACK, shapes: uiPack.SHAPES },
-  { ...META, ...infographicPack.PACK, shapes: infographicPack.SHAPES },
 ]

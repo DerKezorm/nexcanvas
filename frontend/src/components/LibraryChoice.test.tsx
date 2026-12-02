@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Me, Preferences } from '../api/client'
 import { BUILTIN } from '../board/library/builtin'
+import { EXTRA_PACKAGES } from '../board/library/extraIds'
 import i18n from '../i18n'
 import { NexuiLanguage } from '../vendor/nexui'
 
@@ -80,7 +81,7 @@ describe('the shipped packages in My account', () => {
     await show()
     const shown = [...box.querySelectorAll('[data-package-choice]')].map((el) => el.getAttribute('data-package-choice'))
     for (const id of ['people', 'faces', 'animals', 'nature', 'food', 'travel', 'places', 'school', 'sport', 'health', 'office', 'tech', 'tools', 'arts', 'party', 'ui', 'infographic']) expect(shown).toContain(id)
-    expect(shown.filter((id) => BUILTIN.some((p) => p.id === id))).toHaveLength(26)
+    expect(shown.filter((id) => [...BUILTIN, ...EXTRA_PACKAGES].some((p) => p.id === id))).toHaveLength(26)
     expect(box_('animals').checked).toBe(true)
   })
 

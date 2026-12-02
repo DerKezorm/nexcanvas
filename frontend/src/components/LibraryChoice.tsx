@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next'
 
 import { api, authApi, type Me } from '../api/client'
 import { BUILTIN } from '../board/library/builtin'
+import { EXTRA_PACKAGES } from '../board/library/extraIds'
 import { ICON_PACKAGES, loadIconPackages } from '../board/library/icons'
 import { ShapeTile } from '../board/library/LibShape'
+import { useExtraPackages } from '../board/library/registry'
 import { named, type ShapePackage } from '../board/library/types'
 import { useBoards } from '../board/store'
 import { Outcome } from '../pages/settings/Outcome'
@@ -31,6 +33,7 @@ export function LibraryChoice({ me }: { me: Me }) {
   const [installed, setInstalled] = useState<ShapePackage[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const hidden = useMemo(() => new Set(me.preferences?.library_hidden ?? []), [me])
+  const extra = useExtraPackages()
   const spaceIds = useMemo(() => boards.spaces.map((s) => s.id).join(','), [boards.spaces])
 
   useEffect(() => {
@@ -82,6 +85,8 @@ export function LibraryChoice({ me }: { me: Me }) {
     save(next)
   }
 
+  // The packages of 0.13 by name at once, their pictures once loaded.
+  const shipped: ShapePackage[] = [...BUILTIN, ...EXTRA_PACKAGES.map((known) => extra.find((p) => p.id === known.id) ?? { id: known.id, name: known.name, version: '', author: '', license: '', shapes: [] })]
   const iconPackages: ShapePackage[] = ICON_PACKAGES.map((known) => icons.find((p) => p.id === known.id) ?? { id: known.id, name: known.name, version: '', author: '', license: '', shapes: [] })
 
   const group = (title: string, text: string, packages: ShapePackage[]) => (
@@ -131,7 +136,7 @@ export function LibraryChoice({ me }: { me: Me }) {
   return (
     <Card id="library-choice" icon={Shapes} title={t('libraryChoice.title')} subtitle={t('libraryChoice.text')}>
       <Outcome problem={problem} />
-      {group(t('libraryChoice.shipped'), t('libraryChoice.shippedText'), BUILTIN)}
+      {group(t('libraryChoice.shipped'), t('libraryChoice.shippedText'), shipped)}
       {group(t('libraryChoice.icons'), t('libraryChoice.iconsText'), iconPackages)}
       {installed.length > 0 && group(t('libraryChoice.installed'), t('libraryChoice.installedText'), installed)}
     </Card>
