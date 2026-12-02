@@ -2,7 +2,7 @@
  * School and science: boards, books and writing things, school bag, maths tools (ruler, set square, compasses,
  * calculator, axes), lab glass, microscope, atom and molecule, biology, physics and geography for lesson boards.
  */
-import { BELOW, circle, ellipse, mark, path, rect, stroke, through } from '../draw'
+import { BELOW, circle, ellipse, mark, path, rect, starPoints, stroke, through } from '../draw'
 import type { ShapeDef, ShapeElement } from '../types'
 
 export const PACK = { id: 'school', name: { de: 'Schule und Wissenschaft', en: 'School and science' } }
@@ -467,15 +467,14 @@ export const SHAPES: ShapeDef[] = [
     path('M44 40C52 36 60 40 58 50C56 58 48 62 44 56C42 50 40 44 44 40Z', { f: 'paper' }),
     path('M48 18C52 15 58 19 56 24C52 27 47 24 48 18Z', { f: 'paper' }),
   ], ['globus', 'erde', 'erdkunde', 'geografie', 'welt', 'globe']),
-  item('compass', 'Kompass', 'Compass', 70, 78, RED, [
-    circle(35, 8, 5, { f: 'none', w: 3 }),
-    circle(35, 44, 32),
-    circle(35, 44, 25, { f: 'paper' }),
-    stroke('M35 21V26M35 62V67M12 44H17M53 44H58', 2),
-    path('M35 24L41 44H29Z'),
-    path('M35 64L41 44H29Z', { f: 'paper' }),
-    circle(35, 44, 2.5, { f: 'line' }),
-  ], ['kompass', 'norden', 'richtung', 'orientierung', 'compass']),
+  item('school-cone', 'Schultüte', 'School cone', 64, 100, '#f472b6', [
+    path('M6 34C6 24 18 19 27 17C22 11 25 4 32 9C39 4 42 11 37 17C46 19 58 24 58 34Z', { f: 'paper' }),
+    path('M32 17L20 12L22 22ZM32 17L44 12L42 22Z'),
+    path('M4 34L32 98L60 34Z'),
+    rect(2, 28, 60, 8, { rx: 3 }),
+    path(through(starPoints(5, 32, 56, 9, 4)), { f: 'paper' }),
+    mark('M18 70L40 66M24 82L36 80', 2),
+  ], ['schultuete', 'einschulung', 'zuckertuete', 'first day', 'school cone']),
   {
     id: 'element', name: { de: 'Element', en: 'Element' }, words: ['element', 'periodensystem', 'chemie', 'symbol'], vw: 80, vh: 80, keep: true, word: 'H',
     elements: [rect(2, 2, 76, 76, { rx: 4 }), mark('M10 14L14 10V22', 2), mark('M24 68H56', 2)],
