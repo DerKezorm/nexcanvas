@@ -233,7 +233,7 @@ const instruments: ShapeDef[] = [
     path('M30 12H46L60 74H16Z', { f: 'paper' }),
     stroke('M38 18V70', 1.2),
     stroke('M38 74L54 16', 3),
-    path(through([[44, 26], [54, 29], [51, 37], [41, 34]].map(turn(48, 31, -2))), dark),
+    path(through(([[44, 26], [54, 29], [51, 37], [41, 34]] as [number, number][]).map(turn(48, 31, -2))), dark),
     rect(2, 70, 72, 26, { rx: 4 }),
     circle(38, 82, 4, { f: 'paper' }),
   ], ['metronom', 'takt', 'tempo', 'metronome', 'rhythmus']),

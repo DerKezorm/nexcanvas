@@ -41,7 +41,6 @@ const octagon = (cx: number, cy: number, r: number) => through(Array.from({ leng
   const t = ((-90 + 22.5 + i * 45) * Math.PI) / 180
   return [cx + Math.cos(t) * r, cy + Math.sin(t) * r] as [number, number]
 }))
-const dark = (d: string) => path(d, { f: 'line', s: 'none' })
 
 /** Turns a path of absolute M, L, C, Q and Z (no H, V, A) by `deg` degrees around cx, cy. */
 const turn = (d: string, deg: number, cx: number, cy: number): string => {

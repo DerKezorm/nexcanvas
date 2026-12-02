@@ -288,7 +288,6 @@ const bakery: ShapeDef[] = [
 
 const glass: [number, number][] = [[4, 4], [52, 4], [46, 76], [10, 76]]
 const coneTri: [number, number][] = [[8, 44], [52, 44], [30, 93]]
-const sandwichFront: [number, number][] = [[8, 66], [44, 10], [80, 66]]
 
 const dishes: ShapeDef[] = [
   item('pizza', 'Pizzastück', 'Pizza slice', 80, 80, PEACH, [

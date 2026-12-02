@@ -261,7 +261,7 @@ const messages: ShapeDef[] = [
     stroke('M17 22.5L21 26.5L27.5 18.5', 2.2),
   ], ['toast', 'snackbar', 'meldung', 'erfolg', 'gespeichert', 'popup'], { text: { x: 0.16, y: 0, w: 0.8, h: 1 } }),
   part('tooltip', 'Tooltip', 'Tooltip', 140, 56, DARK, [path('M8 1H132Q139 1 139 8V36Q139 43 132 43H80L70 54L60 43H8Q1 43 1 36V8Q1 1 8 1Z')], ['tooltip', 'kurzinfo', 'hilfe', 'hover', 'hinweis'], { text: { x: 0.06, y: 0, w: 0.88, h: 43 / 56 } }),
-  part('badge', 'Plakette', 'Badge', 80, 28, BLUE, [rect(1, 1, 78, 26, { rx: 13 }), circle(15, 14, 4, { f: 'paper', s: 'none' })], ['badge', 'chip', 'etikett', 'label', 'status', 'tag'], { text: { x: 0.28, y: 0, w: 0.66, h: 1 } }),
+  part('badge', 'Status-Chip', 'Badge', 80, 28, BLUE, [rect(1, 1, 78, 26, { rx: 13 }), circle(15, 14, 4, { f: 'paper', s: 'none' })], ['badge', 'chip', 'etikett', 'label', 'status', 'tag'], { text: { x: 0.28, y: 0, w: 0.66, h: 1 } }),
   part('loading-bar', 'Ladebalken', 'Loading bar', 200, 16, BLUE, [
     rect(1, 1, 198, 14, { rx: 7, f: 'paper' }),
     rect(1, 1, 130, 14, { rx: 7 }),

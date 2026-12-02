@@ -125,7 +125,7 @@ const money: ShapeDef[] = [
     onPaper('M36 25V30M36 48V53M22 39H27M45 39H50', 2),
     line(62, 28, 62, 50, 4.5),
   ], ['tresor', 'safe', 'geldschrank', 'sicher', 'sparen']),
-  item('payment-card', 'Karte', 'Card', 100, 66, BLUE, [
+  item('payment-card', 'Bezahlkarte', 'Payment card', 100, 66, BLUE, [
     rect(2, 2, 96, 62, { rx: 7 }),
     rect(12, 16, 20, 15, { rx: 3, f: 'paper' }),
     onPaper('M12 23.5H32M22 16V31', 1.2),

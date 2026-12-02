@@ -330,7 +330,7 @@ export const SHAPES: ShapeDef[] = [
     path('M97 36C100 35 103 35 104 37Q108 43 103 46L97 47C95 43 95 39 97 36Z', { f: 'soft' }),
     dot(90, 34, 2.4),
     dot(105, 40, 2.6),
-]),
+  ], ['baer', 'bear', 'wald', 'braunbaer', 'teddy']),
   animal('frog', 'Frosch', 'Frog', 90, 74, GREEN, [
     ellipse(16, 60, 14, 10), ellipse(74, 60, 14, 10),
     path('M14 50C14 30 28 22 45 22C62 22 76 30 76 50C76 64 62 70 45 70C28 70 14 64 14 50Z'),

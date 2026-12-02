@@ -82,8 +82,8 @@ function crutch(x: number, deg: number): ShapeElement[] {
   const t = turn(deg, x, 100)
   const poly = (points: Pt[], look: Parameters<typeof path>[1] = {}) => path(through(points.map(t)), look)
   return [
-    ...tube(polyline([[x - 9, 8], [x - 3, 62]].map(t))),
-    ...tube(polyline([[x + 9, 8], [x + 3, 62]].map(t))),
+    ...tube(polyline(([[x - 9, 8], [x - 3, 62]] as Pt[]).map(t))),
+    ...tube(polyline(([[x + 9, 8], [x + 3, 62]] as Pt[]).map(t))),
     poly(box(x - 3, 60, 6, 34)),
     poly(box(x - 4, 92, 8, 7), { f: 'line', s: 'none' }),
     poly(box(x - 7, 36, 14, 6)),
