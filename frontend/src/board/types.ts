@@ -217,6 +217,9 @@ export interface Board extends Doc {
   publicLink: boolean
   deleted?: number
   role: Role | null
+  /** Its symbol (a lucide name of the kit's catalogue) and colour (`#rrggbb`), '' for none (since 0.13.0). */
+  icon?: string
+  color?: string
 }
 
 export interface Person {

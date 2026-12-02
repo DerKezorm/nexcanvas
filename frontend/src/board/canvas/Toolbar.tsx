@@ -22,13 +22,14 @@ import {
   Upload,
   Camera,
   Timer,
+  Shapes,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ShapeTile } from '../library/LibShape'
 import { named, type ShapeDef } from '../library/types'
-import { NOTE_COLORS, PALETTE, paint } from '../palette'
+import { NOTE_COLORS, PALETTE_ROWS, paint } from '../palette'
 import type { NoteColor, ShapeKind } from '../types'
 
 export type Tool = 'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'marker' | 'eraser' | 'line' | 'frame'
@@ -89,6 +90,8 @@ export function Toolbar({
   onCamera,
   onTimer,
   onLibrary,
+  libraryOpen = false,
+  onLibraryClose,
   recent = [],
   activeShape,
   onPickShape,
@@ -102,6 +105,9 @@ export function Toolbar({
   onTimer: () => void
   /** Opens the whole shape library. */
   onLibrary?: () => void
+  /** Whether the shape library is open beside the tools; with `onLibraryClose` its own button closes it again. */
+  libraryOpen?: boolean
+  onLibraryClose?: () => void
   /** Shapes of the library taken last, offered with the basic ones. */
   recent?: { key: string; def: ShapeDef }[]
   activeShape?: string
@@ -197,6 +203,24 @@ export function Toolbar({
           )}
         </Flyout>
       </div>
+      {onLibrary && (
+        // The whole shape library on a button of its own: under the shape tool's menu alone it was not found.
+        <button
+          type="button"
+          className="nc-tool"
+          aria-pressed={libraryOpen}
+          aria-label={t('library.button')}
+          title={t('library.button')}
+          data-testid="tool-library"
+          onClick={() => {
+            close()
+            if (libraryOpen && onLibraryClose) onLibraryClose()
+            else onLibrary()
+          }}
+        >
+          <Shapes className="h-[18px] w-[18px]" strokeWidth={1.8} />
+        </button>
+      )}
       {tool('text', t('tools.text'), Type, 'T')}
       {tool('line', t('tools.line'), Spline, 'L')}
       {tool('frame', t('tools.frame'), FrameIcon, 'F')}
@@ -232,11 +256,13 @@ export function Toolbar({
                 </button>
               ))}
             </div>
-            <div className="flex gap-1.5">
-              {PALETTE.map((c) => (
-                <button key={c} type="button" aria-label={c === 'auto' ? t('colors.auto') : c} title={c === 'auto' ? t('colors.auto') : c} aria-pressed={state.pen === c} onClick={() => set({ pen: c })} className={'h-6 w-6 rounded-full ring-offset-2 ring-offset-ink-850 ' + (state.pen === c ? 'ring-2 ring-accent-500' : '')} style={{ background: paint(c) }} />
-              ))}
-            </div>
+            {PALETTE_ROWS.map((row, r) => (
+              <div key={r} className="flex gap-1.5">
+                {row.map((c) => (
+                  <button key={c} type="button" aria-label={c === 'auto' ? t('colors.auto') : c} title={c === 'auto' ? t('colors.auto') : c} aria-pressed={state.pen === c} onClick={() => set({ pen: c })} className={'h-6 w-6 rounded-full ring-offset-2 ring-offset-ink-850 ' + (state.pen === c ? 'ring-2 ring-accent-500' : '')} style={{ background: paint(c) }} />
+                ))}
+              </div>
+            ))}
           </div>
         </Flyout>
       </div>

@@ -68,6 +68,9 @@ def _board(request: Request, db: Any, board: Board, spaces: dict[int, str]) -> d
     return {
         "id": board.id,
         "title": board.title,
+        # Its symbol (a lucide name) and colour (#rrggbb), "" for none (since 0.13.0).
+        "icon": board.icon,
+        "color": board.color,
         "space_id": board.space_id,
         "space": spaces.get(board.space_id, ""),
         "created_at": board.created_at.isoformat(),
@@ -117,9 +120,11 @@ def spaces(found: Reader) -> list[dict[str, Any]]:
             select(Board.space_id, func.count()).where(Board.space_id.in_(names), Board.deleted_at.is_(None))
             .group_by(Board.space_id)
         ).all())
-        colours = dict(db.execute(select(Space.id, Space.color).where(Space.id.in_(names))).all())
+        looks = {row.id: row for row in db.execute(select(Space.id, Space.color, Space.icon)
+                                                   .where(Space.id.in_(names))).all()}
         return [
-            {"id": space_id, "name": name, "color": colours.get(space_id, ""), "boards": int(counts.get(space_id, 0)),
+            {"id": space_id, "name": name, "color": looks[space_id].color if space_id in looks else "",
+             "icon": looks[space_id].icon if space_id in looks else "", "boards": int(counts.get(space_id, 0)),
              # ``role`` as 0.10.0 named it (``write`` for the middle right, programs of before read it); ``level``
              # by the names of the shared module teilen since 0.11.0 (``edit``).
              "role": rights.former_role(rights.role_in(db, found.account, space_id)),

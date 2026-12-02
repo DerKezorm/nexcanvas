@@ -26,7 +26,7 @@ from ..errors import error
 from ..models import MANAGE, READ, WRITE, Board, BoardVersion, Favorite, Share, Visit, utcnow
 from ..models import Account as AccountRow
 from ..security import SESSION_COOKIE, session_account
-from ..services import boards, canvas_file, hiding, live, media_store, rights, settings_service, totp
+from ..services import boards, canvas_file, hiding, live, looks, media_store, rights, settings_service, totp
 
 logger = logging.getLogger("nexcanvas.boards")
 
@@ -48,6 +48,9 @@ class BoardIn(BaseModel):
 class BoardChange(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=400)
     space_id: int | None = Field(default=None, ge=1)
+    #: Its symbol (a lucide name of the kit's catalogue) and colour (``#rrggbb``), "" for none (since 0.13.0).
+    icon: str | None = Field(default=None, max_length=80)
+    color: str | None = Field(default=None, max_length=16)
 
 
 class CopyIn(BaseModel):
@@ -59,7 +62,7 @@ class FavoriteIn(BaseModel):
     on: bool
 
 
-def _fail(exc: rights.RightsError | boards.BoardError) -> Exception:
+def _fail(exc: rights.RightsError | boards.BoardError | looks.LookError) -> Exception:
     return error(exc.code, exc.text, exc.status)
 
 
@@ -93,6 +96,8 @@ def _view(db: DbSession, account: AccountRow, board: Board, *, picture: bool = T
         "id": board.id,
         "space_id": board.space_id,
         "title": board.title,
+        "icon": board.icon,
+        "color": board.color,
         "created_at": board.created_at.isoformat(),
         "updated_at": board.updated_at.isoformat(),
         # The name of now of whoever changed it last (``updated_by_id``); ``updated_by_id`` beside it.
@@ -148,12 +153,17 @@ def read(board_id: BoardId, account: Account, db: DbSession) -> dict[str, Any]:
     return _view(db, account, _board(db, account, board_id, READ))
 
 
-@router.patch("/boards/{board_id}", summary="Rename a board, or move it into another space")
+@router.patch("/boards/{board_id}", summary="Rename a board, give it a symbol and colour, or move it elsewhere")
 def change(board_id: BoardId, payload: BoardChange, account: Account, db: DbSession) -> dict[str, Any]:
     board = _board(db, account, board_id, WRITE)
     try:
         if payload.title is not None:
             board.title = boards.clean_title(payload.title)
+        # Its look, with the rights of renaming (write in its space).
+        if payload.icon is not None:
+            board.icon = looks.clean_icon(payload.icon)
+        if payload.color is not None:
+            board.color = looks.clean_color(payload.color, none=True)
         if payload.space_id is not None and payload.space_id != board.space_id:
             # Moving takes it out of one circle of people and shows it to another: write in both.
             rights.check(db, account, payload.space_id, WRITE)
@@ -161,7 +171,7 @@ def change(board_id: BoardId, payload: BoardChange, account: Account, db: DbSess
             # A public page belongs to the old space's decision; it does not travel along.
             for share in db.scalars(select(Share).where(Share.board_id == board.id)):
                 db.delete(share)
-    except (rights.RightsError, boards.BoardError) as exc:
+    except (rights.RightsError, boards.BoardError, looks.LookError) as exc:
         raise _fail(exc) from exc
     board.words = boards.words_of(board.title, board.snapshot or {})
     db.commit()
@@ -179,6 +189,9 @@ def copy(board_id: BoardId, payload: CopyIn, account: Account, db: DbSession) ->
             raise boards.BoardError("copy_other_space", "Copies stay in the same space for now.", 409)
         content = live.picture(board.id) or boards.copy_content(db, board)
         copied = boards.create(db, account, target, payload.title, content)
+        # A copy looks like the board it came from.
+        copied.icon, copied.color = board.icon, board.color
+        db.commit()
     except (rights.RightsError, boards.BoardError) as exc:
         raise _fail(exc) from exc
     return _view(db, account, copied)

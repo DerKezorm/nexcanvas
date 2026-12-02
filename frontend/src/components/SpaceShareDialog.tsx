@@ -6,6 +6,10 @@
  * Server › Accounts). The lists of spaces and boards hear of every change and load again, and leaving takes the space
  * away. Teams are gone since 0.12.0: whoever had a space through a team has it as a share of its own.
  *
+ * Since 0.13.0 it opens, as in nexnotes, from "Share …" in the space's menu (its row in the sidebar, the head of the
+ * overview) and from Server › All spaces; the button in the head of the overview and the rows of Settings › Spaces are
+ * gone.
+ *
  * The operator managing a space of others only through its powers (`actsBeyond`) is nobody the space was shared with:
  * it gets its own small dialog "Rights in …" instead (`OperatorRightsDialog`, as in nexlore), and every member is told.
  */

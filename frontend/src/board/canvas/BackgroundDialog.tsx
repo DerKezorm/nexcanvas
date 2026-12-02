@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Dialog } from '../../components/Dialog'
 import { backgroundStyle, baseColor, COLORS, PATTERNS } from '../background'
 import type { Background } from '../types'
+import { Button } from '../../vendor/nexui'
 
 /**
  * The board's background, from the board's menu: the pattern (nothing, dots, squares, lines, millimetres, triangle
@@ -62,12 +63,12 @@ export function BackgroundDialog({ own, shown, onChange, onClose }: { own: Backg
           <p className="mt-2 text-xs text-mist-500">{t('background.colorHint')}</p>
         </fieldset>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-700 pt-4">
-          <button type="button" className="nc-btn nc-btn-ghost" disabled={!own} onClick={() => onChange(null)}>
+          <Button kind="secondary" icon="RotateCcw" disabled={!own} onClick={() => onChange(null)}>
             {t('background.default')}
-          </button>
-          <button type="button" className="nc-btn nc-btn-accent" onClick={onClose}>
+          </Button>
+          <Button kind="primary" icon="Check" onClick={onClose}>
             {t('common.done')}
-          </button>
+          </Button>
         </div>
         <p className="text-xs text-mist-500">{t('background.everyone')}</p>
       </div>

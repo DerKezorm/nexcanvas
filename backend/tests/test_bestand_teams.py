@@ -8,6 +8,10 @@ after an update.
 
 ⚠️ **Nothing here may be adapted to make a new version pass.** A red test means: somebody who had a space through a
 team in 0.11.0 loses it, or gets more than it had, after the update.
+
+Changed once on purpose (decided 02.12.2026, 0.13.0): the tables of the teams are deleted at the start now, right after
+the move, instead of staying for a way back to 0.11.0 (never released). The tests of the move itself start with the
+tables kept (``bestand_mit_tabellen``), so they still see what the move does with them.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import gzip
 import json
 import sqlite3
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -26,12 +31,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "bestand"))
 from bauen import TAB
 from bauen_teams import dump_datei, manifest_datei
 
+from app import db as app_db
 from app.config import get_settings
-from app.db import SessionLocal, engine, move_team_rights
+from app.db import TEAM_TABLES, SessionLocal, drop_team_tables, engine, move_team_rights
 from app.main import app
 from app.models import Account, Membership, MovedTeamRight
 from app.security import SESSION_COOKIE, start_session
-from app.services import backups, rights
+from app.services import backup_hooks, backups, rights
 
 MANIFEST = json.loads(manifest_datei().read_text(encoding="utf-8"))
 ZUGANG: dict[str, dict[str, str | None]] = MANIFEST["zugang"]
@@ -49,10 +55,9 @@ def _zeilen(datei: Path, tabelle: str) -> list[tuple]:
         verbindung.close()
 
 
-@pytest.fixture
-def bestand(monkeypatch):
+def _start_auf_bestand(monkeypatch):
     """The 0.11.0 database with teams in place of the test one, then the start of the running version. Gives back
-    the rows of the team tables before the start and the notes of the backups made at it."""
+    the rows of the team tables before the start, the notes of the backups made at it and their files."""
     engine.dispose()
     ziel = get_settings().database_path
     for rest in ("", "-wal", "-shm"):
@@ -65,17 +70,33 @@ def bestand(monkeypatch):
         verbindung.close()
     vorher = {tabelle: _zeilen(ziel, tabelle) for tabelle in TEAM_TABELLEN}
     gemacht: list[str] = []
+    dateien: list[Path] = []
     echt = backups.create
 
     def mitschreiben(**kwargs):
         gemacht.append(kwargs.get("note", ""))
-        return echt(**kwargs)
+        datei = echt(**kwargs)
+        dateien.append(Path(datei))
+        return datei
 
     monkeypatch.setattr(backups, "create", mitschreiben)
     monkeypatch.setattr(backups, "made_before_update", False)
     with TestClient(app, base_url="http://testserver", headers=TAB):
         pass
-    yield vorher, gemacht
+    return vorher, gemacht, dateien
+
+
+@pytest.fixture
+def bestand(monkeypatch):
+    """The start of 0.13.0 on the database of 0.11.0: the rights move, the tables of the teams go."""
+    return _start_auf_bestand(monkeypatch)
+
+
+@pytest.fixture
+def bestand_mit_tabellen(monkeypatch):
+    """The same start with the tables of the teams kept, as 0.12.0 left them: for the tests of the move itself."""
+    monkeypatch.setattr(app_db, "drop_team_tables", lambda *args, **kwargs: [])
+    return _start_auf_bestand(monkeypatch)
 
 
 def _konten() -> dict[str, Account]:
@@ -157,13 +178,18 @@ def test_the_space_only_a_team_had_stays_theirs_and_not_the_operators(bestand):
         assert anna.get(f"/api/sharing/space/{NUR_TEAM}").status_code == 404
 
 
-def test_the_tables_of_the_teams_stay_as_they_were_for_the_way_back(bestand):
-    """Nothing of the teams is deleted or changed: 0.11.0 started on this database finds its teams and their rights
-    again. What moved, and from which right of its own, is written down."""
-    vorher, _gemacht = bestand
-    ziel = get_settings().database_path
-    for tabelle in TEAM_TABELLEN:
-        assert _zeilen(ziel, tabelle) == vorher[tabelle], tabelle
+def _tabellen(datei: Path) -> set[str]:
+    verbindung = sqlite3.connect(str(datei))
+    try:
+        return {zeile[0] for zeile in verbindung.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        verbindung.close()
+
+
+def test_the_tables_of_the_teams_are_gone_and_what_moved_is_written(bestand):
+    """Since 0.13.0 the tables of the teams are deleted at the start, after their rights moved to the people. What
+    moved, and from which right of its own, stays written."""
+    assert not set(TEAM_TABLES) & _tabellen(get_settings().database_path)
     konten = _konten()
     with SessionLocal() as db:
         bewegt = {(z.space_id, z.account_id): (z.role, z.before) for z in db.query(MovedTeamRight)}
@@ -174,8 +200,33 @@ def test_the_tables_of_the_teams_stay_as_they_were_for_the_way_back(bestand):
     assert (3, konten["gesperrt"].id) in bewegt, "the blocked account keeps it for when it is unblocked"
 
 
+def test_the_backup_of_the_start_still_holds_the_teams(bestand, tmp_path):
+    """The way back to the teams is the backup made before: it holds the database as 0.11.0 left it."""
+    vorher, _gemacht, dateien = bestand
+    assert len(dateien) == 1
+    with zipfile.ZipFile(dateien[0]) as archiv:
+        (tmp_path / "alt.db").write_bytes(archiv.read(backup_hooks.DATABASE_ENTRY))
+    for tabelle in TEAM_TABELLEN:
+        assert _zeilen(tmp_path / "alt.db", tabelle) == vorher[tabelle], tabelle
+    assert "moved_team_rights" not in _tabellen(tmp_path / "alt.db"), "made before anything moved"
+
+
+def test_a_second_start_drops_nothing_and_finds_nothing_to_move(bestand):
+    """Also the move of 0.12.0, started again on this database (going back a version), finds no tables and does
+    nothing; tables an older version made anew and empty go again at the next start."""
+    assert drop_team_tables(engine) == []
+    assert move_team_rights(engine) == 0
+    with engine.begin() as verbindung:
+        verbindung.exec_driver_sql("CREATE TABLE teams (id INTEGER PRIMARY KEY, name VARCHAR)")
+        verbindung.exec_driver_sql("CREATE TABLE team_members (team_id INTEGER, account_id INTEGER)")
+        verbindung.exec_driver_sql("CREATE TABLE team_grants (space_id INTEGER, team_id INTEGER, role VARCHAR)")
+    with TestClient(app, base_url="http://testserver", headers=TAB):
+        pass
+    assert not set(TEAM_TABLES) & _tabellen(get_settings().database_path)
+
+
 def test_a_backup_comes_first(bestand):
-    _vorher, gemacht = bestand
+    _vorher, gemacht, _dateien = bestand
     assert gemacht, "a backup before the start changes the database"
     assert len(gemacht) == 1, gemacht
 
@@ -191,7 +242,7 @@ def test_a_second_start_moves_nothing_and_a_share_taken_back_stays_taken_back(be
         assert db.get(Membership, (3, konten["cara"].id)) is None
 
 
-def test_a_team_right_given_by_0_11_0_in_between_moves_at_the_next_start(bestand):
+def test_a_team_right_given_by_0_11_0_in_between_moves_at_the_next_start(bestand_mit_tabellen):
     """Back to 0.11.0 for a while (it reads the team tables again) and up again: what 0.11.0 gave a team meanwhile
     moves too; what moved before stays where the managers left it."""
     konten = _konten()
@@ -220,7 +271,7 @@ def test_the_ways_of_teams_are_gone(bestand):
         assert all("teams" not in raum for raum in anna.get("/api/spaces").json())
 
 
-def test_a_move_after_the_start_makes_its_own_backup_once(bestand, monkeypatch):
+def test_a_move_after_the_start_makes_its_own_backup_once(bestand_mit_tabellen, monkeypatch):
     """The start of an update made its backup already (``main._backup_before_update``). A move that finds something on
     a start without one makes it itself, before it changes a row, and only once."""
     konten = _konten()
@@ -238,7 +289,7 @@ def test_a_move_after_the_start_makes_its_own_backup_once(bestand, monkeypatch):
     assert gemacht == ["before moving the rights of teams to people"]
 
 
-def test_a_space_only_an_empty_team_had_falls_to_the_operator(bestand):
+def test_a_space_only_an_empty_team_had_falls_to_the_operator(bestand_mit_tabellen):
     """A right of a team without members gave nobody anything in 0.11.0, but kept the space from being the operator's.
     With teams gone nobody had it: it is the operator's, as every space nobody has, and nobody loses anything."""
     konten = _konten()
@@ -251,3 +302,16 @@ def test_a_space_only_an_empty_team_had_falls_to_the_operator(bestand):
     with SessionLocal() as db:
         assert not rights.owned(db, 60)
         assert rights.sharing_role_in(db, konten["anna"], 60) == "manage"
+
+
+def test_a_database_as_0_12_0_left_it_gets_its_own_backup_before_the_tables_go(bestand_mit_tabellen, monkeypatch):
+    """0.12.0 moved the rights already and kept the tables: the start of 0.13.0 finds nothing to move, so the drop
+    makes the backup itself, once, before a table goes."""
+    gemacht: list[str] = []
+    monkeypatch.setattr(backups, "create", lambda **kwargs: gemacht.append(kwargs.get("note", "")))
+    monkeypatch.setattr(backups, "made_before_update", False)
+    assert move_team_rights(engine, backup=True) == 0
+    assert drop_team_tables(engine, backup=True) == list(TEAM_TABLES)
+    assert gemacht == ["before deleting the tables of the teams"]
+    assert drop_team_tables(engine, backup=True) == []
+    assert gemacht == ["before deleting the tables of the teams"]

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import { Dialog } from '../../components/Dialog'
 import { errorText } from '../../lib/errors'
+import { Button } from '../../vendor/nexui'
 import type { Item } from '../types'
 import { selectionToShape } from './convert'
 import { ShapeTile } from './LibShape'
@@ -93,12 +94,12 @@ export function SaveShapeDialog({ items, space, onClose, onSaved }: { items: Ite
         )}
         <p className="text-xs text-mist-500">{t('saveShape.where')}</p>
         <div className="flex justify-end gap-2">
-          <button type="button" className="nc-btn nc-btn-ghost" onClick={onClose}>
+          <Button kind="secondary" icon="X" onClick={onClose}>
             {t('common.cancel')}
-          </button>
-          <button type="submit" className="nc-btn nc-btn-accent" disabled={busy || !name.trim() || !preview.shape || packages === null}>
+          </Button>
+          <Button type="submit" kind="primary" icon="Check" busy={busy} disabled={!name.trim() || !preview.shape || packages === null}>
             {t('saveShape.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

@@ -1,4 +1,4 @@
-import { LayoutDashboard, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { useBoards } from '../board/store'
 import type { Board } from '../board/types'
 import { SearchField } from '../vendor/nexui'
 import { useShell } from './AppShell'
+import { BoardMark, SpaceMark } from './Marks'
 
 /** Ctrl K, as in nexlore: type, arrows, Enter. Finds boards by name and by the words on them. The field is the kit's
  * search field (ui 1.5.0): Escape with words empties it, Escape in an empty field closes the switcher. */
@@ -87,13 +88,13 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
                   onClick={() => open(i)}
                   className={'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left ' + (i === index ? 'bg-accent-500/12 text-mist-100' : 'text-mist-300')}
                 >
-                  <LayoutDashboard className="h-4 w-4 shrink-0 text-mist-500" strokeWidth={1.8} />
+                  <BoardMark board={board} size={16} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{board.title}</span>
                     {words && <span className="block truncate text-xs text-mist-600">{words}</span>}
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5 text-xs text-mist-600">
-                    <span className="h-2 w-2 rounded-full" style={{ background: space?.color }} />
+                    <SpaceMark space={space} size={12} />
                     {space?.name}
                   </span>
                 </button>

@@ -30,6 +30,7 @@ import { api, ApiError } from '../api/client'
 import { CATALOG, CATEGORIES, skeleton, type OwnTemplate } from '../board/templates'
 import type { Doc } from '../board/types'
 import { errorText } from '../lib/errors'
+import { Button } from '../vendor/nexui'
 import { Dialog } from './Dialog'
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -208,12 +209,12 @@ export function SaveTemplateDialog({ doc, title, space, spaceName, mayManage, op
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" className="nc-btn nc-btn-ghost" onClick={onClose}>
+          <Button kind="secondary" icon="X" onClick={onClose}>
             {t('common.cancel')}
-          </button>
-          <button type="submit" className="nc-btn nc-btn-accent" disabled={busy || !name.trim()}>
+          </Button>
+          <Button type="submit" kind="primary" icon="Check" busy={busy} disabled={!name.trim()}>
             {t('templates.save.button')}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

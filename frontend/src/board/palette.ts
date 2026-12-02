@@ -12,10 +12,22 @@ export const NOTE_COLORS: Record<NoteColor, string> = {
 }
 
 /**
+ * Strong colors, like the markers of a whiteboard: red, orange, yellow, green, teal, blue, violet and pink at full
+ * strength, so writing stays readable on white paper and through a projector.
+ */
+export const STRONG = ['#dc2626', '#ea580c', '#c28400', '#16a34a', '#0d9488', '#2563eb', '#7c3aed', '#db2777'] as const
+
+/** Soft colors, the palette up to 0.12: they glow on the dark board. */
+export const SOFT = ['#ff8a70', '#f87171', '#fbbf24', '#4ade80', '#2dd4bf', '#60a5fa', '#a78bfa', '#f472b6', '#a1a1aa'] as const
+
+/**
  * Colors for shapes, text, pen and lines. `auto` is the text color of the current mode: white on the dark
  * board, black on the light one, so a drawing stays visible when someone switches.
  */
-export const PALETTE = ['auto', '#ff8a70', '#f87171', '#fbbf24', '#4ade80', '#2dd4bf', '#60a5fa', '#a78bfa', '#f472b6', '#a1a1aa'] as const
+export const PALETTE = ['auto', ...STRONG, ...SOFT] as const
+
+/** The palette as it is shown: the mode's own color and the strong ones in the first row, the soft ones below. */
+export const PALETTE_ROWS: readonly (readonly string[])[] = [['auto', ...STRONG], SOFT]
 
 export function paint(color: string): string {
   if (color === 'auto') return 'var(--color-mist-100)'

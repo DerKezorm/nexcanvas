@@ -1,12 +1,14 @@
 /**
  * Making shapes for a package: from an SVG file, or from what is selected on the board ("save as shape"). Both end in
  * the same short list of elements the format allows; colours become roles (filled parts take the item's fill, lines
- * its line colour), so the new shape can be coloured like any other.
+ * its line colour), so the new shape can be coloured like any other. Parts saved from the board in a second colour
+ * keep it (`#rrggbb`), turned parts stay turned (a matrix).
  */
 import { bounds, shapePath } from '../geometry'
 import { inkPath } from '../ink'
 import type { Item } from '../types'
-import type { Paint, ShapeDef, ShapeElement } from './types'
+import { NOTE_COLORS, textOn } from '../palette'
+import type { Matrix, Paint, ShapeDef, ShapeElement } from './types'
 
 const MAX_ELEMENTS = 300
 
@@ -44,53 +46,125 @@ export function asPath(el: ShapeElement): string {
   }
 }
 
-/** An element moved by tx, ty and stretched by sx, sy on top of whatever it already had. */
-function placed(el: ShapeElement, tx: number, ty: number, sx: number, sy: number): ShapeElement {
-  const inner = el.t === 'path' ? el : null
-  const look = { f: el.t === 'line' ? ('none' as Paint) : el.f, s: el.s, w: el.w, dash: el.dash }
+// ---------- Placing parts: SVG matrices (a, b, c, d, e, f) ----------
+
+const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
+
+/** `outer` after `inner`: the point goes through `inner` first. */
+function times(outer: Matrix, inner: Matrix): Matrix {
+  const [a, b, c, d, e, f] = outer
+  const [A, B, C, D, E, F] = inner
+  return [a * A + c * B, b * A + d * B, a * C + c * D, b * C + d * D, a * E + c * F + e, b * E + d * F + f]
+}
+
+const moveBy = (x: number, y: number): Matrix => [1, 0, 0, 1, x, y]
+const stretch = (x: number, y: number): Matrix => [x, 0, 0, y, 0, 0]
+
+/** Turned by `deg` around the middle of a box of w by h, as the board turns an item. */
+function turnedIn(deg: number, w: number, h: number): Matrix {
+  if (!deg) return IDENTITY
+  const a = (deg * Math.PI) / 180
+  const cos = Math.cos(a)
+  const sin = Math.sin(a)
+  return times(moveBy(w / 2, h / 2), times([cos, sin, -sin, cos, 0, 0], moveBy(-w / 2, -h / 2)))
+}
+
+/** Where an element already sits in its own drawing (a shape saved before, placed again). */
+function ownPlace(el: ShapeElement): Matrix {
+  if (el.t !== 'path') return IDENTITY
+  if (Array.isArray(el.m) && el.m.length === 6) return [...el.m] as Matrix
+  return times(moveBy(el.tx ?? 0, el.ty ?? 0), stretch(el.sx ?? 1, el.sy ?? 1))
+}
+
+const fine = (n: number) => Math.round(n * 1e6) / 1e6
+
+/** The placement as the format writes it: moved and stretched when that is all (as before 0.13.0, which every
+ * version reads), the whole matrix for a turned part. */
+function placement(m: Matrix): Partial<Extract<ShapeElement, { t: 'path' }>> {
+  const [a, b, c, d, e, f] = m
+  const plain = Math.abs(b) < 1e-9 && Math.abs(c) < 1e-9 && a > 0 && d > 0
+  if (!plain) return { m: m.map(fine) as Matrix }
+  return { tx: round(e), ty: round(f), ...(Math.abs(a - 1) > 1e-9 || Math.abs(d - 1) > 1e-9 ? { sx: round(a), sy: round(d) } : {}) }
+}
+
+/** An element as a path at its place on the new drawing, in the colours given. */
+function placed(el: ShapeElement, where: Matrix, f: Paint | undefined, s: Paint | undefined): ShapeElement {
   return {
     t: 'path',
     d: asPath(el),
-    ...(look.f ? { f: look.f } : {}),
-    ...(look.s ? { s: look.s } : {}),
-    ...(look.w !== undefined ? { w: look.w } : {}),
-    ...(look.dash ? { dash: true } : {}),
-    tx: round(tx + sx * (inner?.tx ?? 0)),
-    ty: round(ty + sy * (inner?.ty ?? 0)),
-    sx: round(sx * (inner?.sx ?? 1)),
-    sy: round(sy * (inner?.sy ?? 1)),
+    ...(f && el.t !== 'line' ? { f } : el.t === 'line' ? { f: 'none' as Paint } : {}),
+    ...(s ? { s } : {}),
+    ...(el.w !== undefined ? { w: el.w } : {}),
+    ...(el.dash ? { dash: true } : {}),
+    ...placement(times(where, ownPlace(el))),
   }
+}
+
+const HEX = /^#[0-9a-f]{6}$/i
+const hex = (color: string | undefined): `#${string}` | null => (color && HEX.test(color) ? (color.toLowerCase() as `#${string}`) : null)
+
+/** The fill of an item as it shows: a note's paper colour, a shape's fill; null without one. */
+function fillOf(item: Item): `#${string}` | null {
+  if (item.kind === 'note') return hex(NOTE_COLORS[item.color])
+  if (item.kind === 'shape') return hex(item.fill)
+  return null
 }
 
 /**
  * What is selected, as one shape: basic shapes, shapes of packages, notes and drawings come along; texts, photos,
  * files, links and frames have no lines to keep and stay out (`left` counts them).
+ *
+ * Colours (since 0.13.0): the fill most parts have is the shape's fill and follows the item's when placed, as with any
+ * shape; a part in another fill keeps its own. Lines in the board's automatic colour stay automatic, lines drawn in a
+ * colour keep it. A turned part stays turned.
  */
 export function selectionToShape(items: Item[], name: string, lookup: (key: string) => ShapeDef | undefined): { shape: ShapeDef | null; left: number } {
-  // The box of what comes along only: a text left out does not leave a hole beside the shape.
+  // The box of what comes along only: a text left out does not leave a hole beside the shape. Turned parts count with
+  // the box they cover.
   const kept = items.filter((i) => i.kind === 'shape' || i.kind === 'note' || i.kind === 'ink')
-  const box = bounds(kept.map((i) => ({ x: i.x, y: i.y, w: i.w, h: i.h })))
+  const box = bounds(kept.map((i) => ({ x: i.x, y: i.y, w: i.w, h: i.h, rot: i.rot })))
   if (!box || box.w < 1 || box.h < 1) return { shape: null, left: items.length }
+  // The main fill: the one most parts have, the first of them on a tie.
+  const counted = new Map<string, number>()
+  for (const item of kept) {
+    const own = fillOf(item)
+    if (own) counted.set(own, (counted.get(own) ?? 0) + 1)
+  }
+  let main: string | undefined
+  for (const [color, count] of counted) if (main === undefined || count > counted.get(main)!) main = color
+  const fillRole = (color: `#${string}` | null): Paint => (color === null ? 'none' : color === main ? 'fill' : color)
+  const lineRole = (color: string): Paint => hex(color) ?? 'line'
+
   const elements: ShapeElement[] = []
   let left = 0
-  let fill: string | undefined
   for (const item of items) {
-    const tx = item.x - box.x
-    const ty = item.y - box.y
+    if (item.kind !== 'shape' && item.kind !== 'note' && item.kind !== 'ink') {
+      left++
+      continue
+    }
+    const at = times(moveBy(item.x - box.x, item.y - box.y), turnedIn(item.rot ?? 0, item.w, item.h))
     if (item.kind === 'shape') {
       const def = item.lib ? lookup(item.lib) : undefined
+      const fill = fillOf(item)
       if (def) {
-        for (const el of def.elements) elements.push(placed(el, tx, ty, item.w / def.vw, item.h / def.vh))
+        // The package's roles, read with this item's colours: its fill, its line colour (`none`: automatic).
+        const line = hex(item.stroke)
+        const role = (r: Paint | undefined): Paint | undefined => {
+          if (r === 'fill') return fill === null ? 'paper' : fillRole(fill)
+          if (r === 'line') return line ?? 'line'
+          if (r === 'ink') return line ?? (fill === null || fill === main ? 'ink' : hex(textOn(fill)) ?? 'ink')
+          return r
+        }
+        const where = times(at, stretch(item.w / def.vw, item.h / def.vh))
+        for (const el of def.elements) elements.push(placed(el, where, role(el.t === 'line' ? undefined : el.f), role(el.s)))
       } else {
-        elements.push({ t: 'path', d: shapePath(item.shape, item.w, item.h), f: item.fill === 'none' ? 'none' : 'fill', s: item.stroke !== 'none' || item.fill === 'none' ? 'line' : 'none', tx: round(tx), ty: round(ty) })
+        const outline: Paint = item.stroke === 'none' ? (fill === null ? 'line' : 'none') : lineRole(item.stroke)
+        elements.push({ t: 'path', d: shapePath(item.shape, item.w, item.h), f: fillRole(fill), s: outline, ...placement(at) })
       }
-      if (!fill && item.fill !== 'none') fill = item.fill
     } else if (item.kind === 'note') {
-      elements.push({ t: 'path', d: `M0 0H${item.w}V${item.h}H0Z`, f: 'fill', s: 'none', tx: round(tx), ty: round(ty) })
-    } else if (item.kind === 'ink') {
-      elements.push({ t: 'path', d: inkPath(item), f: 'line', s: 'none', tx: round(tx), ty: round(ty), sx: round(item.w / item.ow), sy: round(item.h / item.oh) })
+      elements.push({ t: 'path', d: `M0 0H${item.w}V${item.h}H0Z`, f: fillRole(fillOf(item)), s: 'none', ...placement(at) })
     } else {
-      left++
+      elements.push({ t: 'path', d: inkPath(item), f: lineRole(item.color), s: 'none', ...placement(times(at, stretch(item.w / item.ow, item.h / item.oh))) })
     }
   }
   if (!elements.length) return { shape: null, left }
@@ -101,7 +175,7 @@ export function selectionToShape(items: Item[], name: string, lookup: (key: stri
       vw: round(box.w),
       vh: round(box.h),
       elements: elements.slice(0, MAX_ELEMENTS),
-      fill: fill ?? '#60a5fa',
+      fill: main ?? '#60a5fa',
     },
     left,
   }

@@ -30,6 +30,8 @@ export function toBoard(info: BoardInfo): Board {
     publicLink: info.public,
     deleted: info.deleted_at ? Date.parse(info.deleted_at) : undefined,
     role: info.role,
+    icon: info.icon ?? '',
+    color: info.color ?? '',
     items: picture.items as unknown as Item[],
     lines: picture.lines as unknown as LineItem[],
     background: (picture as { background?: Background }).background,
@@ -47,14 +49,14 @@ interface Boards {
   refresh: () => Promise<void>
   loadBin: () => Promise<void>
   create: (space: number, title: string, content?: Doc) => Promise<string>
-  patch: (id: string, change: { title?: string; favorite?: boolean; space?: number }) => Promise<void>
+  patch: (id: string, change: { title?: string; favorite?: boolean; space?: number; icon?: string; color?: string }) => Promise<void>
   duplicate: (id: string, title: string) => Promise<string>
   trash: (id: string) => Promise<void>
   restore: (id: string) => Promise<void>
   purge: (id: string) => Promise<void>
   /** The board's entry changed elsewhere (opened, picture): put it in the list without a full reload. */
   put: (board: Board) => void
-  createSpace: (name: string, color?: string) => Promise<Space>
+  createSpace: (name: string, color?: string, icon?: string) => Promise<Space>
 }
 
 const Context = createContext<Boards | null>(null)
@@ -122,8 +124,8 @@ export function BoardsProvider({ children }: { children: ReactNode }) {
           setBoards((list) => list.map((b) => (b.id === id ? { ...b, favorite: change.favorite! } : b)))
           await boardsApi.favorite(id, change.favorite)
         }
-        if (change.title !== undefined || change.space !== undefined) {
-          replace(toBoard(await boardsApi.change(id, { title: change.title, space_id: change.space })))
+        if (change.title !== undefined || change.space !== undefined || change.icon !== undefined || change.color !== undefined) {
+          replace(toBoard(await boardsApi.change(id, { title: change.title, space_id: change.space, icon: change.icon, color: change.color })))
         }
       },
       duplicate: async (id, title) => {
@@ -145,8 +147,8 @@ export function BoardsProvider({ children }: { children: ReactNode }) {
         await loadBin()
       },
       put: replace,
-      createSpace: async (name, color) => {
-        const made = await spacesApi.create(name, color)
+      createSpace: async (name, color, icon) => {
+        const made = await spacesApi.create(name, color, icon)
         await refresh()
         return made
       },

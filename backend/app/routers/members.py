@@ -334,6 +334,8 @@ def all_spaces(operator: OperatorAccount, db: DbSession) -> list[dict[str, Any]]
             {
                 "id": space.id,
                 "name": space.name,
+                "color": space.color,
+                "icon": space.icon,
                 "members": len(rows),
                 "managers": [person.name for membership, person in rows if membership.role == MANAGE],
                 "role": rights.role_in(db, operator, space.id),

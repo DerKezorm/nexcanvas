@@ -2,7 +2,7 @@
  * What waits for the own account, as nexlore's "New" (lib/news.ts): a space shared with one (since 0.11.0, direct, with
  * "Leave" beside it), invitations into a space by name of before, to accept or decline, and what the operator changed in
  * a space one is in, to mark seen. Asked when the app starts, every minute
- * and when the tab comes back; the account menu and the sidebar show the same list.
+ * and when the tab comes back; the sidebar shows the list, the menu button on a phone how many wait.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 

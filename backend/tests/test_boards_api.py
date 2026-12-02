@@ -8,9 +8,11 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+from sqlalchemy import select
 
 from app.db import SessionLocal
-from app.models import Account, Media
+from app.models import Account, Media, Share
+from app.security import hash_password
 from app.services import backups, media_store, settings_service
 
 from .conftest import join, make_account, new_client
@@ -215,11 +217,16 @@ def test_a_public_page_shows_its_board_and_its_photos_only(client: TestClient, o
 
 def test_a_page_with_a_password_opens_with_it_and_a_guesser_is_slowed(client: TestClient, operator: Account,
                                                                      space: int) -> None:
+    """A link of before 0.13.0 with a password keeps it: only that browser gets in which gives it."""
     with SessionLocal() as db:
         settings_service.save(db, {"shares_allowed": True})
     made, on_board, _ = _with_photo(client, space)
-    link = client.put(f"/api/boards/{made['id']}/share", json={"days": 7, "password": "open sesame"}).json()["link"]
+    link = client.put(f"/api/boards/{made['id']}/share", json={"days": 7}).json()["link"]
     token = link.rsplit("/", 1)[1]
+    with SessionLocal() as db:
+        # As 0.12.0 left it: a password on the page.
+        db.scalar(select(Share).where(Share.token == token)).password_hash = hash_password("open sesame")
+        db.commit()
     with new_client() as visitor:
         assert visitor.get(f"/api/public/{token}").json() == {"password": True, "title": ""}
         assert visitor.get(f"/api/public/{token}/media/{on_board}").status_code == 404
@@ -231,6 +238,26 @@ def test_a_page_with_a_password_opens_with_it_and_a_guesser_is_slowed(client: Te
     with new_client() as guesser:
         codes = [guesser.post(f"/api/public/{token}", json={"password": f"guess {n}"}).status_code for n in range(8)]
         assert 429 in codes
+
+
+def test_a_new_password_is_refused_and_an_old_one_can_be_removed(client: TestClient, operator: Account,
+                                                                  space: int) -> None:
+    """Since 0.13.0 a link for guests has no password, as in every nex app; one of before stays until removed."""
+    with SessionLocal() as db:
+        settings_service.save(db, {"shares_allowed": True})
+    made = board(client, space)
+    answer = client.put(f"/api/boards/{made['id']}/share", json={"days": 7, "password": "open sesame"})
+    assert answer.status_code == 422 and answer.json()["detail"]["code"] == "share_password_gone"
+    token = client.put(f"/api/boards/{made['id']}/share", json={"days": 7}).json()["link"].rsplit("/", 1)[1]
+    with SessionLocal() as db:
+        db.scalar(select(Share).where(Share.token == token)).password_hash = hash_password("open sesame")
+        db.commit()
+    assert client.get(f"/api/boards/{made['id']}/share").json()["password"] is True
+    # Changing its end keeps the old password; removing it opens the page.
+    assert client.put(f"/api/boards/{made['id']}/share", json={"days": 30}).json()["password"] is True
+    assert client.put(f"/api/boards/{made['id']}/share", json={"days": 30, "no_password": True}).json()["password"] is False
+    with new_client() as visitor:
+        assert visitor.get(f"/api/public/{token}").json()["title"] == made["title"]
 
 
 def test_only_managers_put_a_board_on_a_public_page(client: TestClient, operator: Account, space: int) -> None:

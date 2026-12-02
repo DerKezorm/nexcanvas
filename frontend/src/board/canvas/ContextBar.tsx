@@ -13,7 +13,7 @@ import {
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { FILLS, NOTE_COLORS, PALETTE, paint } from '../palette'
+import { FILLS, NOTE_COLORS, PALETTE_ROWS, paint } from '../palette'
 import type { Arrange } from '../arrange'
 import { canSpread } from '../spread'
 import type { SpanLook } from '../rich'
@@ -81,10 +81,13 @@ function Btn({ label, onClick, pressed, children }: { label: string; onClick: ()
   )
 }
 
-function Swatches({ colors, value, onPick, label }: { colors: readonly string[]; value?: string; onPick: (c: string) => void; label: (c: string) => string }) {
+/** Round color buttons, one row per group (the strong colors above the soft ones). */
+function Swatches({ rows, value, onPick, label }: { rows: readonly (readonly string[])[]; value?: string; onPick: (c: string) => void; label: (c: string) => string }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {colors.map((c) => (
+    <div className="flex flex-col gap-1.5">
+      {rows.map((colors, r) => (
+        <div key={r} className="flex gap-1.5">
+          {colors.map((c) => (
         <button
           key={c}
           type="button"
@@ -95,6 +98,8 @@ function Swatches({ colors, value, onPick, label }: { colors: readonly string[];
           className={'h-6 w-6 rounded-full ring-offset-2 ring-offset-ink-850 ' + (value === c ? 'ring-2 ring-accent-500' : 'ring-1 ring-ink-600')}
           style={c === 'none' ? { background: 'repeating-linear-gradient(45deg, transparent 0 4px, var(--color-ink-600) 4px 5px)' } : { background: paint(c) }}
         />
+          ))}
+        </div>
       ))}
     </div>
   )
@@ -274,11 +279,11 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
         )}
       </div>
       {panel && (
-        <div className={'nc-float absolute left-1/2 w-max max-w-72 -translate-x-1/2 p-2.5 ' + (docked ? 'bottom-full mb-2' : 'top-full mt-2')}>
+        <div className={'nc-float absolute left-1/2 w-max max-w-80 -translate-x-1/2 p-2.5 ' + (docked ? 'bottom-full mb-2' : 'top-full mt-2')}>
           {panel === 'fill' && (
             <div className="flex flex-col gap-2.5">
               <Swatches
-                colors={only === 'shape' ? FILLS : PALETTE}
+                rows={only === 'shape' ? [FILLS] : PALETTE_ROWS}
                 value={first?.kind === 'shape' ? first.fill : first && 'color' in first ? first.color : lines[0]?.color}
                 onPick={pickColor}
                 label={colorLabel}
@@ -302,7 +307,7 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
           )}
           {panel === 'stroke' && (
             <div className="flex flex-col gap-2.5">
-              <Swatches colors={['none', ...PALETTE]} value={first?.kind === 'shape' ? first.stroke : undefined} onPick={(c) => actions.change((x) => (x.kind === 'shape' ? { ...x, stroke: c } : x))} label={colorLabel} />
+              <Swatches rows={[['none', ...PALETTE_ROWS[0]], ...PALETTE_ROWS.slice(1)]} value={first?.kind === 'shape' ? first.stroke : undefined} onPick={(c) => actions.change((x) => (x.kind === 'shape' ? { ...x, stroke: c } : x))} label={colorLabel} />
               <div className="flex items-center gap-0.5" role="group" aria-label={t('context.weight')}>
                 {OUTLINE_WEIGHTS.map((w) => (
                   <Btn key={w} label={t(`context.weights.${OUTLINE_WEIGHTS.indexOf(w)}`)} pressed={first?.kind === 'shape' && outlineOf(first) === w} onClick={() => actions.change((x) => (x.kind === 'shape' ? { ...x, weight: w } : x))}>

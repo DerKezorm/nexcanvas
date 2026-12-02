@@ -203,6 +203,9 @@ def _summary(db: Session, board: Board, spaces: dict[int, str], role: str | None
     out: dict[str, Any] = {
         "id": board.id,
         "title": board.title,
+        # Its symbol (a lucide name) and colour (#rrggbb), "" for none (since 0.13.0).
+        "icon": board.icon,
+        "color": board.color,
         "space_id": board.space_id,
         "space": spaces.get(board.space_id, ""),
         "updated_at": board.updated_at.isoformat(),
@@ -318,9 +321,14 @@ def list_spaces(db: Session, account: Account) -> dict[str, Any]:
             own.setdefault(space_id, []).append(name)
     server = list(db.scalars(select(BoardTemplate.name).where(BoardTemplate.space_id.is_(None))
                              .order_by(BoardTemplate.name, BoardTemplate.id)))
+    looks = {row.id: row for row in db.execute(select(Space.id, Space.color, Space.icon)
+                                               .where(Space.id.in_(names)))} if names else {}
     spaces = [
         {"id": space_id, "name": name, "role": rights.role_in(db, account, space_id),
-         "boards": counts.get(space_id, 0), "templates": own.get(space_id, [])}
+         "boards": counts.get(space_id, 0), "templates": own.get(space_id, []),
+         # Its colour (#rrggbb) and symbol (a lucide name, "" for none), since 0.13.0.
+         "color": looks[space_id].color if space_id in looks else "",
+         "icon": looks[space_id].icon if space_id in looks else ""}
         for space_id, name in sorted(names.items(), key=lambda pair: pair[1].casefold())
     ]
     language = _language(db, account)
@@ -385,6 +393,8 @@ def read_board(db: Session, account: Account, board_id: str, limit: int | None =
     out: dict[str, Any] = {
         "id": board.id,
         "title": board.title,
+        "icon": board.icon,
+        "color": board.color,
         "space_id": board.space_id,
         "space": space.name if space is not None else "",
         "role": role,

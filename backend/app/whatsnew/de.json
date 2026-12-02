@@ -1,4 +1,58 @@
 {
+  "0.13.0": {
+    "lead": "nexcanvas sieht jetzt aus und bedient sich wie die anderen nex-Apps: Seitenleiste, Menüs, Symbole und Farben. Dazu drei Wünsche aus dem Unterricht: kräftige Farben, kein Schloss über allem Gesperrten und Einrasten beim Ändern der Größe.",
+    "sections": [
+      {
+        "title": "Kräftige Farben",
+        "where": "Board › Stift, Text, Linien",
+        "body": "Die Farben für Stift, Text, Linien und Umrisse haben eine neue erste Reihe: Rot, Orange, Gelb, Grün, Türkis, Blau, Violett und Pink in voller Stärke, wie Stifte am Whiteboard. Sie bleiben auf weißem Papier und am Beamer gut lesbar. Die hellen Farben von bisher stehen darunter, für das dunkle Board."
+      },
+      {
+        "title": "Gesperrtes ohne Schloss",
+        "where": "Board",
+        "body": "Gesperrte Dinge tragen auf dem Board kein Schloss mehr; wer viele Striche schreibt und sperrt, sieht nur noch die Schrift. Ob etwas gesperrt ist, zeigt die Auswahl: gestrichelter Rahmen und ein kleines Schloss daran."
+      },
+      {
+        "title": "Einrasten beim Ändern der Größe",
+        "where": "Board › Auswahl",
+        "body": "Wer an einem Griff zieht, rastet jetzt wie beim Verschieben ein: an den Kanten und Mitten anderer Dinge, und an ihrer Breite und Höhe. Hat die Auswahl dieselbe Größe wie etwas daneben, ist das gestrichelt umrandet. Mit gehaltener Alt-Taste bleibt die Größe frei."
+      },
+      {
+        "title": "Eigene Formen behalten Farben und Drehung",
+        "where": "Board › Rechtsklick › Als Form speichern",
+        "body": "Eine Form aus mehreren Teilen behält jetzt ihre Farben: Die Füllung, die die meisten Teile haben, folgt wie bisher der Füllfarbe der Form, jede andere Farbe bleibt. Farbig gezeichnete Linien und Striche bleiben farbig, und gedrehte Teile bleiben gedreht."
+      },
+      {
+        "title": "Aufgebaut wie die anderen nex-Apps",
+        "where": "Seitenleiste",
+        "body": "Links steht jetzt eine Seitenleiste wie in nexnotes: oben „Neues Board“, die Suche (Strg K), Vorlagen und Dateien, darunter Zuletzt, Favoriten und die Bereiche mit ihren Boards, unten der Papierkorb und dein Profil mit dem Weg zu den Einstellungen. Die Leiste oben fällt weg; Hell und Dunkel stellst du unter Mein Konto › Aussehen ein. Auf dem Handy öffnet sich die Seitenleiste über das Menü."
+      },
+      {
+        "title": "Menüs, Symbole und Farben",
+        "where": "Seitenleiste und Übersicht › …",
+        "body": "Bereiche und Boards haben ein Menü am „…“ und auf Rechtsklick: Neues Board hier, Umbenennen, Symbol und Farbe, Teilen, Verschieben, Duplizieren, In den Papierkorb, je nach Recht. Bereiche und Boards bekommen ein Symbol und eine Farbe aus derselben Auswahl wie in den anderen nex-Apps. Alle Kacheln der Übersicht und der Vorlagen sind gleich groß."
+      },
+      {
+        "title": "Formenbibliothek auf einem Knopf",
+        "where": "Board › Werkzeuge",
+        "body": "Die ganze Formenbibliothek mit allen Paketen und der Suche hat in der Werkzeugleiste einen eigenen Knopf unter dem Formen-Werkzeug; ein zweiter Klick schließt sie."
+      },
+      {
+        "title": "Teilen wie überall",
+        "where": "Bereich › … › Teilen",
+        "body": "Ein Bereich wird über sein „…“ geteilt. Der Knopf „Teilen“ im Board fällt weg: Die Leseseite eines Boards heißt jetzt „Link für Gäste“ und steht im „…“ des Boards. Neue Links für Gäste haben kein Passwort mehr, wie in den anderen nex-Apps; ein Link mit Passwort von früher behält es, bis du es entfernst. Jeder schon verschickte Link öffnet weiter."
+      }
+    ],
+    "smallTitle": "Außerdem",
+    "small": [
+      "Die Farben im Text, an Formen und am Stift stehen in zwei Reihen: oben die kräftigen, unten die hellen. Was schon gemalt ist, behält seine Farbe.",
+      "Einrasten folgt dem Schalter „Beim Ziehen an anderen Dingen einrasten“ in den Einstellungen; ohne Nachbarn in der Nähe rastet die Kante am Raster des Boards ein.",
+      "Die Tabellen der früheren Teams werden beim ersten Start gelöscht; ihre Rechte sind seit 0.12.0 eigene Freigaben. Vorher entsteht eine Sicherung.",
+      "PDFs zeigt jetzt pdf.js 6.",
+      "Die Knöpfe in allen Dialogen sehen aus wie in den anderen nex-Apps.",
+      "Keine neuen Variablen, Ports oder Pfade."
+    ]
+  },
   "0.12.0": {
     "lead": "Teams fallen weg: Teilen läuft in nexcanvas jetzt genau wie in den anderen nex-Apps, mit Personen. Wer einen Bereich über ein Team hatte, behält ihn: Er ist jetzt mit der Person selbst geteilt, mit demselben Recht.",
     "sections": [

@@ -109,10 +109,13 @@ def init_db() -> None:
     rename_rights(engine, backup=True)
     # No teams since 0.12.0: whoever had a right through a team has it as a share of its own.
     move_team_rights(engine, backup=True)
+    # Their tables go since 0.13.0, right after the move (decided 02.12.2026).
+    drop_team_tables(engine, backup=True)
 
 
 #: Where a right in a space is kept, as (table, column): the people's rights, the teams' rights (unread since 0.12.0,
-#: kept for the way back to 0.11.0), the invitations into a space, the notices under "New" that name a right.
+#: gone since 0.13.0, still there in a database of before), the invitations into a space, the notices under "New" that
+#: name a right.
 RIGHT_COLUMNS = (("memberships", "role"), ("team_grants", "role"), ("invites", "space_role"), ("space_notices", "role"))
 
 
@@ -156,12 +159,11 @@ def move_team_rights(target: Any, *, backup: bool = False) -> int:
     manages on as a person, and the dialog "Share" lists everybody who has access. Returns how many people got a share
     or a higher one.
 
-    The tables of the teams stay as they are, never read again (the way back to 0.11.0, which still knows them: there
-    everybody keeps the team rights and has the moved shares besides, the higher counts). What was moved is written
-    to ``moved_team_rights`` (the team's right and the own right before), so a later start moves nothing twice: a
-    share the managers took back since stays taken back. A team right that 0.11.0 gave anew in between (started on
-    the data again) is moved at the next start. Accounts that are blocked or deleted (30 days to come back) and spaces
-    in the bin keep their rights as well, for their way back.
+    The tables of the teams stayed as they were in 0.12.0, never read again; since 0.13.0 ``drop_team_tables`` deletes
+    them right after this. What was moved is written to ``moved_team_rights`` (the team's right and the own right
+    before), so a later start moves nothing twice: a share the managers took back since stays taken back. Accounts
+    that are blocked or deleted (30 days to come back) and spaces in the bin keep their rights as well, for their way
+    back.
 
     With ``backup`` (the start) a backup comes first when there is something to move and this start made none yet:
     the way back to the database exactly as 0.11.0 left it."""
@@ -218,6 +220,37 @@ def move_team_rights(target: Any, *, backup: bool = False) -> int:
         db.commit()
     logger.info("Team rights moved to people pairs=%s given=%s", len(todo), given)
     return given
+
+
+#: The tables of the teams, in the order they can go (the rights and members point at the teams).
+TEAM_TABLES = ("team_grants", "team_members", "teams")
+
+
+def drop_team_tables(target: Any, *, backup: bool = False) -> list[str]:
+    """The tables of the teams go for good since 0.13.0 (decided 02.12.2026). 0.12.0 kept them unread as the way back
+    to 0.11.0, which was never released; 0.12.0 itself never reads them, so it starts on the database without them.
+    The start calls this right after ``move_team_rights``: whatever a team gave is a person's share by then, also for a
+    database that comes straight from 0.10.0 or 0.11.0. ``moved_team_rights`` stays, it says what happened.
+
+    With ``backup`` (the start) a backup comes first when there is a table to drop and this start made none yet: the
+    way back to the teams. Returns the tables dropped; a second start finds none."""
+    with target.connect() as connection:
+        known = set(inspect(connection).get_table_names())
+    there = [table for table in TEAM_TABLES if table in known]
+    if not there:
+        return []
+    if backup:
+        from .services import backups
+
+        if not backups.made_before_update:
+            backups.create(kind=backups.UPDATE, note="before deleting the tables of the teams")
+            backups.made_before_update = True
+    with target.begin() as connection:
+        for table in there:
+            # Table names from TEAM_TABLES above, never from outside.
+            connection.exec_driver_sql(f'DROP TABLE "{table}"')
+    logger.info("Tables of the teams deleted tables=%s", ",".join(there))
+    return there
 
 
 #: The setting that names the columns (``table.column``) whose one-time migrations have not run yet: written in one

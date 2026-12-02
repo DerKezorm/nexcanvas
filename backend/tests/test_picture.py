@@ -53,3 +53,19 @@ def test_a_frame_without_fill_shows_only_its_edge_in_the_picture() -> None:
     assert 'rx="14" fill="none"' in clear
     # Only a real yes clears it.
     assert 'rx="14" fill="none"' not in picture.svg({"items": [{**frame, "clear": "yes"}], "lines": []}, "Board")
+
+
+def test_a_part_with_a_colour_of_its_own_and_a_turned_placement_shows_so_in_the_picture() -> None:
+    """A shape saved from the board since 0.13.0: the part in a second colour keeps it, the turned one its matrix."""
+    drawing = {"vw": 10, "vh": 10, "elements": [
+        {"t": "path", "d": "M0 0H10V10Z", "f": "#60a5fa", "s": "none", "m": [0, 1, -1, 0, 10, 0]},
+        {"t": "path", "d": "M0 0H10", "f": "fill", "s": "line"},
+    ]}
+    shape = {**_item("s", "shape", 0, 0, 100, 100), "shape": "rect", "lib": "p1/own", "fill": "#4ade80", "stroke": "none"}
+    drawn = picture.svg({"items": [shape], "lines": [], "defs": {"p1/own": drawing}}, "Board")
+    assert 'transform="matrix(0 1 -1 0 10 0)"' in drawn
+    assert 'fill="#60a5fa"' in drawn and 'fill="#4ade80"' in drawn
+    # Anything else stays out, whatever reached a board.
+    odd = {"vw": 10, "vh": 10, "elements": [{"t": "path", "d": "M0 0H10", "f": "#60a5fa\" onload=\"x", "m": [1, 0, 0, 1, "0", 0]}]}
+    drawn = picture.svg({"items": [shape], "lines": [], "defs": {"p1/own": odd}}, "Board")
+    assert "onload" not in drawn and "matrix(" not in drawn

@@ -1,4 +1,58 @@
 {
+  "0.13.0": {
+    "lead": "nexcanvas now looks and works like the other nex apps: sidebar, menus, symbols and colours. And three wishes from the classroom: strong colours, no lock over everything locked and snapping while changing the size.",
+    "sections": [
+      {
+        "title": "Strong colours",
+        "where": "Board › Pen, text, lines",
+        "body": "The colours for the pen, text, lines and outlines have a new first row: red, orange, yellow, green, teal, blue, violet and pink at full strength, like whiteboard markers. They stay readable on white paper and through a projector. The light colours of before sit below, for the dark board."
+      },
+      {
+        "title": "Locked without a lock",
+        "where": "Board",
+        "body": "Locked things no longer carry a lock on the board; whoever writes many strokes and locks them sees only the writing. The selection shows what is locked: a dashed box with a small lock at it."
+      },
+      {
+        "title": "Snapping while changing the size",
+        "where": "Board › Selection",
+        "body": "Dragging a handle now snaps as moving does: to the edges and middles of other things, and to their width and height. When the selection has the same size as something beside it, that thing gets a dashed outline. Hold Alt to keep the size free."
+      },
+      {
+        "title": "Own shapes keep colours and turns",
+        "where": "Board › Right click › Save as shape",
+        "body": "A shape made of several parts now keeps its colours: the fill most parts have follows the shape’s fill colour as before, every other colour stays. Lines and strokes drawn in a colour stay in it, and turned parts stay turned."
+      },
+      {
+        "title": "Built like the other nex apps",
+        "where": "Sidebar",
+        "body": "On the left there is now a sidebar as in nexnotes: “New board”, the search (Ctrl K), Templates and Files at the top, then Recent, Favourites and the spaces with their boards, at the bottom the trash and your profile with the way to the settings. The bar at the top is gone; light and dark are set under My account › Appearance. On a phone the sidebar opens from the menu."
+      },
+      {
+        "title": "Menus, symbols and colours",
+        "where": "Sidebar and overview › …",
+        "body": "Spaces and boards have a menu at “…” and on right click: New board here, Rename, Symbol and colour, Share, Move, Duplicate, Move to trash, by right. Spaces and boards get a symbol and a colour from the same choice as in the other nex apps. All tiles of the overview and the templates are the same size."
+      },
+      {
+        "title": "The shape library on a button",
+        "where": "Board › Tools",
+        "body": "The whole shape library with every package and the search has a button of its own in the tool bar, under the shape tool; a second click closes it."
+      },
+      {
+        "title": "Sharing as everywhere",
+        "where": "Space › … › Share",
+        "body": "A space is shared from its “…”. The “Share” button on the board is gone: a board’s reading page is now called “Link for guests” and sits in the board’s “…”. New links for guests no longer have a password, as in the other nex apps; a link with a password from before keeps it until you remove it. Every link already sent still opens."
+      }
+    ],
+    "smallTitle": "Also",
+    "small": [
+      "The colours for text, shapes and the pen stand in two rows: the strong ones on top, the light ones below. Whatever is drawn already keeps its colour.",
+      "Snapping follows the switch “Snap to other items while dragging” in the settings; with nothing near, the edge snaps to the board’s grid.",
+      "The tables of the former teams are deleted at the first start; their rights are shares of their own since 0.12.0. A backup is made before.",
+      "PDFs are shown by pdf.js 6.",
+      "The buttons in every dialog look as in the other nex apps.",
+      "No new variables, ports or paths."
+    ]
+  },
   "0.12.0": {
     "lead": "Teams are gone: sharing in nexcanvas now works exactly as in the other nex apps, with people. Whoever had a space through a team keeps it, shared with them at the same right.",
     "sections": [

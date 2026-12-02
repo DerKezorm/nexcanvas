@@ -1,16 +1,15 @@
-import { Check, Copy, Globe, Lock, Users } from 'lucide-react'
+import { Globe, Lock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, ApiError } from '../../api/client'
-import { Avatar } from '../../components/Avatar'
 import { Dialog } from '../../components/Dialog'
-import { actsBeyond, SpaceShareDialog } from '../../components/SpaceShareDialog'
 import { errorText } from '../../lib/errors'
 import { useAuth } from '../../state/auth'
 import { useBoards } from '../store'
 import type { Board } from '../types'
 import { copyText } from '../../lib/copy'
+import { Button } from '../../vendor/nexui'
 
 type ShareState = { link: string; expires_at: string | null; password: boolean }
 
@@ -20,36 +19,35 @@ function CopyField({ value }: { value: string }) {
   return (
     <div className="flex gap-2">
       <input readOnly value={value} className="nc-field font-mono text-xs" onFocus={(e) => e.target.select()} />
-      <button
-        type="button"
-        className="nc-btn nc-btn-ghost shrink-0"
+      <Button
+        kind="secondary"
+        icon={done ? 'Check' : 'Copy'}
         onClick={() => {
           void copyText(value).catch(() => undefined)
           setDone(true)
           setTimeout(() => setDone(false), 1500)
         }}
       >
-        {done ? <Check className="h-4 w-4 text-ok-500" /> : <Copy className="h-4 w-4" />}
         {done ? t('common.copied') : t('common.copy')}
-      </button>
+      </Button>
     </div>
   )
 }
 
 /**
- * Who sees the board: the people of its space with their right there (the space is shared in the dialog of the module
- * teilen, "Share the space"), and nexcanvas' own public read-only page, with expiry and password, if the operator allows
- * public pages (the module's link for guests would be the same twice).
+ * "Link for guests …" of a board (since 0.13.0 from the board's menu; the button "Share" in the board's head is gone,
+ * the space is shared from its own menu, as in nexnotes): nexcanvas' page of the board for people without an account
+ * (`/s/<token>`), with its end and password, while the operator allows it. The words are the module teilen's ("Link
+ * for guests"); the dialog itself is still nexcanvas' own: the module's dialog has no form for a thing that only has a
+ * guest link (a board is shared with people through its space), so it stays until the module offers one.
  */
 export function ShareDialog({ board, onClose }: { board: Board; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const { me } = useAuth()
   const boards = useBoards()
   const space = boards.space(board.space)
-  const [members, setMembers] = useState(false)
   const [share, setShare] = useState<ShareState | null>(null)
   const [days, setDays] = useState('30')
-  const [password, setPassword] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const manage = space?.role === 'manage'
@@ -61,12 +59,25 @@ export function ShareDialog({ board, onClose }: { board: Board; onClose: () => v
 
   const fail = (error: unknown) => setProblem(error instanceof ApiError ? error.code : 'internal_error')
 
+  // A link of a version before 0.13.0 may have a password; it keeps it until removed here. New links have none, as the
+  // links for guests of every nex app (decided 02.12.2026).
+  const dropPassword = async () => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      setShare(await api<ShareState>(`/api/boards/${board.id}/share`, { method: 'PUT', body: { days: days === 'never' ? null : Number(days), no_password: true } }))
+    } catch (error) {
+      fail(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const publish = async () => {
     setBusy(true)
     setProblem(null)
     try {
-      setShare(await api<ShareState>(`/api/boards/${board.id}/share`, { method: 'PUT', body: { days: days === 'never' ? null : Number(days), password } }))
-      setPassword('')
+      setShare(await api<ShareState>(`/api/boards/${board.id}/share`, { method: 'PUT', body: { days: days === 'never' ? null : Number(days) } }))
       void boards.refresh()
     } catch (error) {
       fail(error)
@@ -75,35 +86,9 @@ export function ShareDialog({ board, onClose }: { board: Board; onClose: () => v
     }
   }
 
-  // Who opens the board is who has the space: sharing it is the dialog of the module teilen, the same in every nex app.
-  if (members && space) return <SpaceShareDialog spaceId={space.id} name={space.name} beyond={actsBeyond(space)} onClose={() => setMembers(false)} />
   return (
     <Dialog title={t('share.title', { title: board.title })} onClose={onClose}>
       <section>
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-mist-100">
-          <Users className="h-4 w-4 text-mist-500" />
-          {t('share.who')}
-        </h3>
-        <p className="mt-1 text-xs text-mist-600">{t('share.whoHint', { space: space?.name })}</p>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="flex -space-x-1.5">
-            {space?.members.slice(0, 6).map((m) => (
-              <Avatar key={m.id} person={m} className="h-7 w-7 text-xs" ring />
-            ))}
-          </span>
-          <span className="min-w-0 truncate text-xs text-mist-500">{space?.members.map((m) => m.display_name || m.name).join(', ')}</span>
-          {manage && (
-            <button type="button" onClick={() => setMembers(true)} className="ml-auto shrink-0 text-xs font-semibold text-accent-400 hover:underline">
-              {t('share.manage')}
-            </button>
-          )}
-        </div>
-        <div className="mt-3">
-          <CopyField value={`${location.origin}/b/${board.id}`} />
-        </div>
-      </section>
-
-      <section className="mt-5 border-t border-ink-700/70 pt-5">
         <div className="flex items-start gap-3">
           <Globe className="mt-0.5 h-4 w-4 shrink-0 text-mist-500" />
           <div className="min-w-0 flex-1">
@@ -134,7 +119,7 @@ export function ShareDialog({ board, onClose }: { board: Board; onClose: () => v
         </div>
         {manage && allowed && (
           <div className="mt-4 space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3">
               <label className="block space-y-1.5">
                 <span className="text-xs font-medium text-mist-500">{t('share.expiry')}</span>
                 <select className="nc-field" value={days} onChange={(e) => setDays(e.target.value)}>
@@ -145,14 +130,18 @@ export function ShareDialog({ board, onClose }: { board: Board; onClose: () => v
                   ))}
                 </select>
               </label>
-              <label className="block space-y-1.5">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-mist-500">
-                  <Lock className="h-3 w-3" />
-                  {t('share.password')}
-                </span>
-                <input className="nc-field" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={share?.password ? t('share.passwordKept') : t('share.passwordNone')} autoComplete="new-password" />
-              </label>
             </div>
+            {share?.password && (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-ink-700 px-3 py-2 text-xs text-mist-400" data-testid="share-old-password">
+                <span className="flex items-center gap-1.5">
+                  <Lock className="h-3 w-3 shrink-0" />
+                  {t('share.passwordOld')}
+                </span>
+                <button type="button" disabled={busy} onClick={() => void dropPassword()} className="shrink-0 font-semibold text-accent-400 hover:underline">
+                  {t('share.passwordRemove')}
+                </button>
+              </div>
+            )}
             {share && (
               <>
                 <CopyField value={share.link} />

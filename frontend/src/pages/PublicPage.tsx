@@ -25,6 +25,7 @@ import { Logo } from '../components/Logo'
 import { ThemeSwitcher } from '../components/ThemeSwitcher'
 import { errorText } from '../lib/errors'
 import { useTitle } from '../lib/title'
+import { Button } from '../vendor/nexui'
 
 type Page = { title: string; picture?: { items: Item[]; lines: LineItem[]; background?: Background; defs?: Doc['defs'] }; password?: boolean; token?: string }
 
@@ -122,9 +123,9 @@ export function PublicPage() {
           </div>
           <input className="nc-field" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus placeholder={t('share.password')} />
           {problem && <p className="text-sm text-bad-500">{errorText(problem)}</p>}
-          <button type="submit" className="nc-btn nc-btn-accent w-full">
+          <Button type="submit" kind="primary" icon="LogIn" wide>
             {t('public.open')}
-          </button>
+          </Button>
         </form>
       </div>
     )

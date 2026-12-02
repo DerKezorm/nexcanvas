@@ -6,6 +6,7 @@ import { ApiError, boardsApi } from '../../api/client'
 import { Dialog } from '../../components/Dialog'
 import { errorText } from '../../lib/errors'
 import { ago, moment } from '../../lib/time'
+import { Button } from '../../vendor/nexui'
 
 type Version = { id: number; created_at: string; authors: string; items: number }
 
@@ -66,17 +67,17 @@ export function VersionsDialog({ boardId, readOnly, onClose }: { boardId: string
                   {!readOnly &&
                     (asking?.id === row.id ? (
                       <span className="flex shrink-0 gap-1">
-                        <button type="button" className="nc-btn nc-btn-ghost px-2 py-1 text-xs" onClick={() => setAsking(null)}>
+                        <Button size="sm" kind="secondary" icon="X" onClick={() => setAsking(null)}>
                           {t('common.cancel')}
-                        </button>
-                        <button type="button" disabled={busy} className="nc-btn nc-btn-accent px-2 py-1 text-xs" onClick={() => void restore(row)}>
+                        </Button>
+                        <Button size="sm" kind="primary" icon="RotateCcw" busy={busy} onClick={() => void restore(row)}>
                           {t('versions.restoreNow')}
-                        </button>
+                        </Button>
                       </span>
                     ) : (
-                      <button type="button" className="nc-btn nc-btn-ghost shrink-0 px-2 py-1 text-xs" onClick={() => setAsking(row)}>
+                      <Button size="sm" kind="secondary" icon="History" onClick={() => setAsking(row)}>
                         {t('versions.restore')}
-                      </button>
+                      </Button>
                     ))}
                 </li>
               )

@@ -23,6 +23,8 @@ from xml.sax.saxutils import escape
 DATA = Path(__file__).resolve().parent.parent / "data" / "shipped_shapes.json"
 
 HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+#: A colour of its own of a part of a shape, as the packages keep it.
+OWN_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 PATH = re.compile(r"^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]+$")
 
 #: The app's two looks: the board, its ink, the boxes for photos and files.
@@ -135,7 +137,10 @@ def shape_path(kind: str, w: float, h: float) -> str:
 
 
 def _role(role: Any, fill: str | None, line: str | None, ink: str, board: str) -> tuple[str, float]:
-    """A colour role of a package's drawing (``library/LibShape.tsx``) as a colour and its opacity."""
+    """A colour role of a package's drawing (``library/LibShape.tsx``) as a colour and its opacity; a part with a colour
+    of its own (``#rrggbb``, since 0.13.0) keeps it."""
+    if isinstance(role, str) and OWN_COLOUR.match(role):
+        return role, 1.0
     if role == "fill":
         return (fill or board), 1.0
     if role == "line":
@@ -183,7 +188,14 @@ def _drawing(
             if not isinstance(d, str) or not PATH.match(d) or len(d) > 20_000:
                 continue
             moved = ""
-            if any(key in element for key in ("tx", "ty", "sx", "sy")):
+            matrix = element.get("m")
+            if (
+                isinstance(matrix, list)
+                and len(matrix) == 6
+                and all(isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n) for n in matrix)
+            ):
+                moved = f' transform="matrix({" ".join(f"{round(float(n), 4):g}" for n in matrix)})"'
+            elif any(key in element for key in ("tx", "ty", "sx", "sy")):
                 moved = (
                     f' transform="translate({_f(_num(element.get("tx")))} {_f(_num(element.get("ty")))}) '
                     f'scale({_f(_num(element.get("sx"), 1))} {_f(_num(element.get("sy"), 1))})"'

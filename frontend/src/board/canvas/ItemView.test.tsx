@@ -36,6 +36,15 @@ describe('a frame', () => {
   })
 })
 
+describe('something locked', () => {
+  const frame: FrameItem = { id: 'frame1', kind: 'frame', x: 0, y: 0, w: 200, h: 100, title: 'Answers', color: '#ef4444', locked: true }
+
+  it('carries no lock of its own on the board: many locked strokes would each carry one (Discussion #1)', () => {
+    expect(html(frame)).not.toContain('lucide-lock')
+    expect(html(frame)).toBe(html({ ...frame, locked: undefined }))
+  })
+})
+
 describe('the words beside a symbol of the library', () => {
   const library = { lookup: makeLookup([], {}), packages: [], reload: () => {} }
   const shown = (item: ShapeItem) =>

@@ -31,11 +31,14 @@ SpaceId = Annotated[int, PathParam(ge=1)]
 class SpaceIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     color: str | None = Field(default=None, max_length=16)
+    #: A lucide name of the kit's catalogue, "" for none (since 0.13.0).
+    icon: str | None = Field(default=None, max_length=80)
 
 
 class SpaceChange(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     color: str | None = Field(default=None, max_length=16)
+    icon: str | None = Field(default=None, max_length=80)
 
 
 def _fail(exc: spaces.SpaceError | rights.RightsError) -> Exception:
@@ -58,6 +61,7 @@ def _view(db: DbSession, account: AccountRow, space: Space) -> dict[str, Any]:
         "id": space.id,
         "name": space.name,
         "color": space.color,
+        "icon": space.icon,
         "role": rights.role_in(db, account, space.id),
         # The right the dialog "Share" knows the account by: ``manage`` opens it; the operator managing a space of
         # others only through its powers has less here and changes the rights in its own dialog.
@@ -89,17 +93,17 @@ def listing(account: Account, db: DbSession) -> list[dict[str, Any]]:
 @router.post("", status_code=201, summary="Make a space; the own account manages it")
 def create(payload: SpaceIn, account: Account, db: DbSession) -> dict[str, Any]:
     try:
-        space = spaces.create(db, account, payload.name, payload.color)
+        space = spaces.create(db, account, payload.name, payload.color, payload.icon)
     except spaces.SpaceError as exc:
         raise _fail(exc) from exc
     return _view(db, account, space)
 
 
-@router.patch("/{space_id}", summary="Rename or recolour a space (managers)")
+@router.patch("/{space_id}", summary="Rename a space, or give it another colour or symbol (managers)")
 def change(space_id: SpaceId, payload: SpaceChange, account: Account, db: DbSession) -> dict[str, Any]:
     try:
         space = rights.check(db, account, space_id, MANAGE)
-        spaces.change(db, space, payload.name, payload.color)
+        spaces.change(db, space, payload.name, payload.color, payload.icon)
     except (spaces.SpaceError, rights.RightsError) as exc:
         raise _fail(exc) from exc
     return _view(db, account, space)
@@ -123,7 +127,8 @@ def bin_listing(account: Account, db: DbSession) -> list[dict[str, Any]]:
             Membership.account_id == account.id, Membership.role == MANAGE)
     # The operator sees every space in the bin.
     return [
-        {"id": space.id, "name": space.name, "color": space.color, "deleted_at": space.deleted_at.isoformat()}
+        {"id": space.id, "name": space.name, "color": space.color, "icon": space.icon,
+         "deleted_at": space.deleted_at.isoformat()}
         for space in db.scalars(query.order_by(Space.deleted_at.desc()))
     ]
 

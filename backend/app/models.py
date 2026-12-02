@@ -97,6 +97,9 @@ class Space(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(80))
     color: Mapped[str] = mapped_column(String(16), default="#ff8a70")
+    #: Its symbol (since 0.13.0): a lucide name of the kit's catalogue (``services/looks.py``), "" for none (a dot in
+    #: its colour then).
+    icon: Mapped[str] = mapped_column(String(40), default="")
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     #: Left from the coupling to the directory service (gone since the module pass): kept as it was, never read.
     external_id: Mapped[str] = mapped_column(String(40), default="")
@@ -330,9 +333,9 @@ class MovedTeamRight(Base):
     counted). 0.12.0 knows people only, as every nex app: at the first start each person in a team got a share of its
     own with the team's right, unless it had the same or a higher one already. This row says what happened: the right
     taken from the team (``role``) and the own right before (``before``, None when the person had none). The tables of
-    the teams (``teams``, ``team_members``, ``team_grants``) stay in the database untouched and unread, the way back to
-    0.11.0; a row here keeps a later start from moving the same right again (a share the managers took back since stays
-    taken back), and still moves what an 0.11.0 started in between gave anew."""
+    the teams (``teams``, ``team_members``, ``team_grants``) stayed untouched and unread in 0.12.0 and are deleted since
+    0.13.0 (``db.drop_team_tables``), right after the move. A row here keeps a later start from moving the same right
+    again (a share the managers took back since stays taken back)."""
 
     __tablename__ = "moved_team_rights"
 
@@ -417,6 +420,10 @@ class Board(Base):
     id: Mapped[str] = mapped_column(String(24), primary_key=True)
     space_id: Mapped[int] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(200))
+    #: Its symbol and colour (since 0.13.0): a lucide name of the kit's catalogue and ``#rrggbb``, "" for none (the
+    #: board's own layout mark in the colour of the text then).
+    icon: Mapped[str] = mapped_column(String(40), default="")
+    color: Mapped[str] = mapped_column(String(16), default="")
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)

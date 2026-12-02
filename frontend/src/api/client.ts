@@ -205,6 +205,8 @@ export type SpaceInfo = {
   id: number
   name: string
   color: string
+  /** Its symbol: a lucide name of the kit's catalogue, '' for none (a dot in its colour then); since 0.13.0. */
+  icon?: string
   role: Role | null
   boards: number
   members: Member[]
@@ -222,6 +224,9 @@ export type BoardInfo = {
   id: string
   space_id: number
   title: string
+  /** Its symbol (a lucide name) and colour (`#rrggbb`), '' for none (since 0.13.0). */
+  icon?: string
+  color?: string
   created_at: string
   updated_at: string
   updated_by: string
@@ -546,8 +551,8 @@ export const oidcAdminApi = {
 
 export const spacesApi = {
   list: () => api<SpaceInfo[]>('/api/spaces'),
-  create: (name: string, color?: string) => api<SpaceInfo>('/api/spaces', { method: 'POST', body: { name, color } }),
-  change: (id: number, change: { name?: string; color?: string }) => api<SpaceInfo>(`/api/spaces/${id}`, { method: 'PATCH', body: change }),
+  create: (name: string, color?: string, icon?: string) => api<SpaceInfo>('/api/spaces', { method: 'POST', body: { name, color, icon } }),
+  change: (id: number, change: { name?: string; color?: string; icon?: string }) => api<SpaceInfo>(`/api/spaces/${id}`, { method: 'PATCH', body: change }),
   trash: (id: number) => api<void>(`/api/spaces/${id}`, { method: 'DELETE' }),
 }
 
@@ -606,7 +611,7 @@ export const boardsApi = {
   list: (query: { space?: number; deleted?: boolean } = {}) => api<BoardInfo[]>('/api/boards', { query }),
   read: (id: string) => api<BoardInfo>(`/api/boards/${id}`),
   create: (space_id: number, title: string, content?: unknown) => api<BoardInfo>('/api/boards', { method: 'POST', body: { space_id, title, content } }),
-  change: (id: string, change: { title?: string; space_id?: number }) => api<BoardInfo>(`/api/boards/${id}`, { method: 'PATCH', body: change }),
+  change: (id: string, change: { title?: string; space_id?: number; icon?: string; color?: string }) => api<BoardInfo>(`/api/boards/${id}`, { method: 'PATCH', body: change }),
   copy: (id: string, title: string) => api<BoardInfo>(`/api/boards/${id}/copy`, { method: 'POST', body: { title } }),
   trash: (id: string) => api<void>(`/api/boards/${id}`, { method: 'DELETE' }),
   restore: (id: string) => api<BoardInfo>(`/api/boards/${id}/restore`, { method: 'POST' }),

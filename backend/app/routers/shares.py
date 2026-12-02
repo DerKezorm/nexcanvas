@@ -28,7 +28,7 @@ from ..db import SessionLocal
 from ..deps import Account, DbSession, client_ip
 from ..errors import detail, error
 from ..models import MANAGE, Board, Media, Share, Space, utcnow
-from ..security import Brake, hash_password, verify_password
+from ..security import Brake, verify_password
 from ..services import hiding, live, rights, settings_service
 from .media import deliver
 
@@ -47,7 +47,7 @@ _brake = Brake()
 class ShareIn(BaseModel):
     #: Days until the page closes; None: never.
     days: int | None = Field(default=30, ge=1, le=3650)
-    #: Empty keeps the password there is (or none); a new one replaces it.
+    #: Refused since 0.13.0 (links for guests have no password); empty keeps the one of before, if any.
     password: str = Field(default="", max_length=200)
     #: Removes the password.
     no_password: bool = False
@@ -101,10 +101,12 @@ def put_share(board_id: BoardId, payload: ShareIn, request: Request, account: Ac
                       created_by=account.id)
         db.add(share)
     share.expires_at = utcnow() + timedelta(days=payload.days) if payload.days else None
+    if payload.password:
+        # Since 0.13.0 a link for guests has no password, as in every nex app (decided 02.12.2026); one of before keeps
+        # its own until removed (``no_password``).
+        raise error("share_password_gone", "Links for guests have no password any more.", 422)
     if payload.no_password:
         share.password_hash = ""
-    elif payload.password:
-        share.password_hash = hash_password(payload.password)
     db.commit()
     guarded = bool(share.password_hash)
     logger.info("Public page set board=%s ends=%s guarded=%s by=%s", board.id, payload.days or "-", guarded,

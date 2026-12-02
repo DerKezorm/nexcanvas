@@ -1,10 +1,10 @@
 {
   "app": {
     "home": "Go to the start page",
-    "mainMenu": "Main menu"
+    "mainMenu": "Main menu",
+    "openMenu": "Open menu"
   },
   "nav": {
-    "boards": "Boards",
     "templates": "Templates",
     "files": "Files"
   },
@@ -29,15 +29,9 @@
     "done": "Done",
     "retry": "Try again"
   },
-  "accountMenu": {
-    "menu": "Account of {{name}}",
-    "operator": "Operator",
-    "mine": "My account"
-  },
   "board": {
     "new": "New board",
     "newShortcut": "New board (Alt N)",
-    "newIn": "New board in {{space}}",
     "name": "Name",
     "untitled": "Untitled board",
     "space": "Space",
@@ -94,7 +88,6 @@
     "blocked": "blocked"
   },
   "sidebar": {
-    "label": "Boards and spaces",
     "recent": "Recent",
     "favorites": "Favourites",
     "noFavorites": "Star a board to keep it here.",
@@ -456,26 +449,22 @@
     "shift": "Shift"
   },
   "share": {
-    "button": "Share",
-    "title": "Share “{{title}}”",
-    "who": "Who can open it",
-    "whoHint": "Everyone in the space {{space}}, with their role there.",
-    "manage": "Share the space",
-    "public": "Public read-only page",
-    "publicHint": "Anyone with the link can look, nobody can change anything. Only if the operator allows public pages.",
-    "publicOn": "Public page is on",
+    "title": "Link for guests to “{{title}}”",
+    "public": "Link for guests",
+    "publicHint": "Anyone with the link can look at the board, nobody can change anything. Only if the operator allows links for guests.",
+    "publicOn": "Link for guests is on",
     "expiry": "Expires",
     "days_one": "after one day",
     "days_other": "after {{count}} days",
     "never": "never",
-    "password": "Password",
-    "passwordNone": "none",
-    "onlyManagers": "Only people who manage the space can switch the public page.",
+    "onlyManagers": "Only people who manage the space can switch the link for guests.",
     "until": "Open until {{date}}",
     "forever": "Open without an end",
     "update": "Save end and password",
-    "passwordKept": "kept; type to change",
-    "operatorOff": "The operator has not allowed public pages (Settings, Server)."
+    "operatorOff": "The operator has not allowed links for guests (Settings, Server).",
+    "passwordOld": "This link has a password from an earlier version. New links for guests have none.",
+    "passwordRemove": "Remove password",
+    "password": "Password"
   },
   "settings": {
     "title": "Settings",
@@ -528,9 +517,6 @@
     }
   },
   "server": {
-    "member": "Member",
-    "public": "Public pages",
-    "publicAllowed": "Allow public pages",
     "restore": "Restore",
     "upload": "Upload language",
     "uploadMax": "Largest file (MB)",
@@ -553,7 +539,6 @@
       "membersNoManager_other": "{{count}} people with access, nobody manages the space",
       "rights": "Rights"
     },
-    "publicAllowedHint": "Managers of a space may then publish a board as a reading page. Switched off, every link answers as if it never existed.",
     "files": "Files",
     "filesHint": "Photos and files on boards: how large they may be and what is taken out when uploading.",
     "countBoards_one": "{{count}} board",
@@ -658,7 +643,8 @@
     "password_mismatch": "The passwords do not match.",
     "fresh_sign_in_required": "For this, sign in once more first: this needs a sign-in from the last {{minutes}} minutes. You come back here afterwards.",
     "use_logout": "Sign out of this browser with Sign out.",
-    "use_reset_link": "The operator no longer sets passwords. Create a link for a new password under Manage."
+    "use_reset_link": "The operator no longer sets passwords. Create a link for a new password under Manage.",
+    "share_password_gone": "Links for guests have no password any more."
   },
   "auth": {
     "login": {
@@ -758,8 +744,6 @@
     "color": "Colour",
     "hint": "You manage the space and share it with others.",
     "create": "Create space",
-    "edit": "Name and colour",
-    "options": "Space options",
     "trash": "Move space to trash",
     "trashTitle": "Move “{{name}}” to the trash?",
     "trashText": "With all its boards. Managers can bring it back for 30 days.",
@@ -823,7 +807,6 @@
     "spreadY": "Spread evenly up and down"
   },
   "about": {
-    "menu": "About nexcanvas",
     "subtitle": "A whiteboard for your own server, live together.",
     "version": "Version",
     "releases": "Releases",
@@ -890,7 +873,8 @@
       "space": "Space"
     },
     "showAll": "Show all {{count}}",
-    "choose": "Show and hide packages"
+    "choose": "Show and hide packages",
+    "button": "Shape library"
   },
   "packages": {
     "title": "Shape packages",
@@ -931,7 +915,7 @@
     "left_one": "One text, photo or frame does not come along.",
     "left_other": "{{count}} texts, photos or frames do not come along.",
     "nothing": "Nothing in the selection has lines or areas.",
-    "where": "The shape is then in the shape library of every board in this space. Its colours follow fill and line colour, as with any shape.",
+    "where": "The shape is then in the shape library of every board in this space. Its main colour follows fill and line colour, as with any shape; other colours and turns stay as they are.",
     "save": "Save",
     "saved": "“{{name}}” is now in the shape library."
   },
@@ -1076,5 +1060,28 @@
       "firefox": "Firefox cannot install web apps. Open nexcanvas in another browser for it, such as Chrome, Edge or Safari.",
       "other": "If your browser offers no button here, installing is in its menu, such as “Install app” or “Add to Home screen”."
     }
+  },
+  "places": {
+    "label": "Menu of {{name}}",
+    "newBoard": "New board here",
+    "rename": "Rename",
+    "renameSpace": "Rename space",
+    "look": "Symbol and colour …",
+    "rights": "Rights …",
+    "leave": "Leave space …",
+    "trash": "Move to trash",
+    "open": "Open",
+    "favorite": "Add to favourites",
+    "unfavorite": "Remove from favourites",
+    "duplicate": "Duplicate",
+    "move": "Move to another space …",
+    "guest": "Link for guests …"
+  },
+  "move": {
+    "title": "Move “{{title}}”",
+    "text": "Then the people of the other space see it, with their right there.",
+    "to": "Into the space",
+    "button": "Move",
+    "guestEnds": "The link for guests ends with the move."
   }
 }

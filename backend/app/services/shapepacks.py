@@ -72,11 +72,23 @@ def _number(value: Any, low: float, high: float, what: str) -> float:
     return round(float(value), 3)
 
 
+def _matrix_number(value: Any, high: float, what: str) -> float:
+    """A number of a placement matrix: finer than ``_number`` (a turn needs its sines), within -high to high."""
+    finite = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if not finite or not -high <= value <= high:
+        raise PackError(f"{what} must be numbers from {-high:g} to {high:g}.")
+    return round(float(value), 6)
+
+
 def _paint(value: Any, what: str) -> str | None:
+    """A colour role, or since 0.13.0 a colour of its own (``#rrggbb``): a part saved from the board in a second
+    colour keeps it."""
     if value is None:
         return None
+    if isinstance(value, str) and HEX.match(value):
+        return value.lower()
     if value not in PAINTS:
-        raise PackError(f"{what} must be one of {', '.join(sorted(PAINTS))}.")
+        raise PackError(f"{what} must be one of {', '.join(sorted(PAINTS))} or a colour #rrggbb.")
     return str(value)
 
 
@@ -103,9 +115,19 @@ def _element(raw: Any, where: str) -> dict[str, Any]:
     if kind == "path":
         # A path may be moved and stretched into place (a drawing saved as a shape): numbers only, never a transform.
         moves = (("tx", -100_000, 100_000), ("ty", -100_000, 100_000), ("sx", 0.0001, 10_000), ("sy", 0.0001, 10_000))
-        for key, low, high in moves:
-            if raw.get(key) is not None:
-                out[key] = _number(raw[key], low, high, f"{where}: {key}")
+        matrix = raw.get("m")
+        if matrix is not None:
+            # Or the whole placement of a turned part (since 0.13.0): six numbers, a matrix as SVG has it.
+            if not isinstance(matrix, list) or len(matrix) != 6:
+                raise PackError(f"{where}: m must be six numbers.")
+            out["m"] = [
+                _matrix_number(value, 10_000 if index < 4 else 100_000, f"{where}: m")
+                for index, value in enumerate(matrix)
+            ]
+        else:
+            for key, low, high in moves:
+                if raw.get(key) is not None:
+                    out[key] = _number(raw[key], low, high, f"{where}: {key}")
     if raw.get("dash") is True:
         out["dash"] = True
     return out

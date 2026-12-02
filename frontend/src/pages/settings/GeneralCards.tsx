@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { tabFetch } from '../../lib/tabFetch'
 import { own, templateTexts } from '../../i18n'
 import { LanguagesCard as SharedLanguagesCard } from '../../vendor/nexsprachen/LanguagesCard'
+import { useShareTexts } from '../../vendor/nexteilen'
 import { Button, Card, CheckboxRow, Field } from '../../vendor/nexui'
 import { Outcome } from './Outcome'
 import type { Server } from './ServerCards'
@@ -61,16 +62,19 @@ export function LimitsCard({ server }: { server: Server }) {
   )
 }
 
-/** "Funktionen für alle Konten": what every account here may use (E48), in nexcanvas the public pages of boards. */
+/** "Funktionen für alle Konten": what every account here may use (E48), in nexcanvas the links for guests of boards. */
 export function FeaturesCard({ server }: { server: Server }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const terms = useShareTexts(i18n.language).terms
   const s = server.settings
   if (!s) return null
   return (
     <Card id="features" icon="SlidersHorizontal" title={t('server.features')} subtitle={t('server.featuresHint')}>
+      {/* The module teilen's switch "Links for guests" (since 0.13.0; the setting of the public pages before, its value
+          carried over as it is): the pages of boards for people without an account. */}
       <CheckboxRow
-        label={t('server.publicAllowed')}
-        hint={t('server.publicAllowedHint')}
+        label={terms.guestLinksAllowed}
+        hint={terms.guestLinksAllowedHint}
         checked={s.shares_allowed}
         onChange={(shares_allowed) => void server.save({ shares_allowed })}
         testId="feature-public-pages"

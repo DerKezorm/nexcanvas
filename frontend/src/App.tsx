@@ -7,6 +7,7 @@ import { EmailPage, ForgotPage, InvitePage, LoginPage, ResetPage, SetupPage } fr
 import { BoardPage } from './pages/BoardPage'
 import { BoardsPage } from './pages/BoardsPage'
 import { FilesPage } from './pages/FilesPage'
+import { TrashPage } from './pages/TrashPage'
 import { PublicPage } from './pages/PublicPage'
 import { FormerAddress, SettingsPage } from './pages/SettingsPage'
 import { TemplatesPage } from './pages/TemplatesPage'
@@ -73,6 +74,7 @@ export default function App() {
         <Route path="b/:id" element={<BoardPage />} />
         <Route path="templates" element={<TemplatesPage />} />
         <Route path="files" element={<FilesPage />} />
+        <Route path="trash" element={<TrashPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="settings/:tab" element={<SettingsPage />} />
         {/* AI programs (module mcp): the consent a connecting program sends its account to, one waiting request. */}

@@ -2,6 +2,7 @@ import { useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '../../components/Dialog'
+import { Button } from '../../vendor/nexui'
 import { paintPattern, pictureColors } from '../background'
 import { bounds, center, contains, lineGeometry, type Rect } from '../geometry'
 import { pdfOfPictures, type PdfPage } from '../pdf'
@@ -200,12 +201,12 @@ export function ExportDialog({ title, world, items, lines, selection, frames, ba
         )}
         {problem && <p role="alert" className="text-sm text-bad-500">{t('export.failed')}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="nc-btn nc-btn-ghost">
+          <Button kind="secondary" icon="X" onClick={onClose}>
             {t('common.cancel')}
-          </button>
-          <button type="button" onClick={() => void run()} disabled={busy} className="nc-btn nc-btn-accent">
+          </Button>
+          <Button kind="primary" icon="Download" onClick={() => void run()} busy={busy}>
             {busy ? t('export.busy') : t('export.go')}
-          </button>
+          </Button>
         </div>
       </div>
     </Dialog>

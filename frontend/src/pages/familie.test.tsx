@@ -330,8 +330,10 @@ describe('letters in circles in both themes', () => {
     const keys = colourOf('src/board/canvas/Toolbar.tsx', 'key')
     const over = (top: string, share: number, under: number[]) => hex(top).map((v, i) => v * share + under[i] * (1 - share))
     for (const [theme, values] of [['dark', dark], ['light', light]] as const) {
+      // The sidebar stands on ink-900 (as nexnotes'), a chosen row on the wash of `.nc-chosen`, a row under the pointer on ink-800.
       const page = hex(values['--color-ink-950'])
-      const grounds = { side: page, chosen: over(values['--color-accent-500'], 0.12, page), hover: hex(values['--color-ink-850']) }
+      const side = hex(values['--color-ink-900'])
+      const grounds = { side, chosen: over(values['--color-accent-500'], 0.15, side), hover: hex(values['--color-ink-800']) }
       for (const token of counters)
         for (const [name, ground] of Object.entries(grounds))
           expect(contrast(hex(values[`--color-${token}`]), ground), `${theme} counter on ${name}`).toBeGreaterThanOrEqual(4.5)
@@ -382,10 +384,10 @@ describe('the family', () => {
     expect(moment(when, 'de', true)).toMatch(/^\d{1,2}\.\d{1,2}\.2026, \d\d:\d\d:59$/)
   })
 
-  it('names the header like the other apps of the family', async () => {
+  it('names the sidebar like the other apps of the family', async () => {
     await i18n.changeLanguage('de')
-    expect([i18n.t('app.home'), i18n.t('accountMenu.menu', { name: 'Robin' }), i18n.t('search.button'), i18n.t('theme.group')]).toEqual([
-      'Zur Startseite', 'Konto von Robin', 'Suchen', 'Hell oder dunkel',
+    expect([i18n.t('app.home'), i18n.t('app.openMenu'), i18n.t('search.button'), i18n.t('settings.title'), i18n.t('theme.group')]).toEqual([
+      'Zur Startseite', 'Menü öffnen', 'Suchen', 'Einstellungen', 'Hell oder dunkel',
     ])
   })
 
@@ -432,6 +434,29 @@ describe('links into nothing and a person without a space', () => {
     scene.spaces = [space(4, 'Ideen')]
     await render(<BoardsPage />)
     expect(box.querySelector('[data-testid="no-space"]')).toBeNull()
+  })
+})
+
+describe('the tiles of the overview', () => {
+  it('are all the same size: equal rows, and "New board" keeps the room of a board tile', async () => {
+    const { BoardsPage } = await import('./BoardsPage')
+    scene.spaces = [space(4, 'Ideen')]
+    scene.boards = [{ id: 'b1', title: 'Plan', space: 4, deleted: null, favorite: false, opened: 1, updated: 1, created: 1, items: [], lines: [], role: 'manage' }]
+    for (const at of ['/', '/?space=4']) {
+      await render(<BoardsPage />, at)
+      const grid = box.querySelector('[data-testid="board-tiles"]')!
+      expect(grid.classList.contains('auto-rows-fr')).toBe(true)
+      const tile = grid.querySelector('[data-testid="new-board-tile"]')!
+      const card = grid.querySelector('article')!
+      // The same picture and the same text block as the card, unseen, under the plus.
+      const room = tile.querySelector('.invisible')!
+      const picture = card.querySelector('a[aria-label="Plan"]')!
+      expect(room.children[0].className.split(' ')).toContain('aspect-[16/10]')
+      expect(picture.className.split(' ')).toContain('aspect-[16/10]')
+      expect(room.children[1].className.split(' ')).toContain('p-3.5')
+      expect(card.children[1].className.split(' ')).toContain('p-3.5')
+      expect(tile.className).not.toMatch(/aspect-/)
+    }
   })
 })
 

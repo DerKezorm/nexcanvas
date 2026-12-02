@@ -10,15 +10,33 @@
  * Colours are roles, not values: `fill` is the colour the item is filled with, `line` its line colour, `ink` the line
  * colour of details lying on the fill (dark on a light fill, light on a dark one, as the words), `soft` the line colour
  * faintly, `paper` the board under it. So a router turns green with the rest of the drawing when someone picks green,
- * and reads in light and dark.
+ * and reads in light and dark. A part may also keep a colour of its own (`#rrggbb`, since 0.13.0): a drawing saved
+ * from the board in several colours keeps them, only its main fill follows the item's.
  */
 
 import type { ShapeKind } from '../types'
 
-export type Paint = 'fill' | 'line' | 'ink' | 'soft' | 'paper' | 'none'
+export type Paint = 'fill' | 'line' | 'ink' | 'soft' | 'paper' | 'none' | `#${string}`
+
+/** A placement as an SVG matrix (a, b, c, d, e, f): moved, turned and stretched at once. */
+export type Matrix = [number, number, number, number, number, number]
 
 export type ShapeElement =
-  | { t: 'path'; d: string; f?: Paint; s?: Paint; w?: number; dash?: boolean; tx?: number; ty?: number; sx?: number; sy?: number }
+  | {
+      t: 'path'
+      d: string
+      f?: Paint
+      s?: Paint
+      w?: number
+      dash?: boolean
+      /** Moved and stretched into place (a drawing saved as a shape). */
+      tx?: number
+      ty?: number
+      sx?: number
+      sy?: number
+      /** Or the whole placement at once, for a part that was turned (since 0.13.0); the four above are left out then. */
+      m?: Matrix
+    }
   | { t: 'rect'; x: number; y: number; width: number; height: number; rx?: number; f?: Paint; s?: Paint; w?: number; dash?: boolean }
   | { t: 'circle'; cx: number; cy: number; r: number; f?: Paint; s?: Paint; w?: number; dash?: boolean }
   | { t: 'ellipse'; cx: number; cy: number; rx: number; ry: number; f?: Paint; s?: Paint; w?: number; dash?: boolean }
@@ -86,6 +104,12 @@ export interface ShapePackage {
 export function named(names: Record<string, string>, language: string): string {
   const short = language.split('-')[0]
   return names[language] ?? names[short] ?? names.en ?? Object.values(names)[0] ?? '?'
+}
+
+/** A placement as an SVG transform, when it is six finite numbers; nothing else reaches the page. */
+export function matrixOf(m: unknown): string | undefined {
+  if (!Array.isArray(m) || m.length !== 6 || !m.every((n) => typeof n === 'number' && Number.isFinite(n))) return undefined
+  return `matrix(${m.join(' ')})`
 }
 
 /** The key a shape is known by on a board: package and shape id. */

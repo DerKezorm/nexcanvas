@@ -12,7 +12,7 @@ import { Dialog } from '../components/Dialog'
 import { TEMPLATE_ICONS, useOwnTemplates } from '../components/Templates'
 import { errorText } from '../lib/errors'
 import { useAuth } from '../state/auth'
-import { ConfirmDialog } from '../vendor/nexui'
+import { Button, ConfirmDialog } from '../vendor/nexui'
 import { troubleText, useAction } from './settings/actions'
 import { useTitle } from '../lib/title'
 
@@ -43,20 +43,21 @@ export function TemplatesPage() {
   const docs = useMemo(() => new Map(CATALOG.map(({ id }) => [id, catalogDoc(id, say, i18n.language)])), [i18n.language]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const card = (key: string, name: string, hint: string, doc: Doc, onOpen: () => void, Icon: typeof LayoutTemplate, tools?: React.ReactNode) => (
-    <div key={key} className="group overflow-hidden rounded-2xl border border-ink-700 bg-ink-850 transition-colors hover:border-accent-500/60" data-template-card={key}>
+    // Every tile the same size, own or shipped: the hint keeps two lines, the own tile's tools sit in its words' row.
+    <div key={key} className="group relative overflow-hidden rounded-2xl border border-ink-700 bg-ink-850 transition-colors hover:border-accent-500/60" data-template-card={key}>
       <button type="button" onClick={onOpen} className="block w-full text-left">
         <div className="aspect-[16/10] border-b border-ink-700/70">
           <Thumb board={asBoard(key, doc)} />
         </div>
-        <div className="flex items-start gap-3 p-3.5">
+        <div className={'flex items-start gap-3 p-3.5' + (tools ? ' pr-24' : '')}>
           <Icon className="mt-0.5 h-4 w-4 shrink-0 text-mist-500 group-hover:text-accent-400" strokeWidth={1.8} />
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold text-mist-100">{name}</span>
-            <span className="block text-xs text-mist-600">{hint}</span>
+            <span className="line-clamp-2 block h-8 text-xs leading-4 text-mist-600" title={hint}>{hint}</span>
           </span>
         </div>
       </button>
-      {tools && <div className="flex gap-1 border-t border-ink-700/70 px-2.5 py-1.5">{tools}</div>}
+      {tools && <div className="absolute right-2 bottom-2.5 flex gap-0.5">{tools}</div>}
     </div>
   )
   const tool = 'rounded-lg p-1.5 text-mist-500 hover:bg-ink-800 hover:text-mist-100'
@@ -70,10 +71,9 @@ export function TemplatesPage() {
             <p className="mt-1 text-sm text-mist-600">{t('templates.intro')}</p>
           </div>
           {(managed.length > 0 || operator) && (
-            <button type="button" onClick={() => setImporting(true)} className="inline-flex items-center gap-1.5 rounded-full border border-ink-700 px-3.5 py-1.5 text-sm text-mist-300 hover:bg-ink-850">
-              <FileUp className="h-4 w-4" strokeWidth={1.8} />
+            <Button kind="secondary" icon={FileUp} onClick={() => setImporting(true)}>
               {t('templates.import.button')}
-            </button>
+            </Button>
           )}
         </div>
 
@@ -165,12 +165,12 @@ function RenameDialog({ template, onClose, onDone }: { template: OwnTemplate; on
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={120} aria-label={t('templates.save.name')} className="h-9 w-full rounded-lg border border-ink-700 bg-ink-850 px-3 text-sm text-mist-100 outline-none focus:border-accent-500" />
         {problem && <p className="text-sm text-bad-500">{errorText(problem)}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" className="nc-btn nc-btn-ghost" onClick={onClose}>
+          <Button kind="secondary" icon="X" onClick={onClose}>
             {t('common.cancel')}
-          </button>
-          <button type="submit" className="nc-btn nc-btn-accent" disabled={!name.trim()}>
+          </Button>
+          <Button type="submit" kind="primary" icon="Check" disabled={!name.trim()}>
             {t('common.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>
@@ -199,12 +199,12 @@ function ImportDialog({ spaces, operator, onClose, onDone }: { spaces: { id: num
         </label>
         {problem && <p role="alert" className="text-sm text-bad-500">{errorText(problem)}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" className="nc-btn nc-btn-ghost" onClick={onClose}>
+          <Button kind="secondary" icon="X" onClick={onClose}>
             {t('common.cancel')}
-          </button>
-          <button type="button" className="nc-btn nc-btn-accent" onClick={() => file.current?.click()}>
+          </Button>
+          <Button kind="primary" icon="Upload" onClick={() => file.current?.click()}>
             {t('templates.import.choose')}
-          </button>
+          </Button>
         </div>
         <input
           ref={file}

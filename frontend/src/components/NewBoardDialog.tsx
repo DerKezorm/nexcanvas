@@ -11,6 +11,7 @@ import type { Doc } from '../board/types'
 import { Dialog } from './Dialog'
 import { TemplatePicker, useOwnTemplates, type Start } from './Templates'
 import { TITLE_MAX } from '../board/types'
+import { Button } from '../vendor/nexui'
 
 /**
  * Name, space and a starting point. The space decides who sees the board. A board can also come from a
@@ -59,12 +60,12 @@ export function NewBoardDialog({
       <Dialog title={t('board.new')} onClose={onClose}>
         <p className="text-sm text-mist-300">{t('board.noSpace')}</p>
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="nc-btn nc-btn-ghost">
+          <Button kind="secondary" icon="X" onClick={onClose}>
             {t('common.cancel')}
-          </button>
-          <button type="button" onClick={onNewSpace} className="nc-btn nc-btn-accent">
+          </Button>
+          <Button kind="primary" icon="Plus" onClick={onNewSpace}>
             {t('sidebar.newSpace')}
-          </button>
+          </Button>
         </div>
       </Dialog>
     )
@@ -108,10 +109,11 @@ export function NewBoardDialog({
         </fieldset>
         {problem && <p className="text-sm text-bad-500">{errorText(problem)}</p>}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <button type="button" onClick={() => file.current?.click()} className="nc-btn nc-btn-ghost mr-auto" disabled={!where || busy} data-testid="board-from-file">
-            <FileUp className="h-4 w-4" strokeWidth={1.8} />
-            {t('board.fromFile')}
-          </button>
+          <span className="mr-auto">
+            <Button kind="secondary" icon={FileUp} onClick={() => file.current?.click()} disabled={!where || busy} testId="board-from-file">
+              {t('board.fromFile')}
+            </Button>
+          </span>
           <input
             ref={file}
             type="file"
@@ -135,13 +137,13 @@ export function NewBoardDialog({
               }
             }}
           />
-          <button type="button" onClick={onClose} className="nc-btn nc-btn-ghost">
+          <Button kind="secondary" icon="X" onClick={onClose}>
             {t('common.cancel')}
-          </button>
+          </Button>
           {/* Opened from a kept template: not before it is chosen, else the board would start empty. */}
-          <button type="submit" className="nc-btn nc-btn-accent" disabled={!where || busy || (wanted !== null && start.kind !== 'own')}>
+          <Button type="submit" kind="primary" icon="Plus" busy={busy} disabled={!where || (wanted !== null && start.kind !== 'own')}>
             {t('board.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

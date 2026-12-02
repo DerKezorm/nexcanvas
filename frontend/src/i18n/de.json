@@ -1,10 +1,10 @@
 {
   "app": {
     "home": "Zur Startseite",
-    "mainMenu": "Hauptmenü"
+    "mainMenu": "Hauptmenü",
+    "openMenu": "Menü öffnen"
   },
   "nav": {
-    "boards": "Boards",
     "templates": "Vorlagen",
     "files": "Dateien"
   },
@@ -29,15 +29,9 @@
     "done": "Fertig",
     "retry": "Noch einmal versuchen"
   },
-  "accountMenu": {
-    "menu": "Konto von {{name}}",
-    "operator": "Betreiber",
-    "mine": "Mein Konto"
-  },
   "board": {
     "new": "Neues Board",
     "newShortcut": "Neues Board (Alt N)",
-    "newIn": "Neues Board in {{space}}",
     "name": "Name",
     "untitled": "Unbenanntes Board",
     "space": "Bereich",
@@ -94,7 +88,6 @@
     "blocked": "gesperrt"
   },
   "sidebar": {
-    "label": "Boards und Bereiche",
     "recent": "Zuletzt",
     "favorites": "Favoriten",
     "noFavorites": "Mit dem Stern landet ein Board hier.",
@@ -456,26 +449,22 @@
     "shift": "Umschalt"
   },
   "share": {
-    "button": "Teilen",
-    "title": "„{{title}}“ teilen",
-    "who": "Wer es öffnen kann",
-    "whoHint": "Alle im Bereich {{space}}, mit ihrer Rolle dort.",
-    "manage": "Bereich teilen",
-    "public": "Öffentliche Leseseite",
-    "publicHint": "Wer den Link hat, kann schauen, ändern kann niemand. Nur wenn der Betreiber öffentliche Seiten erlaubt.",
-    "publicOn": "Öffentliche Seite ist an",
+    "title": "Link für Gäste zu „{{title}}“",
+    "public": "Link für Gäste",
+    "publicHint": "Wer den Link hat, kann das Board ansehen, ändern kann niemand. Nur wenn der Betreiber Links für Gäste erlaubt.",
+    "publicOn": "Link für Gäste ist an",
     "expiry": "Läuft ab",
     "days_one": "nach einem Tag",
     "days_other": "nach {{count}} Tagen",
     "never": "nie",
-    "password": "Passwort",
-    "passwordNone": "keins",
-    "onlyManagers": "Die öffentliche Seite schalten nur, die den Bereich verwalten.",
+    "onlyManagers": "Links für Gäste schalten nur, die den Bereich verwalten.",
     "until": "Offen bis {{date}}",
     "forever": "Offen ohne Ende",
     "update": "Ablauf und Passwort speichern",
-    "passwordKept": "bleibt; tippen zum Ändern",
-    "operatorOff": "Der Betreiber hat öffentliche Seiten nicht erlaubt (Einstellungen, Server)."
+    "operatorOff": "Der Betreiber hat Links für Gäste nicht erlaubt (Einstellungen, Server).",
+    "passwordOld": "Dieser Link hat ein Passwort aus einer früheren Fassung. Neue Links für Gäste haben keins.",
+    "passwordRemove": "Passwort entfernen",
+    "password": "Passwort"
   },
   "settings": {
     "title": "Einstellungen",
@@ -528,9 +517,6 @@
     }
   },
   "server": {
-    "member": "Mitglied",
-    "public": "Öffentliche Seiten",
-    "publicAllowed": "Öffentliche Seiten erlauben",
     "restore": "Wiederherstellen",
     "upload": "Sprache hochladen",
     "uploadMax": "Größte Datei (MB)",
@@ -553,7 +539,6 @@
       "membersNoManager_other": "{{count}} Personen mit Zugriff, niemand verwaltet den Bereich",
       "rights": "Rechte"
     },
-    "publicAllowedHint": "Verwalter eines Bereichs dürfen dann ein Board als Leseseite veröffentlichen. Abgeschaltet antwortet jeder Link, als hätte es ihn nie gegeben.",
     "files": "Dateien",
     "filesHint": "Fotos und Dateien auf Boards: wie groß sie sein dürfen und was beim Hochladen herausfällt.",
     "countBoards_one": "{{count}} Board",
@@ -658,7 +643,8 @@
     "password_mismatch": "Die Passwörter stimmen nicht überein.",
     "fresh_sign_in_required": "Melde dich dafür zuerst noch einmal an: Das braucht eine Anmeldung aus den letzten {{minutes}} Minuten. Danach kommst du hierher zurück.",
     "use_logout": "Diesen Browser meldest du mit „Abmelden“ ab.",
-    "use_reset_link": "Passwörter setzt der Betreiber nicht mehr selbst. Erstelle unter „Verwalten“ einen Link für ein neues Passwort."
+    "use_reset_link": "Passwörter setzt der Betreiber nicht mehr selbst. Erstelle unter „Verwalten“ einen Link für ein neues Passwort.",
+    "share_password_gone": "Links für Gäste haben kein Passwort mehr."
   },
   "auth": {
     "login": {
@@ -758,8 +744,6 @@
     "color": "Farbe",
     "hint": "Du verwaltest den Bereich und teilst ihn mit anderen.",
     "create": "Bereich anlegen",
-    "edit": "Name und Farbe",
-    "options": "Optionen des Bereichs",
     "trash": "Bereich in den Papierkorb",
     "trashTitle": "„{{name}}“ in den Papierkorb?",
     "trashText": "Mit allen Boards. Verwalter können ihn 30 Tage lang zurückholen.",
@@ -823,7 +807,6 @@
     "spreadY": "Senkrecht gleichmäßig verteilen"
   },
   "about": {
-    "menu": "Über nexcanvas",
     "subtitle": "Ein Whiteboard für den eigenen Server, live gemeinsam.",
     "version": "Version",
     "releases": "Veröffentlichungen",
@@ -890,7 +873,8 @@
       "space": "Bereich"
     },
     "showAll": "Alle {{count}} zeigen",
-    "choose": "Pakete ein- und ausblenden"
+    "choose": "Pakete ein- und ausblenden",
+    "button": "Formenbibliothek"
   },
   "packages": {
     "title": "Formpakete",
@@ -931,7 +915,7 @@
     "left_one": "Ein Text, Bild oder Rahmen kommt nicht mit.",
     "left_other": "{{count}} Texte, Bilder oder Rahmen kommen nicht mit.",
     "nothing": "In der Auswahl ist nichts mit Linien oder Flächen.",
-    "where": "Die Form liegt danach in der Formenleiste aller Boards dieses Bereichs. Ihre Farben richten sich nach Füllung und Linienfarbe, wie bei jeder Form.",
+    "where": "Die Form liegt danach in der Formenleiste aller Boards dieses Bereichs. Ihre Hauptfarbe richtet sich nach Füllung und Linienfarbe, wie bei jeder Form; andere Farben und Drehungen bleiben, wie sie sind.",
     "save": "Speichern",
     "saved": "„{{name}}“ liegt jetzt in der Formenleiste."
   },
@@ -1076,5 +1060,28 @@
       "firefox": "Firefox kann Web-Apps nicht installieren. Öffne nexcanvas dafür in einem anderen Browser, etwa Chrome, Edge oder Safari.",
       "other": "Bietet dein Browser hier keinen Knopf an, findest du das Installieren in seinem Menü, etwa unter „App installieren“ oder „Zum Startbildschirm hinzufügen“."
     }
+  },
+  "places": {
+    "label": "Menü von {{name}}",
+    "newBoard": "Neues Board hier",
+    "rename": "Umbenennen",
+    "renameSpace": "Bereich umbenennen",
+    "look": "Symbol und Farbe …",
+    "rights": "Rechte …",
+    "leave": "Bereich verlassen …",
+    "trash": "In den Papierkorb",
+    "open": "Öffnen",
+    "favorite": "Zu Favoriten",
+    "unfavorite": "Aus Favoriten",
+    "duplicate": "Duplizieren",
+    "move": "In anderen Bereich verschieben …",
+    "guest": "Link für Gäste …"
+  },
+  "move": {
+    "title": "„{{title}}“ verschieben",
+    "text": "Danach sehen es die Leute des anderen Bereichs, mit ihrem Recht dort.",
+    "to": "In den Bereich",
+    "button": "Verschieben",
+    "guestEnds": "Der Link für Gäste endet beim Verschieben."
   }
 }

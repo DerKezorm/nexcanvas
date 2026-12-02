@@ -1,4 +1,4 @@
-import { Download, ExternalLink, FileText, Film, Globe, Lock, Play } from 'lucide-react'
+import { Download, ExternalLink, FileText, Film, Globe, Play } from 'lucide-react'
 import { memo, useContext, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -54,11 +54,6 @@ export const ItemView = memo(function ItemView({ item, editing, onDone, onMeasur
   return (
     <div data-item={item.id} data-kind={item.kind} className="absolute select-none" style={style}>
       <Body item={item} editing={editing} onDone={onDone} onMeasure={onMeasure} />
-      {item.locked && (
-        <span className="pointer-events-none absolute -top-2 -right-2 grid h-5 w-5 place-items-center rounded-full bg-ink-800 text-mist-400 shadow">
-          <Lock className="h-3 w-3" />
-        </span>
-      )}
     </div>
   )
 })

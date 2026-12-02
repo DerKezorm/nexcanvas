@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react'
 
 import { paint, textOn } from '../palette'
-import type { Paint, ShapeDef, ShapeElement } from './types'
+import { matrixOf, type Paint, type ShapeDef, type ShapeElement } from './types'
 
 /** The colours an item hands to its shape: its fill and its line colour (`none` lines draw in the automatic ink). */
 export interface ShapeColors {
@@ -15,7 +15,11 @@ function inkOnFill(colors: ShapeColors): string {
 }
 const lineOf = (colors: ShapeColors) => (colors.line === 'none' ? 'var(--color-mist-100)' : paint(colors.line))
 
+const HEX = /^#[0-9a-f]{6}$/i
+
 function colorOf(role: Paint | undefined, colors: ShapeColors): string {
+  // A colour of its own (a part saved in a second colour): only ever a plain #rrggbb.
+  if (typeof role === 'string' && HEX.test(role)) return role
   switch (role) {
     case 'fill':
       // An unfilled shape is paper where it would be filled: furniture hides the grid under it.
@@ -52,7 +56,7 @@ function Element({ el, colors, thin, weight = 1 }: { el: ShapeElement; colors: S
     case 'path': {
       // Moved and stretched into place from numbers only (a drawing saved as a shape).
       const moved = el.tx !== undefined || el.ty !== undefined || el.sx !== undefined || el.sy !== undefined
-      const transform = moved ? `translate(${Number(el.tx ?? 0)} ${Number(el.ty ?? 0)}) scale(${Number(el.sx ?? 1)} ${Number(el.sy ?? 1)})` : undefined
+      const transform = matrixOf(el.m) ?? (moved ? `translate(${Number(el.tx ?? 0)} ${Number(el.ty ?? 0)}) scale(${Number(el.sx ?? 1)} ${Number(el.sy ?? 1)})` : undefined)
       return <path d={el.d} transform={transform} {...(look as SVGProps<SVGPathElement>)} />
     }
     case 'rect':

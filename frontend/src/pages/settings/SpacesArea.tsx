@@ -4,7 +4,7 @@
  * them under Settings › Spaces, My account › Shapes and Server › Shapes; the packages of a space open from
  * `?packages=<id>` as before. The area "Teams" went with the teams in 0.12.0 (their rights are shares of each member).
  */
-import { Box, LogOut, RotateCcw, Shapes, Share2 } from 'lucide-react'
+import { Box, LogOut, RotateCcw, Shapes } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -15,20 +15,17 @@ import { Avatar } from '../../components/Avatar'
 import { Dialog } from '../../components/Dialog'
 import { LibraryChoice } from '../../components/LibraryChoice'
 import { PackageList } from '../../components/ShapePackages'
-import { actsBeyond, SpaceShareDialog } from '../../components/SpaceShareDialog'
+import { SpaceMark } from '../../components/Marks'
 import { useAuth } from '../../state/auth'
-import { useShareTexts } from '../../vendor/nexteilen'
 import { Button, Card, ConfirmDialog, Row, Rows } from '../../vendor/nexui'
 import { troubleText, useAction } from './actions'
 import { Outcome } from './Outcome'
 
-type Binned = { id: number; name: string; color: string; deleted_at: string }
+type Binned = { id: number; name: string; color: string; icon?: string; deleted_at: string }
 
 export function SpacesArea() {
-  const { t, i18n } = useTranslation()
-  const terms = useShareTexts(i18n.language).terms
+  const { t } = useTranslation()
   const boards = useBoards()
-  const [sharing, setSharing] = useState<Space | null>(null)
   const [leaving, setLeaving] = useState<Space | null>(null)
   const leave = useAction()
   const { me } = useAuth()
@@ -47,7 +44,7 @@ export function SpacesArea() {
           {boards.spaces.map((s) => (
             <Row
               key={s.id}
-              lead={<span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />}
+              lead={<SpaceMark space={s} size={16} />}
               name={s.name}
               sub={`${t(`roles.${s.role}`)} · ${t('boards.count', { count: s.boards })}`}
               detail={
@@ -64,11 +61,8 @@ export function SpacesArea() {
                       {t('packages.title')}
                     </Button>
                   )}
-                  {s.role === 'manage' ? (
-                    <Button size="sm" kind="secondary" icon={actsBeyond(s) ? 'Users' : Share2} onClick={() => setSharing(s)} testId={`space-share-${s.id}`}>
-                      {actsBeyond(s) ? t('server.allSpaces.rights') : terms.share}
-                    </Button>
-                  ) : (
+                  {/* Sharing is in the space's menu (sidebar, overview), as in nexnotes; who does not manage leaves here too. */}
+                  {s.role !== 'manage' && (
                     <Button size="sm" kind="secondary" icon={LogOut} onClick={() => setLeaving(s)} testId={`space-leave-${s.id}`}>
                       {t('space.leave')}
                     </Button>
@@ -86,7 +80,7 @@ export function SpacesArea() {
             {bin.map((s) => (
               <Row
                 key={s.id}
-                lead={<span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />}
+                lead={<SpaceMark space={s} size={16} />}
                 name={s.name}
                 action={
                   <Button
@@ -112,7 +106,6 @@ export function SpacesArea() {
           <Outcome problem={action.problem} />
         </Card>
       )}
-      {sharing && <SpaceShareDialog spaceId={sharing.id} name={sharing.name} beyond={actsBeyond(sharing)} onClose={() => setSharing(null)} />}
       {leaving && (
         <ConfirmDialog
           title={t('space.leaveTitle', { name: leaving.name })}

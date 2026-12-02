@@ -106,7 +106,7 @@ async function loadTexts(code: string): Promise<boolean> {
   return code in SHIPPED || texts !== null
 }
 
-/** The choices of the language menus (profile, account menu): Deutsch, English and every added one in its place by
+/** The choices of the language menu in the profile: Deutsch, English and every added one in its place by
  * name, never simply at the end. */
 export function languageOptions(): Promise<LanguageOption[]> {
   return own.options(BUILT_IN)

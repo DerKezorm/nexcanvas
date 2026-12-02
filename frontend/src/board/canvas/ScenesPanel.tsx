@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { paint } from '../palette'
 import type { FrameItem } from '../types'
+import { Button } from '../../vendor/nexui'
 
 /** The frames of the board as a list: a click shows one, the play button presents from there. */
 export function ScenesPanel({ frames, onShow, onPresent, onClose }: { frames: FrameItem[]; onShow: (frame: FrameItem) => void; onPresent: (from: number) => void; onClose: () => void }) {
@@ -33,10 +34,11 @@ export function ScenesPanel({ frames, onShow, onPresent, onClose }: { frames: Fr
               </li>
             ))}
           </ol>
-          <button type="button" onClick={() => onPresent(0)} className="nc-btn nc-btn-accent mt-2 w-full justify-center">
-            <Play className="h-4 w-4" />
-            {t('frames.present')}
-          </button>
+          <div className="mt-2">
+            <Button kind="primary" icon={Play} wide onClick={() => onPresent(0)}>
+              {t('frames.present')}
+            </Button>
+          </div>
         </>
       )}
     </section>

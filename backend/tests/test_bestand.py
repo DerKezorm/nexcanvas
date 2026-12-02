@@ -39,7 +39,7 @@ import oidc_fakes as fakes
 from bauen import TAB, dump_datei, manifest_datei, totp_geheimnis
 
 from app.config import get_settings
-from app.db import SessionLocal, engine
+from app.db import TEAM_TABLES, SessionLocal, engine
 from app.main import app
 from app.models import Account
 from app.security import MAX_FAILURES, SESSION_COOKIE, brake
@@ -229,10 +229,15 @@ def test_the_fixture_is_from_0_10_0():
 
 
 def test_the_start_only_adds(bestand):
-    """Rule 10 of the draft: new columns with a default, nothing renamed or deleted, no row lost."""
+    """Rule 10 of the draft: new columns with a default, nothing renamed or deleted, no row lost. One exception on
+    purpose (decided 02.12.2026, 0.13.0): the tables of the teams go, after their rights moved to the people
+    (``test_bestand_teams.py``)."""
     spalten_vorher, zahlen_vorher = bestand
     spalten_nachher, zahlen_nachher = _schema(get_settings().database_path)
     for tabelle, spalten in spalten_vorher.items():
+        if tabelle in TEAM_TABLES:
+            assert tabelle not in spalten_nachher, f"table {tabelle} is still there"
+            continue
         assert tabelle in spalten_nachher, f"table {tabelle} is gone"
         fehlt = spalten - spalten_nachher[tabelle]
         assert not fehlt, f"{tabelle}: columns gone {sorted(fehlt)}"
@@ -710,9 +715,8 @@ def test_the_languages_of_0_10_0_stay_and_the_mails_speak_them(bestand):
 def test_the_right_write_of_0_10_0_is_edit_and_the_dialog_shares_on(bestand):
     with engine.connect() as verbindung:
         uebrig = sum(int(verbindung.exec_driver_sql(f'SELECT count(*) FROM "{t}" WHERE "{s}" = \'write\'').scalar())  # noqa: S608
-                     for t, s in (("memberships", "role"), ("invites", "space_role"), ("space_notices", "role"),
-                                  ("team_grants", "role")))
-    assert uebrig == 0, "every right of 0.10.0 is turned at the start"
+                     for t, s in (("memberships", "role"), ("invites", "space_role"), ("space_notices", "role")))
+    assert uebrig == 0, "every right of 0.10.0 is turned at the start (the teams' rights went with their tables)"
     ben = angemeldet("ben")
     raeume = {raum["id"]: raum["role"] for raum in ben.get("/api/spaces").json()}
     assert raeume[1] == "edit" and raeume[2] == "manage"

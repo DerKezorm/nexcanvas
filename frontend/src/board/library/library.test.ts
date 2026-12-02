@@ -9,7 +9,7 @@ import { BUILTIN } from './builtin'
 import { selectionToShape, svgToShape } from './convert'
 import { ICON_PACKAGES, loadIconPackages } from './icons'
 import { LibShape } from './LibShape'
-import type { ShapeDef } from './types'
+import type { ShapeDef, ShapeElement } from './types'
 import { makeLookup, outlineFor, shipped } from './registry'
 
 // The server's rules (backend/app/services/shapepacks.py), here for the shapes that never pass through it.
@@ -210,7 +210,8 @@ describe('a selection becomes a shape', () => {
     expect([shape?.vw, shape?.vh]).toEqual([140, 110])
     expect(shape?.elements).toHaveLength(3)
     expect(shape?.elements[0]).toMatchObject({ tx: 0, ty: 0, f: 'fill' })
-    expect(shape?.elements[1]).toMatchObject({ tx: 100, ty: 20, f: 'fill' })
+    // The note keeps its own yellow (since 0.13.0): the green of the shape came first on the tie and is the main fill.
+    expect(shape?.elements[1]).toMatchObject({ tx: 100, ty: 20, f: '#fde68a' })
     expect(shape?.elements[2]).toMatchObject({ tx: 50, ty: 100, sx: 2, sy: 2, f: 'line' })
     expect(shape?.fill).toBe('#4ade80')
   })
@@ -220,5 +221,69 @@ describe('a selection becomes a shape', () => {
     const { shape } = selectionToShape([bed], 'Bed', makeLookup())
     expect(shape?.elements.every((el) => el.t === 'path')).toBe(true)
     expect(shape?.elements[0]).toMatchObject({ tx: 0, ty: 0, sx: 1, sy: 0.5 })
+  })
+
+  it('keeps a second fill as its own colour, the main one following the item (0.13.0)', () => {
+    const items = [
+      { id: 'a', kind: 'shape', x: 0, y: 0, w: 40, h: 40, shape: 'rect', fill: '#4ade80', stroke: 'none', text: '' },
+      { id: 'b', kind: 'shape', x: 50, y: 0, w: 40, h: 40, shape: 'rect', fill: '#60A5FA', stroke: 'none', text: '' },
+      { id: 'c', kind: 'shape', x: 100, y: 0, w: 40, h: 40, shape: 'rect', fill: '#4ade80', stroke: 'none', text: '' },
+      { id: 'd', kind: 'shape', x: 150, y: 0, w: 40, h: 40, shape: 'rect', fill: 'none', stroke: 'auto', text: '' },
+    ] as Item[]
+    const { shape } = selectionToShape(items, 'Beds', makeLookup())
+    expect(shape?.fill).toBe('#4ade80')
+    expect(shape?.elements.map((el) => (el.t === 'line' ? null : el.f))).toEqual(['fill', '#60a5fa', 'fill', 'none'])
+  })
+
+  it('keeps lines drawn in a colour, automatic ones stay automatic', () => {
+    const items = [
+      { id: 'a', kind: 'shape', x: 0, y: 0, w: 40, h: 40, shape: 'rect', fill: 'none', stroke: '#2563eb', text: '' },
+      { id: 'b', kind: 'shape', x: 50, y: 0, w: 40, h: 40, shape: 'rect', fill: 'none', stroke: 'auto', text: '' },
+      { id: 'c', kind: 'ink', x: 0, y: 50, w: 20, h: 10, ow: 10, oh: 5, points: [[0, 0, 0.5], [10, 5, 0.5]], color: '#dc2626', size: 3 },
+      { id: 'd', kind: 'ink', x: 30, y: 50, w: 20, h: 10, ow: 10, oh: 5, points: [[0, 0, 0.5], [10, 5, 0.5]], color: 'auto', size: 3 },
+    ] as Item[]
+    const els = selectionToShape(items, 'Lines', makeLookup()).shape!.elements
+    expect(els.map((el) => el.s)).toEqual(['#2563eb', 'line', 'none', 'none'])
+    expect(els.map((el) => (el.t === 'line' ? null : el.f))).toEqual(['none', 'none', '#dc2626', 'line'])
+  })
+
+  it('keeps a turned part turned, inside the box it covers', () => {
+    const turned = { id: 'a', kind: 'shape', x: 0, y: 0, w: 100, h: 50, rot: 90, shape: 'rect', fill: '#4ade80', stroke: 'none', text: '' } as Item
+    const { shape } = selectionToShape([turned], 'Turned', makeLookup())
+    expect([shape?.vw, shape?.vh]).toEqual([50, 100])
+    const el = shape!.elements[0]
+    expect(el.t === 'path' && el.m).toBeTruthy()
+    const m = (el as { m: number[] }).m
+    const at = (x: number, y: number) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]].map((n) => Math.round(n * 1000) / 1000 + 0)
+    // The top left corner of the upright rectangle lands at the top right of the turned one, and so on.
+    expect(at(0, 0)).toEqual([50, 0])
+    expect(at(100, 50)).toEqual([0, 100])
+  })
+
+  it('places a turned part of a shape saved before once more, turned as it was', () => {
+    const own: ShapeDef = { id: 'own', name: { en: 'Own' }, vw: 10, vh: 10, elements: [{ t: 'path', d: 'M0 0H10', f: 'none', s: 'line', m: [0, 1, -1, 0, 10, 0] }] }
+    const lookup = (key: string) => (key === 'p/own' ? own : undefined)
+    const item = { id: 'a', kind: 'shape', x: 5, y: 5, w: 20, h: 20, shape: 'rect', lib: 'p/own', fill: '#4ade80', stroke: 'none', text: '' } as Item
+    const m = (selectionToShape([item], 'Again', lookup).shape!.elements[0] as { m: number[] }).m
+    // Turned by the saved part, stretched twice by the item: (10, 0) of the line lands at (20, 20).
+    expect([m[0] * 10 + m[4], m[1] * 10 + m[5]]).toEqual([20, 20])
+  })
+})
+
+describe('a part drawn by the board', () => {
+  const html = (el: ShapeElement) =>
+    renderToStaticMarkup(createElement(LibShape, { def: { id: 'x', name: { en: 'x' }, vw: 10, vh: 10, elements: [el] }, w: 10, h: 10, colors: { fill: '#4ade80', line: 'none' } }))
+
+  it('keeps a colour of its own and a whole placement', () => {
+    const out = html({ t: 'path', d: 'M0 0H10V10Z', f: '#60a5fa', s: 'none', m: [0, 1, -1, 0, 10, 0] })
+    expect(out).toContain('fill="#60a5fa"')
+    expect(out).toContain('transform="matrix(0 1 -1 0 10 0)"')
+  })
+
+  it('draws nothing else than a plain colour and six numbers', () => {
+    const out = html({ t: 'path', d: 'M0 0H10V10Z', f: 'red" onload="x' as never, s: 'none', m: ['1', 0, 0, 1, 0, 0] as never })
+    expect(out).not.toContain('onload')
+    expect(out).not.toContain('matrix(')
+    expect(out).toContain('fill="none"')
   })
 })

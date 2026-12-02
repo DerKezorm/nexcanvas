@@ -191,6 +191,13 @@
     background-image: radial-gradient(var(--color-board-dot) 1.1px, transparent 1.3px);
   }
 
+  /* The chosen row of the sidebar (nexnotes' nn-chosen): coral text on a coral wash, 4.5 to 1 on every ground
+     (pages/familie.test.tsx). */
+  .nc-chosen {
+    @apply text-accent-400;
+    background: color-mix(in srgb, var(--color-accent-500) 15%, transparent);
+  }
+
   .nc-menu {
     @apply z-50 min-w-48 rounded-xl border border-ink-700 bg-ink-850 p-1 shadow-xl shadow-black/40;
   }
@@ -201,18 +208,6 @@
 
   .nc-field {
     @apply w-full rounded-lg border border-edge bg-ink-900 px-3 py-2 text-sm text-mist-100 placeholder:text-mist-600 focus:border-accent-500 focus:outline-none;
-  }
-
-  .nc-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors disabled:opacity-40;
-  }
-
-  .nc-btn-accent {
-    @apply bg-accent-500 text-on-accent hover:bg-accent-400;
-  }
-
-  .nc-btn-ghost {
-    @apply border border-ink-700 text-mist-300 hover:bg-ink-800 hover:text-mist-100;
   }
 
   /*

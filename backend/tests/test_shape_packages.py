@@ -116,6 +116,16 @@ def test_only_known_fields_are_kept(client: TestClient, operator: Account, space
     ("w", float("nan")),
     ("sx", 0),
     ("tx", "translate(10px)"),
+    # A colour of its own and a whole placement (0.13.0): only #rrggbb and six plain numbers.
+    ("f", "#12345"),
+    ("f", "#aabbcc;x"),
+    ("s", "#AABBCCDD"),
+    ("m", [1, 0, 0, 1, 0]),
+    ("m", [1, 0, 0, 1, 0, "0"]),
+    ("m", [1, 0, 0, 1, 0, True]),
+    ("m", [1e9, 0, 0, 1, 0, 0]),
+    ("m", [1, 0, 0, 1, 0, float("inf")]),
+    ("m", "matrix(1 0 0 1 0 0)"),
 ])
 def test_an_element_outside_the_format_is_refused(client: TestClient, operator: Account, space: int, where: str,
                                                   value: object) -> None:
@@ -125,6 +135,21 @@ def test_an_element_outside_the_format_is_refused(client: TestClient, operator: 
     body = json.dumps({"space": space, "package": bad})
     answer = client.post("/api/shape-packages", content=body, headers={"content-type": "application/json"})
     assert answer.status_code == 422 and answer.json()["detail"]["code"] == "invalid_package"
+
+
+def test_a_part_keeps_a_colour_of_its_own_and_a_turned_placement(client: TestClient, operator: Account,
+                                                                  space: int) -> None:
+    """Saved from the board since 0.13.0: a part in a second colour keeps it, a turned part its matrix (in place of
+    the moves of before, which are left out then)."""
+    own = copy.deepcopy(PACKAGE)
+    own["shapes"][0]["elements"] = [
+        {"t": "path", "d": "M0 0H10V10Z", "f": "#AABBCC", "s": "#112233", "m": [0, 1, -1, 0, 10.1234567, 0],
+         "tx": 5, "sx": 2},
+        {"t": "path", "d": "M0 0H10", "f": "fill", "s": "line", "tx": 1, "ty": 2},
+    ]
+    kept = install(client, space, own)["shapes"][0]["elements"]
+    assert kept[0] == {"t": "path", "d": "M0 0H10V10Z", "f": "#aabbcc", "s": "#112233", "m": [0, 1, -1, 0, 10.123457, 0]}
+    assert kept[1] == {"t": "path", "d": "M0 0H10", "f": "fill", "s": "line", "tx": 1, "ty": 2}
 
 
 @pytest.mark.parametrize("change", [

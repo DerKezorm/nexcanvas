@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import MANAGE, Account, Membership, Space, utcnow
+from . import looks
 from .names import CONTROL_TEXT, has_control
 
 logger = logging.getLogger("nexcanvas.spaces")
@@ -45,11 +46,20 @@ def clean_color(color: str | None, fallback: str) -> str:
     return value
 
 
-def create(db: Session, account: Account, name: str, color: str | None = None) -> Space:
+def clean_icon(icon: str | None, fallback: str) -> str:
+    if icon is None:
+        return fallback
+    try:
+        return looks.clean_icon(icon)
+    except looks.LookError as exc:
+        raise SpaceError(exc.code, exc.text) from exc
+
+
+def create(db: Session, account: Account, name: str, color: str | None = None, icon: str | None = None) -> Space:
     """A new space; the account that made it manages it."""
     taken = db.scalar(select(Space.id).where(Space.deleted_at.is_(None)).order_by(Space.id.desc()))
     fallback = COLORS[(taken or 0) % len(COLORS)]
-    space = Space(name=clean_name(name), color=clean_color(color, fallback))
+    space = Space(name=clean_name(name), color=clean_color(color, fallback), icon=clean_icon(icon, ""))
     db.add(space)
     db.flush()
     db.add(Membership(space_id=space.id, account_id=account.id, role=MANAGE))
@@ -58,11 +68,13 @@ def create(db: Session, account: Account, name: str, color: str | None = None) -
     return space
 
 
-def change(db: Session, space: Space, name: str | None, color: str | None) -> Space:
+def change(db: Session, space: Space, name: str | None, color: str | None, icon: str | None = None) -> Space:
     if name is not None:
         space.name = clean_name(name)
     if color is not None:
         space.color = clean_color(color, space.color)
+    if icon is not None:
+        space.icon = clean_icon(icon, space.icon)
     db.commit()
     return space
 

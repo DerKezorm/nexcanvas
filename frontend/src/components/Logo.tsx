@@ -5,9 +5,9 @@ import { useId } from 'react'
  *
  * The source of every version is nexapps/icons-vergleich/neu.py; the same shape is in public/logo.svg (favicon). The
  * colours come from --nc-logo-* in styles/index.css and follow the theme: a dark tile in dark mode, a white one in
- * light mode.
+ * light mode. The name beside the mark needs `sm`, unless `wordmarkAlways` (the sidebar and the small head on a phone).
  */
-export function Logo({ className = 'h-8 w-8', withWordmark = false }: { className?: string; withWordmark?: boolean }) {
+export function Logo({ className = 'h-8 w-8', withWordmark = false, wordmarkAlways = false }: { className?: string; withWordmark?: boolean; wordmarkAlways?: boolean }) {
   // One id per mark: a gradient whose first copy sits in a hidden part of the page draws nothing for the others.
   const id = `nc-mark-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const line = `url(#${id})`
@@ -37,7 +37,7 @@ export function Logo({ className = 'h-8 w-8', withWordmark = false }: { classNam
   return (
     <span className="flex items-center gap-2.5">
       {mark}
-      <span className="hidden text-lg font-bold tracking-tight sm:inline">
+      <span className={(wordmarkAlways ? 'inline' : 'hidden sm:inline') + ' text-lg font-bold tracking-tight'}>
         NEX<span className="text-accent-500">CANVAS</span>
       </span>
     </span>

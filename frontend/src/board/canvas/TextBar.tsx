@@ -8,7 +8,7 @@ import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, List, ListOrdered, St
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { PALETTE } from '../palette'
+import { SOFT, STRONG } from '../palette'
 import { pxOf, type ListKind, type SpanLook } from '../rich'
 import { alignOf, baseOf, type Worded } from '../textLook'
 import type { TextAlign, TextLook } from '../types'
@@ -31,8 +31,8 @@ const ALIGN: { align: TextAlign; Icon: typeof AlignLeft }[] = [
   { align: 'center', Icon: AlignCenter },
   { align: 'right', Icon: AlignRight },
 ]
-/** Colours for a part of the words: the palette without the mode's own, which is what no colour shows. */
-const COLORS = PALETTE.filter((c) => c !== 'auto')
+/** Colours for a part of the words: the palette without the mode's own, which is what no colour shows ("A"). */
+const COLORS = [...STRONG, ...SOFT]
 
 function Btn({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: ReactNode }) {
   return (
@@ -121,7 +121,7 @@ export function TextBar({ editor, item, at, docked = false, setBase, setAlign }:
       {panel && (
         <div className={'nc-float absolute left-1/2 w-max max-w-72 -translate-x-1/2 p-2.5 ' + (docked ? 'bottom-full mb-2' : 'top-full mt-2')}>
           {panel === 'color' && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="grid grid-cols-[repeat(9,1.5rem)] gap-1.5">
               <button
                 type="button"
                 aria-label={t('textBar.noColor')}

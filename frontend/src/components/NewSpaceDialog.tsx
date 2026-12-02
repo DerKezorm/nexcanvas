@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 
 import { ApiError } from '../api/client'
 import { errorText } from '../lib/errors'
+import { Button, ColorField } from '../vendor/nexui'
+import { useAuth } from '../state/auth'
 import { Dialog } from './Dialog'
 
 /** The colours a space may have; the server takes these and no others. */
@@ -23,19 +25,20 @@ export const COLOR_NAMES: Record<string, string> = {
   '#2dd4bf': 'turquoise',
 }
 
-/** A new space: a name and a colour. The account that makes it manages it and invites others. */
-export function NewSpaceDialog({ onClose, onCreate, initial }: {
-  onClose: () => void
-  onCreate: (name: string, color: string) => Promise<void>
-  initial?: { name: string; color: string; title: string }
-}) {
+/**
+ * A new space: a name and a colour, from the kit's colour field (ui 1.6.0: the fixed colours above, or an own one). The
+ * account that makes it manages it and shares it; its symbol, a new name and another colour come later from its menu
+ * ("Symbol and colour …", "Rename").
+ */
+export function NewSpaceDialog({ onClose, onCreate }: { onClose: () => void; onCreate: (name: string, color: string) => Promise<void> }) {
   const { t } = useTranslation()
-  const [name, setName] = useState(initial?.name ?? '')
-  const [color, setColor] = useState(initial?.color ?? SPACE_COLORS[0])
+  const { me } = useAuth()
+  const [name, setName] = useState('')
+  const [color, setColor] = useState(SPACE_COLORS[0])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   return (
-    <Dialog title={initial?.title ?? t('sidebar.newSpace')} onClose={onClose}>
+    <Dialog title={t('sidebar.newSpace')} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -55,31 +58,23 @@ export function NewSpaceDialog({ onClose, onCreate, initial }: {
           <span className="text-xs font-medium text-mist-500">{t('space.name')}</span>
           <input className="nc-field" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} autoFocus placeholder={t('space.placeholder')} />
         </label>
-        <fieldset>
-          <legend className="mb-2 text-xs font-medium text-mist-500">{t('space.color')}</legend>
-          <div className="flex flex-wrap gap-2">
-            {SPACE_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={color === c}
-                aria-label={t(`colorNames.${COLOR_NAMES[c] ?? 'grey'}`)}
-                onClick={() => setColor(c)}
-                className={'h-7 w-7 rounded-full ring-offset-2 ring-offset-ink-900 ' + (color === c ? 'ring-2 ring-accent-500' : '')}
-                style={{ background: c }}
-              />
-            ))}
-          </div>
-        </fieldset>
+        <ColorField
+          value={color}
+          onChange={(chosen) => chosen && setColor(chosen)}
+          colors={SPACE_COLORS.map((value) => ({ value, label: t(`colorNames.${COLOR_NAMES[value] ?? 'grey'}`) }))}
+          label={t('space.color')}
+          recentKey={me ? `nexcanvas.colors.${me.id}` : undefined}
+          testId="space-color"
+        />
         <p className="text-xs text-mist-600">{t('space.hint')}</p>
         {problem && <p className="text-sm text-bad-500">{errorText(problem)}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="nc-btn nc-btn-ghost">
+          <Button kind="secondary" icon="X" onClick={onClose}>
             {t('common.cancel')}
-          </button>
-          <button type="submit" className="nc-btn nc-btn-accent" disabled={busy}>
-            {initial ? t('common.save') : t('space.create')}
-          </button>
+          </Button>
+          <Button type="submit" kind="primary" icon="Plus" busy={busy}>
+            {t('space.create')}
+          </Button>
         </div>
       </form>
     </Dialog>

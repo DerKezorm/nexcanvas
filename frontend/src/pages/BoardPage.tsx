@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Copy, FileDown, FileUp, Expand, Grid3x3, History, LayoutTemplate, ImageDown, Keyboard, Maximize, Minus, Shrink, MoreHorizontal, Plus, Presentation, Redo2, RotateCw, Share2, Star, Trash2, Undo2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Copy, FileDown, FileUp, Expand, Grid3x3, History, LayoutTemplate, ImageDown, Keyboard, Lock, Maximize, Minus, Shrink, MoreHorizontal, Plus, Presentation, Redo2, RotateCw, Link2, Star, Trash2, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -19,7 +19,7 @@ import { ScenesPanel } from '../board/canvas/ScenesPanel'
 import { ItemView } from '../board/canvas/ItemView'
 import { BoardZoom, ItemActions, type OpenEditor } from '../board/canvas/PdfPage'
 import { Lines } from '../board/canvas/Lines'
-import { ShareDialog } from '../board/canvas/ShareDialog'
+import { ShareDialog as GuestLinkDialog } from '../board/canvas/ShareDialog'
 import { ShortcutsDialog } from '../board/canvas/ShortcutsDialog'
 import { Toolbar, type Tool, type ToolState } from '../board/canvas/Toolbar'
 import { useLiveDoc, type LiveDoc } from '../board/canvas/useLiveDoc'
@@ -38,6 +38,7 @@ import { Stage, useStageKeys, useWholeScreen, wholeScreen } from '../board/canva
 import { emptyDrag, onlyLocked, pastedByMiddle, stayed, unlocked, wheelZoom } from '../board/gestures'
 import { arrange } from '../board/arrange'
 import { spreadPdf } from '../board/spread'
+import { snapResize } from '../board/snap'
 import type { SpanLook } from '../board/rich'
 import { NOTE_COLORS, paint } from '../board/palette'
 import { toBoard as boardFromInfo, useBoards } from '../board/store'
@@ -49,10 +50,13 @@ import { NotFound } from '../components/NotFound'
 import { TITLE_MAX } from '../board/types'
 import { useAuth } from '../state/auth'
 import { Dialog } from '../components/Dialog'
-import { AccountMenu } from '../components/AccountMenu'
+import { Avatar } from '../components/Avatar'
+import { BoardMark, SpaceMark } from '../components/Marks'
 import { Popover } from '../components/Popover'
 import { SaveTemplateDialog } from '../components/Templates'
 import { copyText } from '../lib/copy'
+import { LinkButton } from '../components/KitExtras'
+import { Button } from '../vendor/nexui'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -245,6 +249,8 @@ function Editor({ board }: { board: Board }) {
   /** The last click on a "+": a second one on the same soon after adds the same again, as a double click. */
   const lastPlus = useRef<{ for: string; side: Side; at: number } | null>(null)
   const [guides, setGuides] = useState<{ x: number[]; y: number[] }>({ x: [], y: [] })
+  // While a handle changes the size: the items whose width or height the selection now has.
+  const [same, setSame] = useState<Rect[]>([])
   const [share, setShare] = useState(false)
   const [versions, setVersions] = useState(false)
   const [scenes, setScenes] = useState(false)
@@ -1009,6 +1015,20 @@ function Editor({ board }: { board: Board }) {
           if (handle.includes('n')) y1 = y2 - h
           else y2 = y1 + h
         }
+        // Snap the edges the handle moves to the edges, middles and sizes of the other items, unless Alt is held.
+        if (prefs.snap !== e.altKey && g.ids.length) {
+          const others = g.origin.items.filter((i) => !g.ids.includes(i.id) && i.kind !== 'ink')
+          const snapped = snapResize({ x1, y1, x2, y2 }, handle, box, others, 6 / v.zoom, gridStep(bg.pattern), g.keep || e.shiftKey)
+          x1 = snapped.x1
+          y1 = snapped.y1
+          x2 = snapped.x2
+          y2 = snapped.y2
+          setGuides({ x: snapped.gx, y: snapped.gy })
+          setSame(snapped.same)
+        } else {
+          setGuides({ x: [], y: [] })
+          setSame([])
+        }
         if (!g.moved) {
           doc.checkpoint()
           g.moved = true
@@ -1112,6 +1132,7 @@ function Editor({ board }: { board: Board }) {
     }
     gesture.current = null
     setGuides({ x: [], y: [] })
+    setSame([])
     if (!g) return
     const s = local(e)
     const p = toBoard(s, viewRef.current)
@@ -1609,11 +1630,12 @@ function Editor({ board }: { board: Board }) {
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <nav className="flex min-w-0 items-center gap-1.5 text-sm" aria-label={t('board.place')}>
-          <Link to={`/?space=${board.space}`} className="hidden shrink-0 items-center gap-1.5 text-mist-500 hover:text-mist-100 sm:flex">
-            <span className="h-2 w-2 rounded-full" style={{ background: space?.color }} />
+          <Link to={`/?space=${board.space}`} className="hidden shrink-0 items-center gap-1.5 text-mist-500 hover:text-mist-100 sm:flex" data-testid="board-head-space">
+            <SpaceMark space={space} size={13} />
             {space?.name}
           </Link>
           <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-mist-600 sm:block" />
+          <BoardMark board={board} size={14} />
           {title === null ? (
             <button type="button" onClick={() => !readOnly && setTitle(board.title)} className="truncate rounded px-1 font-semibold text-mist-100 hover:bg-ink-850" title={readOnly ? undefined : t('board.rename')}>
               {board.title}
@@ -1654,17 +1676,21 @@ function Editor({ board }: { board: Board }) {
         </div>
         <div className="nc-float pointer-events-auto flex shrink-0 items-center gap-2 py-1 pr-1 pl-2">
           <Peers peers={doc.peers} />
-          <button type="button" onClick={() => setShare(true)} className="inline-flex items-center gap-2 rounded-full border border-accent-500/60 px-3 py-1.5 text-sm font-semibold text-accent-400 hover:bg-accent-500/10">
-            <Share2 className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('share.button')}</span>
-          </button>
           <Popover label={t('common.more')} className="rounded-full p-1.5 text-mist-500 hover:bg-ink-850 hover:text-mist-100" button={<MoreHorizontal className="h-4 w-4" />}>
             {(close) => (
               <>
-                <button type="button" role="menuitem" className="nc-menu-item" onClick={() => { close(); navigate(`/b/${boards.duplicate(board.id, t('board.copyOf', { title: board.title }))}`) }}>
+                <button type="button" role="menuitem" className="nc-menu-item" disabled={readOnly} onClick={() => { close(); void boards.duplicate(board.id, t('board.copyOf', { title: board.title })).then((id) => navigate(`/b/${id}`), () => undefined) }}>
                   <Copy className="h-4 w-4 text-mist-500" />
                   {t('board.duplicate')}
                 </button>
+                {/* No "Share" in the head since 0.13.0 (as nexnotes): the space is shared from its menu, the board's own
+                    page for people without an account is its link for guests. */}
+                {space?.role === 'manage' && (
+                  <button type="button" role="menuitem" className="nc-menu-item" onClick={() => { close(); setShare(true) }} data-testid="board-guest-link">
+                    <Link2 className="h-4 w-4 text-mist-500" />
+                    {t('places.guest')}
+                  </button>
+                )}
                 <button type="button" role="menuitem" className="nc-menu-item" onClick={() => { close(); setExporting('board') }}>
                   <ImageDown className="h-4 w-4 text-mist-500" />
                   {t('export.title')}
@@ -1708,7 +1734,19 @@ function Editor({ board }: { board: Board }) {
               </>
             )}
           </Popover>
-          <AccountMenu withTheme />
+          {/* The own account, as the row at the foot of the sidebar: the way to the settings (sign out, light or dark,
+              language, about), no menu of its own. */}
+          {me && (
+            <Link
+              to="/settings"
+              aria-label={`${me.display_name || me.name} · ${t('settings.title')}`}
+              title={`${me.display_name || me.name} · ${t('settings.title')}`}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-ink-700 hover:border-accent-500"
+              data-testid="board-account"
+            >
+              <Avatar person={me} className="pointer-events-none h-full w-full text-sm" />
+            </Link>
+          )}
         </div>
       </div>
 
@@ -1857,12 +1895,23 @@ function Editor({ board }: { board: Board }) {
         {guides.y.map((y) => (
           <div key={'gy' + y} className="pointer-events-none absolute right-0 left-0 h-px bg-accent-500/70" style={{ top: y * view.zoom + view.y }} />
         ))}
+        {same.map((r, n) => (
+          // A little outside the item, so its own edge does not hide the mark.
+          <div key={'same' + n} data-same-size className="pointer-events-none absolute rounded-sm border-[1.5px] border-dashed border-accent-500" style={{ left: r.x * view.zoom + view.x - 5, top: r.y * view.zoom + view.y - 5, width: r.w * view.zoom + 10, height: r.h * view.zoom + 10 }} />
+        ))}
         {marquee && (
           <div className="pointer-events-none absolute border border-accent-500 bg-accent-500/10" style={{ left: marquee.x * view.zoom + view.x, top: marquee.y * view.zoom + view.y, width: marquee.w * view.zoom, height: marquee.h * view.zoom }} />
         )}
         {selOutline && !editing && presenting === null && (
           <div className="pointer-events-none absolute" style={{ left: selOutline.x, top: selOutline.y, width: selOutline.w, height: selOutline.h, transform: selOutline.rot ? `rotate(${selOutline.rot}deg)` : undefined }}>
             <div className={'absolute -inset-px border-[1.5px] ' + (allLocked ? 'border-dashed border-mist-500' : 'border-accent-500')} />
+            {allLocked && (
+              // Locked shows only on what is selected, one small lock at the box in screen pixels: on the board itself
+              // a lock on every locked stroke stood in the way of the writing.
+              <span data-locked-mark aria-hidden className="absolute -top-2.5 -right-2.5 grid h-5 w-5 place-items-center rounded-full bg-ink-800 text-mist-400 shadow">
+                <Lock className="h-3 w-3" />
+              </span>
+            )}
             {!allLocked && !readOnly &&
               (['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as Handle[])
                 .filter((h) => h.length === 2 || (selItems.length === 1 && selItems[0].kind !== 'image'))
@@ -1962,6 +2011,11 @@ function Editor({ board }: { board: Board }) {
                   setLibraryOpen(true)
                   keepLibrary({ library_open: true })
                 }
+              }}
+              libraryOpen={!phone && libraryOpen}
+              onLibraryClose={() => {
+                setLibraryOpen(false)
+                keepLibrary({ library_open: false })
               }}
             />
           )}
@@ -2097,7 +2151,7 @@ function Editor({ board }: { board: Board }) {
           {notice}
         </div>
       )}
-      {share && <ShareDialog board={board} onClose={() => setShare(false)} />}
+      {share && <GuestLinkDialog board={board} onClose={() => setShare(false)} />}
       {versions && <VersionsDialog boardId={board.id} readOnly={readOnly} onClose={() => setVersions(false)} />}
       {keys && <ShortcutsDialog onClose={() => setKeys(false)} />}
       {savingTemplate && (
@@ -2156,12 +2210,12 @@ function LinkDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (url: stri
         <input className="nc-field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.example.com/…" type="url" />
         <p className="text-xs text-mist-600">{t('media.linkHint')}</p>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="nc-btn nc-btn-ghost">
+          <Button kind="secondary" icon="X" onClick={onClose}>
             {t('common.cancel')}
-          </button>
-          <button type="submit" className="nc-btn nc-btn-accent">
+          </Button>
+          <Button type="submit" kind="primary" icon="Link">
             {t('media.add')}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>
@@ -2190,9 +2244,9 @@ function BoardClosed({ code, spaceId }: { code: number | null; spaceId: number |
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-warn-500/40 bg-warn-500/10 px-4 py-2.5 text-sm text-mist-100">
       <span className="min-w-0 flex-1">{t(`board.closed.${why}`)}</span>
-      <Link to={spaceId && why !== 'right' ? `/?space=${spaceId}` : '/'} className="nc-btn nc-btn-ghost h-8 px-3 text-xs">
+      <LinkButton to={spaceId && why !== 'right' ? `/?space=${spaceId}` : '/'} size="sm" kind="secondary" icon="ArrowLeft">
         {t('board.closed.back')}
-      </Link>
+      </LinkButton>
     </div>
   )
 }
