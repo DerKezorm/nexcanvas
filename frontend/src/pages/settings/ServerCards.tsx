@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, ApiError, type AddressQuestion, type SpaceInfo } from '../../api/client'
-import { SpaceShareDialog } from '../../components/SpaceShareDialog'
+import { actsBeyond, SpaceShareDialog } from '../../components/SpaceShareDialog'
 import { MailCard as PostMailCard } from '../../vendor/nexpost/MailCard'
 import type { PostRequest } from '../../vendor/nexpost/mailserver'
 import { Button, Card, Row, Rows } from '../../vendor/nexui'
@@ -29,8 +29,6 @@ export type ServerSettings = {
   smtp_password_set: boolean
   smtp_from: string
   api_tokens_allowed: boolean
-  /** Whether the lead of a team changes its members; off from the start. */
-  team_leads_edit: boolean
   upload_max_mb: number
   upload_ceiling_mb: number
   strip_location: boolean
@@ -79,7 +77,7 @@ export function useServerSettings() {
   return { settings, save, saveAddress, reload, ...action }
 }
 
-type AdminSpace = { id: number; name: string; members: number; managers: string[]; role: SpaceInfo['role'] }
+type AdminSpace = { id: number; name: string; members: number; managers: string[]; role: SpaceInfo['role']; own_role?: SpaceInfo['own_role'] }
 
 /** Every space with who manages it, without its contents: the operator resets rights here. */
 export function AllSpacesCard() {
@@ -109,8 +107,8 @@ export function AllSpacesCard() {
                     : t('server.allSpaces.membersNoManager', { count: space.members })
               }
               action={
-                <Button size="sm" kind="secondary" icon={Share2} onClick={() => setOpen(space)} testId={`all-spaces-rights-${space.id}`}>
-                  {t('share.button')}
+                <Button size="sm" kind="secondary" icon={actsBeyond(space) ? 'Users' : Share2} onClick={() => setOpen(space)} testId={`all-spaces-rights-${space.id}`}>
+                  {actsBeyond(space) ? t('server.allSpaces.rights') : t('share.button')}
                 </Button>
               }
             />
@@ -119,11 +117,12 @@ export function AllSpacesCard() {
       )}
       <Outcome problem={problem} />
       {open && (
-        // The dialog "Share" of the module: the operator manages every space in the interface, also one it has no
-        // right of its own in (its changes there are told to every member).
+        // The dialog "Share" of the module where the operator manages the space itself (or nobody has it); in a space
+        // of others its own dialog "Rights in …", as in nexlore (its changes there are told to every member).
         <SpaceShareDialog
           spaceId={open.id}
           name={open.name}
+          beyond={actsBeyond(open)}
           onClose={() => {
             setOpen(null)
             void load()

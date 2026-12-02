@@ -1,10 +1,10 @@
 /**
- * nexcanvas' own areas of My account: "Bereiche" (the own spaces with their members, teams and shape packages, and the
- * spaces in the bin), "Teams" and "Formen" (which packages the own library shows); and of the server "Formen für alle".
- * As 0.10.0 had them under Settings › Spaces and Teams, My account › Shapes and Server › Shapes; the packages of a space
- * open from `?packages=<id>` as before.
+ * nexcanvas' own areas of My account: "Bereiche" (the own spaces with their members and shape packages, and the spaces
+ * in the bin) and "Formen" (which packages the own library shows); and of the server "Formen für alle". As 0.10.0 had
+ * them under Settings › Spaces, My account › Shapes and Server › Shapes; the packages of a space open from
+ * `?packages=<id>` as before. The area "Teams" went with the teams in 0.12.0 (their rights are shares of each member).
  */
-import { Box, LogOut, RotateCcw, Shapes, Share2, UsersRound } from 'lucide-react'
+import { Box, LogOut, RotateCcw, Shapes, Share2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -15,8 +15,7 @@ import { Avatar } from '../../components/Avatar'
 import { Dialog } from '../../components/Dialog'
 import { LibraryChoice } from '../../components/LibraryChoice'
 import { PackageList } from '../../components/ShapePackages'
-import { SpaceShareDialog } from '../../components/SpaceShareDialog'
-import { TeamBadge, TeamRightsDialog, TeamsCard } from '../../components/Teams'
+import { actsBeyond, SpaceShareDialog } from '../../components/SpaceShareDialog'
 import { useAuth } from '../../state/auth'
 import { Button, Card, ConfirmDialog, Row, Rows } from '../../vendor/nexui'
 import { troubleText, useAction } from './actions'
@@ -31,7 +30,6 @@ export function SpacesArea() {
   const [leaving, setLeaving] = useState<Space | null>(null)
   const leave = useAction()
   const { me } = useAuth()
-  const [teamsOf, setTeamsOf] = useState<Space | null>(null)
   const [params, setParams] = useSearchParams()
   const asked = Number(params.get('packages')) || null
   const packagesOf = boards.spaces.find((s) => s.id === asked) ?? null
@@ -55,9 +53,6 @@ export function SpacesArea() {
                   {s.members.slice(0, 5).map((m) => (
                     <Avatar key={m.id} person={m} className="h-6 w-6 text-[11px]" ring />
                   ))}
-                  {s.teams.map((grant) => (
-                    <TeamBadge key={`t${grant.id}`} team={grant} className="h-6 w-6 text-[11px] ring-2 ring-ink-950" />
-                  ))}
                 </span>
               }
               action={
@@ -68,17 +63,14 @@ export function SpacesArea() {
                     </Button>
                   )}
                   {s.role === 'manage' ? (
-                    <Button size="sm" kind="secondary" icon={Share2} onClick={() => setSharing(s)} testId={`space-share-${s.id}`}>
-                      {t('share.button')}
+                    <Button size="sm" kind="secondary" icon={actsBeyond(s) ? 'Users' : Share2} onClick={() => setSharing(s)} testId={`space-share-${s.id}`}>
+                      {actsBeyond(s) ? t('server.allSpaces.rights') : t('share.button')}
                     </Button>
                   ) : (
                     <Button size="sm" kind="secondary" icon={LogOut} onClick={() => setLeaving(s)} testId={`space-leave-${s.id}`}>
                       {t('space.leave')}
                     </Button>
                   )}
-                  <Button size="sm" kind="secondary" icon={UsersRound} onClick={() => setTeamsOf(s)} testId={`space-teams-${s.id}`}>
-                    {t('settings.tabs.teams')}
-                  </Button>
                 </span>
               }
               testId={`space-${s.id}`}
@@ -118,7 +110,7 @@ export function SpacesArea() {
           <Outcome problem={action.problem} />
         </Card>
       )}
-      {sharing && <SpaceShareDialog spaceId={sharing.id} name={sharing.name} onClose={() => setSharing(null)} />}
+      {sharing && <SpaceShareDialog spaceId={sharing.id} name={sharing.name} beyond={actsBeyond(sharing)} onClose={() => setSharing(null)} />}
       {leaving && (
         <ConfirmDialog
           title={t('space.leaveTitle', { name: leaving.name })}
@@ -141,7 +133,6 @@ export function SpacesArea() {
           }
         />
       )}
-      {teamsOf && <TeamRightsDialog space={teamsOf} onClose={() => setTeamsOf(null)} />}
       {packagesOf && (
         <Dialog title={t('packages.spaceTitle', { space: packagesOf.name })} onClose={() => setParams({}, { replace: true })} wide>
           <p className="mb-3 text-sm text-mist-500">{t('packages.spaceText')}</p>
@@ -150,10 +141,6 @@ export function SpacesArea() {
       )}
     </>
   )
-}
-
-export function TeamsArea() {
-  return <TeamsCard />
 }
 
 export function ShapesArea() {

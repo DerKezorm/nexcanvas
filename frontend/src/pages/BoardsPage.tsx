@@ -17,7 +17,7 @@ import { Dialog } from '../components/Dialog'
 import { NewSpaceDialog } from '../components/NewSpaceDialog'
 import { Popover } from '../components/Popover'
 import { Sidebar } from '../components/Sidebar'
-import { SpaceShareDialog } from '../components/SpaceShareDialog'
+import { actsBeyond, SpaceShareDialog } from '../components/SpaceShareDialog'
 import { useAuth } from '../state/auth'
 import { ConfirmDialog } from '../vendor/nexui'
 import { troubleText, useAction } from './settings/actions'
@@ -96,7 +96,7 @@ export function BoardsPage() {
                 {space?.role === 'manage' && (
                   <button type="button" onClick={() => setSharing(true)} className="flex items-center gap-1.5 rounded-full border border-ink-700 px-3 py-1 text-xs text-mist-300 hover:bg-ink-850 hover:text-mist-100" data-testid="space-share">
                     <Share2 className="h-3.5 w-3.5" />
-                    {t('share.button')}
+                    {actsBeyond(space) ? t('server.allSpaces.rights') : t('share.button')}
                   </button>
                 )}
                 {space && (
@@ -166,7 +166,7 @@ export function BoardsPage() {
           )}
         </div>
       </main>
-      {sharing && space && <SpaceShareDialog spaceId={space.id} name={space.name} onLeave={() => navigate('/')} onClose={() => setSharing(false)} />}
+      {sharing && space && <SpaceShareDialog spaceId={space.id} name={space.name} beyond={actsBeyond(space)} onLeave={() => navigate('/')} onClose={() => setSharing(false)} />}
       {leaving && space && (
         <ConfirmDialog
           title={t('space.leaveTitle', { name: space.name })}

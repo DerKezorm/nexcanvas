@@ -167,8 +167,6 @@ export type Me = {
   upload_max_mb?: number
   min_password?: number
   preferences?: Preferences
-  /** Whether a team this account leads may be changed by it: the operator always, a lead when the operator allows it. */
-  may_edit_led_teams?: boolean
   /** The password was set through the operator's reset link; the page says so until it is put away. */
   password_reset_notice?: boolean
   /** The address counts (signing in, a forgotten password); a new one waiting for its link; the name before. */
@@ -208,20 +206,15 @@ export type SpaceInfo = {
   role: Role | null
   boards: number
   members: Member[]
-  /** The teams with a right in the space. */
-  teams: TeamGrantInfo[]
-  /** Everybody who gets in, through an own right or a team, each once. */
+  /** Everybody who has access (the members; since 0.12.0 there are no teams). */
   people?: number
+  /**
+   * The right the dialog "Share" knows this account by: its share, or `manage` for the operator in a space nobody has.
+   * The operator managing a space of others only through its powers has less here (`role` is `manage` all the same)
+   * and changes the rights there in its own dialog.
+   */
+  own_role?: Role | null
 }
-
-export type TeamGrantInfo = { id: number; name: string; color: string; role: Role }
-
-/** A team: who works together. */
-export type Team = { id: number; name: string; color: string; lead: number | null; source: 'local' | 'admin'; members: number[]; size: number }
-
-export type Person = { id: number; name: string; color_key?: string; display_name: string; avatar: string | null }
-
-export type Directory = { me: number; people: Person[]; teams: Team[] }
 
 export type BoardInfo = {
   id: string
@@ -554,20 +547,19 @@ export const spacesApi = {
   create: (name: string, color?: string) => api<SpaceInfo>('/api/spaces', { method: 'POST', body: { name, color } }),
   change: (id: number, change: { name?: string; color?: string }) => api<SpaceInfo>(`/api/spaces/${id}`, { method: 'PATCH', body: change }),
   trash: (id: number) => api<void>(`/api/spaces/${id}`, { method: 'DELETE' }),
-  /** A team's right in the space; `null` takes it away. */
-  teamRight: (id: number, team: number, role: Role | null) =>
-    role
-      ? api<SpaceInfo>(`/api/spaces/${id}/teams/${team}`, { method: 'PUT', body: { role } })
-      : api<SpaceInfo | { id: number; gone: true }>(`/api/spaces/${id}/teams/${team}`, { method: 'DELETE' }),
 }
 
-export type TeamChange = { name?: string; color?: string; members?: number[]; lead?: number | null }
+/** A member as the operator's own dialog "Rights in …" lists it (`GET /api/spaces/{id}/members`). */
+export type SpaceMember = { id: number; name: string; display_name: string; role: Role; you: boolean; blocked: boolean }
 
-export const directoryApi = {
-  get: () => api<Directory>('/api/directory'),
-  create: (team: { name: string; color: string; members: number[]; lead: number | null }) => api<Team>('/api/teams', { method: 'POST', body: team }),
-  change: (id: number, change: TeamChange) => api<Team>(`/api/teams/${id}`, { method: 'PATCH', body: change }),
-  remove: (id: number) => api<void>(`/api/teams/${id}`, { method: 'DELETE' }),
+export type SpaceMembers = { space: string; space_id: number; members: SpaceMember[]; count: number; role: Role | null; beyond: boolean }
+
+/** The routes by name the operator resets the rights of a space of others with (everybody in it is told). */
+export const membersApi = {
+  get: (space: number) => api<SpaceMembers>(`/api/spaces/${space}/members`),
+  set: (space: number, name: string, role: Role) =>
+    api<{ name: string; role: Role }>(`/api/spaces/${space}/members/${encodeURIComponent(name)}`, { method: 'PUT', body: { role } }),
+  remove: (space: number, name: string) => api<void>(`/api/spaces/${space}/members/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 }
 
 export type ApiToken = {

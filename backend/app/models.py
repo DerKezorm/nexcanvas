@@ -76,7 +76,7 @@ SIGN_IN_PASSWORD = "password"
 SIGN_IN_OIDC = "oidc"
 
 #: Rights in a space, each one including the ones before it: reading; editing (boards, the trash); managing
-#: (sharing, giving rights to people and teams, public pages, renaming or deleting the space). The names of the shared
+#: (sharing, public pages, renaming or deleting the space). The names of the shared
 #: module teilen (since 0.11.0): ``edit`` was ``write`` before; ``db.rename_rights`` turns the rows of before,
 #: ``rights.normal_role`` a ``write`` that still arrives (a program of before, a backup of before). ``WRITE`` stays the
 #: name in the code for the middle right.
@@ -323,47 +323,24 @@ class Membership(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
 
-TEAM_LOCAL = "local"
-TEAM_ADMIN = "admin"
-TEAM_SOURCES = (TEAM_LOCAL, TEAM_ADMIN)
+class MovedTeamRight(Base):
+    """A right a person got from a team, moved to a share of its own when teams went (0.12.0, ``db.move_team_rights``).
 
+    Until 0.11.0 a space could give a team a right, and everybody in the team had it (the higher of own and team right
+    counted). 0.12.0 knows people only, as every nex app: at the first start each person in a team got a share of its
+    own with the team's right, unless it had the same or a higher one already. This row says what happened: the right
+    taken from the team (``role``) and the own right before (``before``, None when the person had none). The tables of
+    the teams (``teams``, ``team_members``, ``team_grants``) stay in the database untouched and unread, the way back to
+    0.11.0; a row here keeps a later start from moving the same right again (a share the managers took back since stays
+    taken back), and still moves what an 0.11.0 started in between gave anew."""
 
-class Team(Base):
-    """People who work together (planning, design, the shop floor …). A team is not a space: a space says who may see
-    what, a team says who works together. A space can give a team a right, and then everybody in the team has it.
-
-    ``source`` says who keeps the members: nexcanvas itself, or later a separate admin app (``external_id`` is its
-    id then). Only the source changes when that day comes, never the id. The same in every app of the family."""
-
-    __tablename__ = "teams"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    name: Mapped[str] = mapped_column(String(80))
-    color: Mapped[str] = mapped_column(String(16), default="#ff8a70")
-    lead_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
-    source: Mapped[str] = mapped_column(String(16), default=TEAM_LOCAL)
-    #: The admin app's id for ``admin``.
-    external_id: Mapped[str] = mapped_column(String(255), default="")
-    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
-
-
-class TeamMember(Base):
-    __tablename__ = "team_members"
-
-    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
-    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True, index=True)
-    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
-
-
-class TeamGrant(Base):
-    """A team's right in a space: everybody in the team has it, next to any right of their own (the higher counts)."""
-
-    __tablename__ = "team_grants"
+    __tablename__ = "moved_team_rights"
 
     space_id: Mapped[int] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE"), primary_key=True)
-    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True, index=True)
-    role: Mapped[str] = mapped_column(String(16), default=READ)
-    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True, index=True)
+    role: Mapped[str] = mapped_column(String(16))
+    before: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    moved_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
 
 class Invite(Base):
@@ -605,9 +582,6 @@ __all__ = [
     "SIGN_IN_OIDC",
     "SIGN_IN_PASSWORD",
     "SPACE_ROLES",
-    "TEAM_ADMIN",
-    "TEAM_LOCAL",
-    "TEAM_SOURCES",
     "WRITE",
     "Account",
     "ApiToken",
@@ -621,15 +595,13 @@ __all__ = [
     "Invite",
     "Media",
     "Membership",
+    "MovedTeamRight",
     "PasswordReset",
     "Setting",
     "ShapePackage",
     "Share",
     "Space",
     "SpaceNotice",
-    "Team",
-    "TeamGrant",
-    "TeamMember",
     "Visit",
     "utcnow",
 ]

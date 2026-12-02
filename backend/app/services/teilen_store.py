@@ -1,4 +1,4 @@
-"""The shared module teilen (``vendor/nexteilen``, nexcanvas 0.11.0) over nexcanvas' own tables: a space is the thing,
+"""The shared module teilen (``vendor/nexteilen``, since 0.11.0) over nexcanvas' own tables: a space is the thing,
 ``memberships`` holds which person has it at which right, the accounts are the people.
 
 A space has **no owner** (``Thing.owner`` None): its managers share it, and the last of them stays while anybody else
@@ -7,22 +7,14 @@ space may leave it (``Kind.alone_may_leave``): without anybody in it, it is the 
 as until 0.10.0. The rights are the module's names ``read``, ``edit``, ``manage``; ``edit`` was ``write`` until 0.10.0
 (``db.rename_rights`` turns the rows of before).
 
-**Teams are not people.** The module shares with people only; the rights of teams (``team_grants``) stay nexcanvas'
-own, in their own dialog (Settings › My account › Spaces › Teams), and count for access as before (``rights``: the
-higher right wins). The dialog "Share" lists the people with a right of their own, never the members of a team. Beside
-the module's rule (the last person with ``manage`` stays while other people are in it) nexcanvas keeps its own of
-0.10.0, counting teams: nobody lowers or takes out the last one who manages while a team that only reads or edits is
-still in it (``_keep_a_manager``, refused with the module's ``share_last_manager``).
-
-**Who opens the dialog.** The module lets those share who have ``manage`` among the shares. In nexcanvas a person also
-manages a space through a team, and the operator manages every space in the interface (``rights.operator_powers``).
-Such a viewer stands in the shares at ``manage`` for its own request (``TeilenStore(viewer=…)``), but as a person
-the dialog does not list (``Person.blocked``): it is in the space through its team or its powers, not through a share
-of its own, and has none to leave. The last person with ``manage`` of its own stays for it as for anybody.
-
-**The operator acting where it does not manage** (no right of its own to manage, ``rights.operator_powers``): every
-member of the space and the person concerned are told under "New" (``notices.tell``), as until 0.10.0. Giving a space
-nobody has (the operator's) to somebody keeps the operator in it as a manager, as until 0.10.0.
+A space **without members** is the operator's (``rights.role_in``): every operator then counts as one with ``manage``
+(``shares``), so the operator shares it; giving it to somebody keeps the operator in it as a manager, as until 0.10.0.
+**The operator in a space of others**, where it has no share of its own to manage, does not open this dialog: it is
+nobody the space was shared with. It changes the rights there in its own small dialog over the routes by name
+(``routers/members.py``, as nexlore does), and every member of the space and the person concerned are told under
+"New" (``notices.tell``). Until 0.11.0 it stood in here at ``manage`` without being listed, as did whoever managed
+through a team; teams are gone since 0.12.0 (their rights are shares of each member, ``db.move_team_rights``), so
+"Has access" lists everybody who has access.
 
 Sharing is **direct**, as in every nex app: the person has the space at once and finds a notice under "New" with
 "Leave" beside it (``notices.SHARED``), and the module's mail "X shared Y with you" goes out when a mail server is set
@@ -37,15 +29,14 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import UTC, tzinfo
-from typing import Annotated, Any
+from typing import Any
 from urllib.parse import quote
 
-from fastapi import Depends, Request
+from fastapi import Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..deps import require_account
-from ..models import EDIT, MANAGE, OPERATOR, READ, Account, Membership, Space, TeamGrant, TeamMember
+from ..models import EDIT, MANAGE, OPERATOR, READ, Account, Membership, Space
 from ..security import decrypt_secret, encrypt_secret
 from ..vendor import nexpost, nexteilen
 from . import kontenpost, rights, settings_service
@@ -82,15 +73,11 @@ def picture_of(row: Account) -> str:
 
 
 class TeilenStore:
-    """``nexteilen.Store`` inside one session. ``viewer`` the account asking (the module's routes, nexcanvas' own
-    routes): it may stand in at ``manage`` where it manages through a team or the operator's powers (above)."""
+    """``nexteilen.Store`` inside one session."""
 
-    def __init__(self, db: Session, *, base: str = "", viewer: int | None = None) -> None:
+    def __init__(self, db: Session, *, base: str = "") -> None:
         self.db = db
         self.base = base.rstrip("/")
-        self.viewer = viewer
-        #: Accounts standing in at ``manage`` in this request: not listed as people (``person``).
-        self._standing_in: set[int] = set()
         self._post: PostStore | None = None
 
     # --- Things and shares --------------------------------------------------------------------------------------
@@ -122,84 +109,40 @@ class TeilenStore:
             .order_by(Membership.created_at, Membership.account_id)
         ))
 
-    def _stands_in(self, space_id: int) -> bool:
-        """Whether the viewer manages the space through a team or the operator's powers, without ``manage`` of its
-        own."""
-        if self.viewer is None:
-            return False
-        row = self.db.get(Account, self.viewer)
-        if row is None or row.deleted_at is not None or row.blocked_at is not None:
-            return False
-        own = self.db.get(Membership, (space_id, row.id))
-        if own is not None and rights.normal_role(own.role) == MANAGE:
-            return False
-        return rights.at_least(rights.role_in(self.db, row, space_id), MANAGE)
+    def _operators(self) -> list[Account]:
+        return list(self.db.scalars(select(Account).where(
+            Account.role == OPERATOR, Account.deleted_at.is_(None), Account.blocked_at.is_(None)
+        ).order_by(Account.id)))
 
     def shares(self, kind: str, thing_id: Any) -> list[nexteilen.Share]:
         if kind != KIND or self.space(thing_id) is None:
             # A space in the bin keeps its members for its way back: none of them leaves it on the module's way for
-            # things in the trash (teilen 0.1.1).
+            # things in the trash (teilen 0.1.1), and no operator counts as its manager.
             return []
         space_id = int(thing_id)
-        found = [nexteilen.Share(account=row.account_id, level=rights.normal_role(row.role) or READ,
-                                 since=row.created_at) for row in self._members(space_id)]
-        # Asked anew with every list: sharing the operator's own space puts the operator in it with a share of its own.
-        self._standing_in = set()
-        if self._stands_in(space_id):
-            assert self.viewer is not None
-            self._standing_in.add(self.viewer)
-            found = [share for share in found if share.account != self.viewer]
-            found.append(nexteilen.Share(account=self.viewer, level=MANAGE))
-        return found
-
-    def _beyond(self, by: Account, space_id: int) -> bool:
-        """The operator acting in a space where it has no right of its own to manage (``routers/members.py`` until
-        0.10.0): every member is told."""
-        return rights.operator_powers(by) and not rights.at_least(rights.own_role_in(self.db, by, space_id), MANAGE)
-
-    def _keep_a_manager(self, space_id: int, account: int) -> None:
-        """nexcanvas' own rule beside the module's: the space keeps somebody who manages it while anybody else is in
-        it, counting teams as until 0.10.0. The module counts people only; a space whose only person leaves while a
-        team that only edits stays in it would be left without a manager (only the operator's powers), so that is
-        refused with the module's code. A team with ``manage`` and somebody else in it counts as a manager."""
-        people = self.db.scalar(select(func.count()).select_from(Membership).where(
-            Membership.space_id == space_id, Membership.role == MANAGE, Membership.account_id != account)) or 0
-        teams = self.db.scalar(
-            select(func.count(func.distinct(TeamGrant.team_id)))
-            .join(TeamMember, TeamMember.team_id == TeamGrant.team_id)
-            .where(TeamGrant.space_id == space_id, TeamGrant.role == MANAGE, TeamMember.account_id != account)) or 0
-        others = (self.db.scalar(select(func.count()).select_from(Membership).where(
-            Membership.space_id == space_id, Membership.account_id != account)) or 0) + (self.db.scalar(
-            select(func.count()).select_from(TeamGrant).where(TeamGrant.space_id == space_id)) or 0)
-        if not people and not teams and others:
-            raise nexteilen.ShareError("share_last_manager", "Somebody has to keep managing this.")
+        if not rights.owned(self.db, space_id):
+            # Nobody has the space: it is the operator's, every operator manages it (as in nexlore).
+            return [nexteilen.Share(account=row.id, level=MANAGE) for row in self._operators()]
+        return [nexteilen.Share(account=row.account_id, level=rights.normal_role(row.role) or READ,
+                                since=row.created_at) for row in self._members(space_id)]
 
     def set_share(self, kind: str, thing_id: Any, account: Any, level: str, change: nexteilen.Change) -> None:
         from . import notices
 
         space_id, person = int(thing_id), int(account)
-        space = self.db.get(Space, space_id)
-        target = self.db.get(Account, person)
-        actor = self.db.get(Account, int(change.by))
-        assert space is not None and target is not None and actor is not None
-        beyond = self._beyond(actor, space_id)
         membership = self.db.get(Membership, (space_id, person))
         if membership is not None:
-            if rights.normal_role(membership.role) == MANAGE and level != MANAGE:
-                self._keep_a_manager(space_id, person)
             membership.role = level
-        else:
-            if not rights.owned(self.db, space_id) and actor.role == OPERATOR and actor.id != person \
-                    and self.db.get(Membership, (space_id, actor.id)) is None:
-                # The operator's space given to somebody: the operator stays in it as a manager (as until 0.10.0).
-                self.db.add(Membership(space_id=space_id, account_id=actor.id, role=MANAGE))
-                beyond = False
-            self.db.add(Membership(space_id=space_id, account_id=person, role=level))
-        if beyond:
-            self.db.flush()
-            notices.tell(self.db, space, notices.OPERATOR_ADDED if membership is None else notices.OPERATOR_ROLE,
-                         actor, target.name, level, also=(target.id,), subject_id=target.id)
-        elif membership is None:
+            return
+        actor = self.db.get(Account, int(change.by))
+        if not rights.owned(self.db, space_id) and actor is not None and actor.role == OPERATOR \
+                and actor.id != person:
+            # The operator's space given to somebody: the operator stays in it as a manager (as until 0.10.0).
+            self.db.add(Membership(space_id=space_id, account_id=actor.id, role=MANAGE))
+        self.db.add(Membership(space_id=space_id, account_id=person, role=level))
+        space = self.db.get(Space, space_id)
+        target = self.db.get(Account, person)
+        if space is not None and target is not None and actor is not None:
             notices.shared(self.db, space, target, level, actor)
 
     def remove_share(self, kind: str, thing_id: Any, account: Any, change: nexteilen.Change) -> None:
@@ -207,30 +150,16 @@ class TeilenStore:
 
         space_id, person = int(thing_id), int(account)
         membership = self.db.get(Membership, (space_id, person))
-        if membership is None:
-            # Standing in (a team, the operator's powers): there is no share of its own to end.
-            return
-        if rights.normal_role(membership.role) == MANAGE:
-            self._keep_a_manager(space_id, person)
-        self.db.delete(membership)
+        if membership is not None:
+            self.db.delete(membership)
         # A notice "shared with you" not seen yet goes with the share.
         notices.forget_shared(self.db, space_id, person)
-        actor = self.db.get(Account, int(change.by))
-        space = self.db.get(Space, space_id)
-        target = self.db.get(Account, person)
-        told = actor is not None and space is not None and target is not None
-        if told and not change.left and self._beyond(actor, space_id):
-            # Taking the last member out makes the space the operator's: the one taken out is told as well.
-            self.db.flush()
-            notices.tell(self.db, space, notices.OPERATOR_REMOVED, actor, target.name, also=(target.id,),
-                         subject_id=target.id)
 
     # --- People -----------------------------------------------------------------------------------------------
 
     def _person(self, row: Account) -> nexteilen.Person:
         gone = row.deleted_at is not None or row.blocked_at is not None
-        return nexteilen.Person(id=row.id, name=row.shown_name, picture="" if gone else picture_of(row),
-                                blocked=gone or row.id in self._standing_in)
+        return nexteilen.Person(id=row.id, name=row.shown_name, picture="" if gone else picture_of(row), blocked=gone)
 
     def people(self) -> list[nexteilen.Person]:
         rows = self.db.scalars(select(Account).where(Account.deleted_at.is_(None), Account.blocked_at.is_(None)))
@@ -302,21 +231,21 @@ class TeilenStore:
         self.db.commit()
 
 
-def request_store(request: Request, account: Annotated[Account, Depends(require_account)]) -> Iterator[TeilenStore]:
-    """The dependency of the module's routes: a store over a session of its own, for the asking account, with the
-    server's address as the request reached it (the public address first)."""
+def request_store(request: Request) -> Iterator[TeilenStore]:
+    """The dependency of the module's routes: a store over a session of its own, with the server's address as the
+    request reached it (the public address first)."""
     from ..db import SessionLocal
 
     with SessionLocal() as db:
         base = settings_service.public_url(db) or str(request.base_url).rstrip("/")
-        yield TeilenStore(db, base=base, viewer=account.id)
+        yield TeilenStore(db, base=base)
 
 
 def viewer_of(account: Account) -> nexteilen.Viewer:
     return nexteilen.Viewer(id=account.id, operator=account.role == OPERATOR, language=account.language or "")
 
 
-def space_store(db: Session, base: str = "", viewer: int | None = None) -> TeilenStore:
+def space_store(db: Session, base: str = "") -> TeilenStore:
     """A store over an open session, for nexcanvas' own routes that share through the module (the members routes of
     before, "Leave" beside a notice)."""
-    return TeilenStore(db, base=base, viewer=viewer)
+    return TeilenStore(db, base=base)

@@ -1,6 +1,6 @@
 """API tokens and a lock from guessing, the
 sign-in brake behind a proxy and device cookies, pictures counted before they open, control characters in
-mail addresses and names, an unchanged password, mail without a mail server, team leads, a
+mail addresses and names, an unchanged password, mail without a mail server, no team leads any more, a
 blocked account at the sign-in."""
 
 from __future__ import annotations
@@ -418,29 +418,26 @@ def test_a13_a_display_name_with_a_control_or_format_character_is_refused(client
 
 
 @pytest.mark.parametrize("name", ["Plan\x80ning", "Plan\x7f", "Plan\x9b31m", "Plan\x1b[31m", "Plan\x00"])
-def test_a13_spaces_teams_and_boards_refuse_every_control_character(client: TestClient, operator: Account,
+def test_a13_spaces_and_boards_refuse_every_control_character(client: TestClient, operator: Account,
                                                                     space: int, name: str) -> None:
     for answer in (
         client.post("/api/spaces", json={"name": name}),
         client.patch(f"/api/spaces/{space}", json={"name": name}),
-        client.post("/api/teams", json={"name": name, "members": [operator.id]}),
         client.post("/api/boards", json={"space_id": space, "title": name}),
         client.post("/api/board-templates", json={"space": space, "name": name, "content": {"items": [], "lines": []}}),
     ):
         assert answer.status_code == 422 and _code(answer) == "invalid_characters", answer.text
-    team = client.post("/api/teams", json={"name": "Netz", "members": [operator.id]}).json()
     board = client.post("/api/boards", json={"space_id": space, "title": "Ideen"}).json()
-    for answer in (client.patch(f"/api/teams/{team['id']}", json={"name": name}),
-                   client.patch(f"/api/boards/{board['id']}", json={"title": name})):
+    for answer in (client.patch(f"/api/boards/{board['id']}", json={"title": name}),):
         assert answer.status_code == 422 and _code(answer) == "invalid_characters", answer.text
 
 
 def test_a13_names_keep_what_is_not_a_control_character(client: TestClient, operator: Account, space: int) -> None:
-    """Emoji with a joiner and Persian with a non-joiner stay possible in names of spaces, teams and boards (format
+    """Emoji with a joiner and Persian with a non-joiner stay possible in names of spaces and boards (format
     characters are refused in display names only)."""
     family, persian = "Familie \U0001F468\u200d\U0001F469\u200d\U0001F467", "می\u200cشود"
     assert client.post("/api/spaces", json={"name": family}).status_code == 201
-    assert client.post("/api/teams", json={"name": persian, "members": [operator.id]}).status_code == 201
+    assert client.post("/api/spaces", json={"name": persian}).status_code == 201
     assert client.post("/api/boards", json={"space_id": space, "title": "Ideen\twith a tab"}).status_code == 201
 
 
@@ -477,35 +474,17 @@ def test_g12_a_test_mail_without_a_mail_server_is_409_and_no_error_in_the_log(
         assert db.query(Invite).count() == 0
 
 
-# --- team leads change their teams only when the operator allows it ------------------------------------------------
+# --- teams are gone (0.12.0): neither their lead nor the operator's switch for it are left ----------------------
 
 
-def test_d3_a_lead_changes_the_team_only_when_the_operator_allows_it(client: TestClient, operator: Account) -> None:
-    anna, ben = make_account("anna"), make_account("ben")
-    team = client.post("/api/teams", json={"name": "Net", "members": [anna.id], "lead": anna.id}).json()
-    assert client.get("/api/settings").json()["team_leads_edit"] is False, "off from the start"
-    with new_client(anna) as lead:
-        assert lead.get("/api/auth/me").json()["may_edit_led_teams"] is False
-        refused = lead.patch(f"/api/teams/{team['id']}", json={"members": [anna.id, ben.id]})
-        assert refused.status_code == 403 and _code(refused) == "team_leads_off"
-    # The operator changes teams either way.
-    assert client.patch(f"/api/teams/{team['id']}", json={"members": [anna.id, ben.id]}).status_code == 200
-    assert client.get("/api/auth/me").json()["may_edit_led_teams"] is True
-    assert client.put("/api/settings", json={"team_leads_edit": True}).json()["team_leads_edit"] is True
-    with new_client(anna) as lead:
-        assert lead.get("/api/auth/me").json()["may_edit_led_teams"] is True
-        assert lead.patch(f"/api/teams/{team['id']}", json={"members": [anna.id]}).status_code == 200
-    with new_client(ben) as member:
-        refused = member.patch(f"/api/teams/{team['id']}", json={"members": [ben.id]})
-        assert refused.status_code == 403 and _code(refused) == "forbidden", "a member who does not lead it"
-    with new_client(anna) as lead:
-        assert lead.put("/api/settings", json={"team_leads_edit": False}).status_code == 403
-
-
-def test_d3_an_installation_from_before_starts_with_the_switch_off(client: TestClient, operator: Account) -> None:
-    """Nothing is stored for it in an existing installation: the default answers, and it is off."""
-    with SessionLocal() as db:
-        assert settings_service.get(db, "team_leads_edit") is False
+def test_d3_the_switch_for_team_leads_is_gone(client: TestClient, operator: Account) -> None:
+    """0.12.0 took teams away (as in every nex app); the switch "Team leads change their teams" went with them. A page
+    of before that still sends it changes nothing."""
+    assert "team_leads_edit" not in client.get("/api/settings").json()
+    assert "may_edit_led_teams" not in client.get("/api/auth/me").json()
+    sent = client.put("/api/settings", json={"team_leads_edit": True})
+    assert sent.status_code == 200 and "team_leads_edit" not in sent.json()
+    assert client.patch("/api/teams/1", json={"members": []}).status_code in (404, 405)
 
 
 # --- a blocked account hears so after its right password ---------------------------------------------------------

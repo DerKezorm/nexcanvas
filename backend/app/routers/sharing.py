@@ -1,4 +1,4 @@
-"""The routes of the shared module teilen (nexcanvas 0.11.0): the dialog "Share" of a space under ``/api/sharing``,
+"""The routes of the shared module teilen (since 0.11.0): the dialog "Share" of a space under ``/api/sharing``,
 with the browser's session (``deps.require_account``). nexcanvas has no iPhone app, so there is no second mount under
 ``/api/app/1``.
 

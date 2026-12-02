@@ -105,7 +105,6 @@ def leave(db: Session, account: Account, notice_id: int) -> str:
     row = _own(db, account, notice_id)
     if row.kind != SHARED or row.space_id is None:
         raise NoticeError("not_found")
-    # Without standing in (``TeilenStore``): "Leave" here ends the share of its own, whatever a team gives besides.
     store = space_store(db)
     try:
         nexteilen.leave(store, viewer_of(account), KIND, row.space_id)
@@ -122,7 +121,6 @@ def tell(db: Session, space: Space, kind: str, actor: Account, subject: str, rol
     """A notice about what the operator did, for every member of the space and for ``also`` (the account concerned,
     ``subject_id``; ``subject`` its name now, kept as text for when it is gone)."""
     members = set(db.scalars(select(Membership.account_id).where(Membership.space_id == space.id)))
-    members |= rights.team_members_of(db, space.id)
     for account_id in (members | set(also)) - {actor.id}:
         db.add(SpaceNotice(account_id=account_id, space_id=space.id, space_name=space.name, kind=kind, role=role,
                            actor=actor.name, actor_id=actor.id, subject=subject, subject_id=subject_id))

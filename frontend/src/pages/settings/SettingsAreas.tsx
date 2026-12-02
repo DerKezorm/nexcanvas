@@ -17,7 +17,7 @@ import { FeaturesCard, LanguagesCard, LimitsCard } from './GeneralCards'
 import { LogCard } from './LogCard'
 import { AllSpacesCard, MailCard, useServerSettings } from './ServerCards'
 import { SignInArea } from './SignInArea'
-import { ServerShapesArea, ShapesArea, SpacesArea, TeamsArea } from './SpacesArea'
+import { ServerShapesArea, ShapesArea, SpacesArea } from './SpacesArea'
 import { StorageArea } from './StorageArea'
 
 /** The cards of Server › General, in the order they stand (ui 1.1.3, U-3): the area's line names exactly these. No card
@@ -34,8 +34,6 @@ export function AreaContent({ area }: { area: AreaSlug }) {
       return <AppearanceArea />
     case 'spaces':
       return <SpacesArea />
-    case 'teams':
-      return <TeamsArea />
     case 'shapes':
       return <ShapesArea />
     case 'connections':

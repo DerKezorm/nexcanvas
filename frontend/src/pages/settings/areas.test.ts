@@ -5,7 +5,7 @@ import { AREAS, areasFor, formerAddress, resolveArea } from './areas'
 describe('the areas of the settings', () => {
   it('stand in the order of the plan: My account, then the server', () => {
     expect(AREAS.map((area) => area.slug)).toEqual([
-      'profile', 'security', 'appearance', 'spaces', 'teams', 'shapes', 'connections',
+      'profile', 'security', 'appearance', 'spaces', 'shapes', 'connections',
       'general', 'server-connections', 'sign-in', 'mail', 'storage', 'server-shapes', 'accounts', 'log',
     ])
   })
@@ -17,6 +17,8 @@ describe('the areas of the settings', () => {
     expect(resolveArea('about', 'member', '')).toEqual({ area: 'about' })
     expect(resolveArea(undefined, 'member', '')).toEqual({ area: 'profile' })
     expect(resolveArea('nothing', 'operator', '')).toEqual({ redirect: '/settings' })
+    // The area "Teams" of 0.11.0 went with the teams (0.12.0): its address leads to the spaces.
+    expect(resolveArea('teams', 'member', '')).toEqual({ redirect: '/settings/spaces' })
   })
 
   it('lead every tab of /settings of 0.10.0 to its area, with what else the address carried', () => {
@@ -26,7 +28,7 @@ describe('the areas of the settings', () => {
       ['?tab=looks', '/settings/appearance'],
       ['?tab=spaces', '/settings/spaces'],
       ['?tab=spaces&packages=4', '/settings/spaces?packages=4'],
-      ['?tab=teams', '/settings/teams'],
+      ['?tab=teams', '/settings/spaces'],
       ['?tab=server', '/settings/general'],
       ['?tab=server&sub=accounts', '/settings/accounts'],
       ['?tab=server&sub=signin', '/settings/sign-in'],

@@ -70,5 +70,5 @@ def make(data: bytes) -> bytes:
 
 def may_see(db: Session, viewer: Account, owner_id: int) -> bool:
     """Everybody on the server sees everybody's name and picture: colleagues know each other, and
-    teams are made of them."""
+    the dialog "Share" shows every account of the server."""
     return True

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import { Avatar } from '../../components/Avatar'
 import { Dialog } from '../../components/Dialog'
-import { SpaceShareDialog } from '../../components/SpaceShareDialog'
+import { actsBeyond, SpaceShareDialog } from '../../components/SpaceShareDialog'
 import { errorText } from '../../lib/errors'
 import { useAuth } from '../../state/auth'
 import { useBoards } from '../store'
@@ -76,7 +76,7 @@ export function ShareDialog({ board, onClose }: { board: Board; onClose: () => v
   }
 
   // Who opens the board is who has the space: sharing it is the dialog of the module teilen, the same in every nex app.
-  if (members && space) return <SpaceShareDialog spaceId={space.id} name={space.name} onClose={() => setMembers(false)} />
+  if (members && space) return <SpaceShareDialog spaceId={space.id} name={space.name} beyond={actsBeyond(space)} onClose={() => setMembers(false)} />
   return (
     <Dialog title={t('share.title', { title: board.title })} onClose={onClose}>
       <section>

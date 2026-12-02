@@ -51,7 +51,6 @@ class SettingsOut(BaseModel):
     #: "Passkeys allowed" (the shared account module), on from the start.
     passkeys_allowed: bool = True
     api_tokens_allowed: bool
-    team_leads_edit: bool
     upload_max_mb: int
     upload_ceiling_mb: int
     strip_location: bool
@@ -83,7 +82,6 @@ class SettingsIn(BaseModel):
     #: ``signin.change``); not a setting.
     current_password: str = Field(default="", max_length=200)
     api_tokens_allowed: bool | None = None
-    team_leads_edit: bool | None = None
     upload_max_mb: int | None = Field(default=None, ge=1, le=100_000)
     strip_location: bool | None = None
     update_check: bool | None = None
@@ -116,7 +114,6 @@ def _view(db: DbSession) -> SettingsOut:
         mail_last_error_at=str(values.get("mail_last_error_at") or ""),
         passkeys_allowed=bool(values.get("passkeys_allowed", True)),
         api_tokens_allowed=bool(values["api_tokens_allowed"]),
-        team_leads_edit=bool(values["team_leads_edit"]),
         upload_max_mb=settings_service.upload_max_mb(db),
         upload_ceiling_mb=get_settings().upload_max_mb,
         strip_location=bool(values["strip_location"]),

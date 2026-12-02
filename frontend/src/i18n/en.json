@@ -81,7 +81,17 @@
   },
   "members": {
     "button_one": "One member",
-    "button_other": "{{count}} members"
+    "button_other": "{{count}} members",
+    "title": "Rights in “{{space}}”",
+    "resetOnly": "This space is not shared with you. As the operator you change the rights of others here, not give yourself one. Everybody in the space is told of every change under “New for you”.",
+    "roleOf": "Right of {{name}}",
+    "remove": "Remove {{name}}",
+    "removeShort": "Remove",
+    "none": "No members yet.",
+    "name": "Username",
+    "role": "Right",
+    "add": "Add",
+    "blocked": "blocked"
   },
   "sidebar": {
     "label": "Boards and spaces",
@@ -480,9 +490,6 @@
     "snapHint": "Alt while dragging does the opposite.",
     "spacesBin": "Spaces in the trash",
     "spacesBinHint": "Their boards come back with them. After 30 days they go for good.",
-    "tabs": {
-      "teams": "Teams"
-    },
     "start": {
       "title": "Start page",
       "text": "What shows first after signing in."
@@ -503,11 +510,7 @@
     "areas": {
       "spaces": {
         "title": "Spaces",
-        "text": "Your spaces with their members, teams and shape packages, and what is in the trash."
-      },
-      "teams": {
-        "title": "Teams",
-        "text": "Groups of accounts that get rights in spaces together."
+        "text": "Your spaces with their members and shape packages, and what is in the trash."
       },
       "shapes": {
         "title": "Shapes",
@@ -542,7 +545,8 @@
       "members_one": "one person with access, managed by {{managers}}",
       "members_other": "{{count}} people with access, managed by {{managers}}",
       "membersNoManager_one": "one person with access, nobody manages the space",
-      "membersNoManager_other": "{{count}} people with access, nobody manages the space"
+      "membersNoManager_other": "{{count}} people with access, nobody manages the space",
+      "rights": "Rights"
     },
     "publicAllowedHint": "Managers of a space may then publish a board as a reading page. Switched off, every link answers as if it never existed.",
     "files": "Files",
@@ -632,14 +636,10 @@
     "packages_not_json": "This is not a package file (JSON).",
     "template_not_json": "This is not a nexcanvas template file.",
     "too_many_templates": "There are 100 templates here already.",
-    "lead_not_member": "The lead must be in the team.",
-    "unknown_account": "Not every person chosen exists.",
-    "team_not_local": "The members of this team are kept elsewhere.",
     "account_blocked": "This account is blocked. Ask the operator.",
     "password_unchanged": "The new password is the same as the current one. Choose another.",
     "too_many_pixels": "This picture has more pixels than nexcanvas accepts ({{max_million}} million at most).",
     "invalid_characters": "The text contains control characters you cannot see. Type it anew instead of pasting it.",
-    "team_leads_off": "The operator has not let team leads change their teams.",
     "invalid_account_name": "A sign-in name has 2 to 64 characters: letters without accents, digits, dot, hyphen or underscore, no spaces.",
     "invite_expired": "This invitation has expired. Ask for a new one.",
     "cannot_block_self": "You cannot block yourself.",
@@ -760,7 +760,7 @@
     "trashText": "With all its boards. Managers can bring it back for 30 days.",
     "leave": "Leave space",
     "leaveTitle": "Leave “{{name}}”?",
-    "leaveText": "You no longer see the space and its boards. Whoever manages it can share it with you again. A right through a team stays."
+    "leaveText": "You no longer see the space and its boards. Whoever manages it can share it with you again."
   },
   "versions": {
     "lead": "nexcanvas keeps a state of the board every half hour while people work on it. Bringing one back is a change like any other: everybody sees it at once.",
@@ -994,34 +994,6 @@
     "intoNone": "None, into nexcanvas only",
     "intoRole": "with the right",
     "intoSpace": "into “{{space}}” ({{role}})"
-  },
-  "teams": {
-    "text": "Who works together. Separate from spaces: a space says who sees what. When a space gives a team a right, every member has it.",
-    "none": "No teams yet.",
-    "noLead": "No lead",
-    "lead": "Lead: {{name}}",
-    "size_one": "{{count}} person",
-    "size_other": "{{count}} people",
-    "fromAdmin": "from nexsuite",
-    "edit": "Edit",
-    "new": "New team",
-    "name": "Name",
-    "color": "Colour",
-    "namePlaceholder": "For example Design",
-    "members": "Members",
-    "leadMark": "Lead",
-    "leadHint": "As the lead you change the members. The operator changes name and colour.",
-    "leadsSwitch": "Team leads change their teams",
-    "leadsSwitchHint": "The lead of a team takes people in and out, and so gives them the team's rights in every space. Off: only the operator changes the teams.",
-    "delete": "Delete team",
-    "deleteSure": "Really delete",
-    "create": "Create team",
-    "invite": "Invite people",
-    "nobodyElse": "Only people with an account can join a team, and so far there is only you. Invite someone first.",
-    "rightsTitle": "Teams in {{space}}",
-    "rightsText": "A team with a right gives it to all its members. Whoever has a higher right of their own keeps it.",
-    "rightFor": "Right of {{team}}",
-    "noRight": "No right"
   },
   "colorNames": {
     "pink": "Pink",

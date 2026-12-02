@@ -1,5 +1,5 @@
 /**
- * The hint about a proxy nobody named, the switch for team leads,
+ * The hint about a proxy nobody named, the operator's own dialog for the rights in a space of others,
  * an open page that asks after its session every five seconds, and the sentences for the new refusals.
  */
 import { act } from 'react'
@@ -15,7 +15,7 @@ type Handler = (method: string, path: string, body: unknown) => Answer | undefin
 let handler: Handler = () => undefined
 const calls: { method: string; path: string; body: unknown }[] = []
 
-const me = { value: { id: 1, name: 'robin', display_name: 'Robin', avatar: null, role: 'operator', may_edit_led_teams: true } as Record<string, unknown> }
+const me = { value: { id: 1, name: 'robin', display_name: 'Robin', avatar: null, role: 'operator' } as Record<string, unknown> }
 
 vi.mock('../state/auth', async (original) => {
   const real = await original<typeof import('../state/auth')>()
@@ -71,68 +71,72 @@ async function render(node: React.ReactNode, at = '/'): Promise<void> {
 // The proxy hint of 0.10.0 above the server's parts is a point of "Bereit fürs Internet?" under Server › Anmeldung now
 // (module konten, `GET /api/server/sign-in/readiness`, checked by the module's contract tests in the backend).
 
-describe('team leads', () => {
-  const directory = {
-    me: 2,
-    people: [
-      { id: 1, name: 'robin', display_name: 'Robin', avatar: null },
-      { id: 2, name: 'anna', display_name: 'Anna', avatar: null },
-    ],
-    teams: [{ id: 7, name: 'Netz', color: '#60a5fa', lead: 2, source: 'local', members: [2], size: 1 }],
-  }
-
-  it('offers the lead no change while the operator has not allowed it', async () => {
-    const { TeamsCard } = await import('../components/Teams')
-    me.value = { ...me.value, id: 2, role: 'member', may_edit_led_teams: false }
-    handler = (_m, path) => (path === '/api/directory' ? { status: 200, body: directory } : undefined)
-    await render(<TeamsCard />)
-    expect(box.textContent).toContain('Netz')
-    expect([...box.querySelectorAll('button')].map((b) => b.textContent)).not.toContain(i18n.t('teams.edit'))
-    me.value = { ...me.value, may_edit_led_teams: true }
-    await render(<TeamsCard />)
-    expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain(i18n.t('teams.edit'))
+describe("the operator's rights in a space of others (0.12.0, as nexlore)", () => {
+  const members = (list: { id: number; name: string; role: string; blocked?: boolean }[]) => ({
+    status: 200,
+    body: { space: 'Attic', space_id: 9, count: list.length, role: 'manage', beyond: true,
+      members: list.map((m) => ({ display_name: m.name.toUpperCase(), you: false, blocked: false, ...m })) },
   })
 
-  it('gives the operator the switch, off from the start, and saves it', async () => {
-    const { TeamsCard } = await import('../components/Teams')
-    me.value = { ...me.value, id: 1, role: 'operator', may_edit_led_teams: true }
+  it('opens only where the operator manages through its powers alone', async () => {
+    const { actsBeyond } = await import('../components/SpaceShareDialog')
+    expect(actsBeyond({ role: 'manage', own_role: null })).toBe(true)
+    expect(actsBeyond({ role: 'manage', own_role: 'edit' })).toBe(true)
+    expect(actsBeyond({ role: 'manage', own_role: 'manage' })).toBe(false)
+    expect(actsBeyond({ role: 'edit', own_role: 'edit' })).toBe(false)
+    // An answer without the field (a page of before against the server) keeps the module's dialog.
+    expect(actsBeyond({ role: 'manage' })).toBe(false)
+  })
+
+  it('lists the members, changes a right, takes one out and adds one by name, all over the routes by name', async () => {
+    const { OperatorRightsDialog } = await import('../components/OperatorRightsDialog')
+    let list = [{ id: 2, name: 'anna', role: 'manage' }, { id: 3, name: 'ben', role: 'read', blocked: true }]
     handler = (method, path, body) => {
-      if (path === '/api/directory') return { status: 200, body: { ...directory, me: 1 } }
-      if (path === '/api/settings' && method === 'GET') return { status: 200, body: { team_leads_edit: false } }
-      if (path === '/api/settings' && method === 'PUT') return { status: 200, body: { team_leads_edit: (body as { team_leads_edit: boolean }).team_leads_edit } }
-      if (path === '/api/auth/me') return { status: 200, body: me.value }
+      if (path === '/api/spaces/9/members' && method === 'GET') return members(list)
+      const who = path.match(/^\/api\/spaces\/9\/members\/(\w+)$/)?.[1]
+      if (who && method === 'PUT') {
+        const role = (body as { role: string }).role
+        list = [...list.filter((m) => m.name !== who), { id: 4, name: who, role }]
+        return { status: 200, body: { name: who, role } }
+      }
+      if (who && method === 'DELETE') {
+        list = list.filter((m) => m.name !== who)
+        // 204 in the server; the fake answers 200, a Response of 204 may carry no body.
+        return { status: 200, body: {} }
+      }
       return undefined
     }
-    await render(<TeamsCard />)
-    expect(box.textContent).toContain(i18n.t('teams.leadsSwitch'))
-    expect(box.textContent).toContain(i18n.t('teams.leadsSwitchHint'))
-    const toggle = box.querySelector<HTMLInputElement>('input[type="checkbox"]')!
-    expect(toggle.checked).toBe(false)
-    await act(async () => toggle.click())
+    const changed = vi.fn()
+    await render(<OperatorRightsDialog spaceId={9} name="Attic" onChange={changed} onClose={() => undefined} />)
+    expect(box.ownerDocument.body.textContent).toContain(i18n.t('members.title', { space: 'Attic' }))
+    expect(box.ownerDocument.body.textContent).toContain(i18n.t('members.resetOnly'))
+    const doc = box.ownerDocument
+    expect(doc.querySelector('[data-testid="operator-member-ben"]')!.textContent).toContain(i18n.t('members.blocked'))
+    const select = doc.querySelector<HTMLSelectElement>('[data-testid="operator-role-anna"]')!
+    await act(async () => {
+      select.value = 'edit'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
     await settle()
-    expect(calls.filter((c) => c.method === 'PUT' && c.path === '/api/settings').map((c) => c.body)).toEqual([{ team_leads_edit: true }])
-    expect(box.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true)
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => [c.path, c.body])).toEqual([['/api/spaces/9/members/anna', { role: 'edit' }]])
+    await act(async () => doc.querySelector<HTMLButtonElement>('[data-testid="operator-remove-ben"]')!.click())
+    await settle()
+    expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual(['/api/spaces/9/members/ben'])
+    expect(doc.querySelector('[data-testid="operator-member-ben"]')).toBeNull()
+    expect(changed).toHaveBeenCalledTimes(2)
   })
 
-  it('puts the switch back when the server refuses it', async () => {
-    const { TeamsCard } = await import('../components/Teams')
-    me.value = { ...me.value, id: 1, role: 'operator', may_edit_led_teams: true }
+  it('says the refusal of the server in its words (the last manager stays)', async () => {
+    const { OperatorRightsDialog } = await import('../components/OperatorRightsDialog')
     handler = (method, path) => {
-      if (path === '/api/directory') return { status: 200, body: { ...directory, me: 1 } }
-      if (path === '/api/settings' && method === 'GET') return { status: 200, body: { team_leads_edit: false } }
-      if (path === '/api/settings' && method === 'PUT') return { status: 409, body: { detail: { code: 'forbidden' } } }
+      if (path === '/api/spaces/9/members' && method === 'GET') return members([{ id: 2, name: 'anna', role: 'manage' }, { id: 3, name: 'ben', role: 'read' }])
+      if (method === 'DELETE') return { status: 409, body: { detail: { code: 'last_manager' } } }
       return undefined
     }
-    await render(<TeamsCard />)
-    await act(async () => box.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click())
+    await render(<OperatorRightsDialog spaceId={9} name="Attic" onClose={() => undefined} />)
+    await act(async () => box.ownerDocument.querySelector<HTMLButtonElement>('[data-testid="operator-remove-anna"]')!.click())
     await settle()
-    expect(box.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false)
-    expect(box.textContent).toContain(errorText('forbidden'))
-  })
-
-  it('names a team only in the hint in every space', () => {
-    expect(i18n.getFixedT('de')('teams.leadsSwitchHint')).toContain('in allen Bereichen')
-    expect(i18n.getFixedT('en')('teams.leadsSwitchHint')).toContain('in every space')
+    expect(box.ownerDocument.body.textContent).toContain(errorText('last_manager'))
   })
 })
 
@@ -293,7 +297,6 @@ describe('the sentences for the new refusals', () => {
     ['account_blocked', 'Dieses Konto ist gesperrt. Wende dich an den Betreiber.', 'This account is blocked. Ask the operator.'],
     ['password_unchanged', 'Das neue Passwort ist dasselbe wie das bisherige. Nimm ein anderes.', 'The new password is the same as the current one. Choose another.'],
     ['invalid_characters', 'Der Text enthält Steuerzeichen, die man nicht sieht. Tipp ihn neu ein, statt ihn einzufügen.', 'The text contains control characters you cannot see. Type it anew instead of pasting it.'],
-    ['team_leads_off', 'Der Betreiber hat Teamleitungen nicht erlaubt, ihre Teams zu ändern.', 'The operator has not let team leads change their teams.'],
     ['too_many_pixels', 'Das Bild hat mehr Pixel, als nexcanvas annimmt (höchstens 50 Millionen).', 'This picture has more pixels than nexcanvas accepts (50 million at most).'],
   ])('%s', async (code, german, english) => {
     const language = i18n.language

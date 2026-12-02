@@ -3,12 +3,13 @@
 A manager of a space shares it, gives and takes rights there. Since 0.11.0 that goes through the shared module teilen
 (``services/teilen_store.py``, the dialog "Share" under ``/api/sharing``); the routes below by account name stay for
 the programs of before and do the same. Until 0.10.0 naming an account only invited it; open invitations of before
-are still answered under "New". The rights of teams are ``routers/spaces.py``.
+are still answered under "New". Teams are gone since 0.12.0 (their rights are shares of each member).
 
-The operator may reset the rights of any space (a manager left, an account was deleted): it sees names of spaces and
-of members, never what is inside, and cannot give itself a right in a space that has members. It can give one to
-another account, though, or take the last member out and so make the space its own: that is never hidden, every
-member and the account concerned get a notice (``services/notices``).
+The operator may reset the rights of any space (a manager left, an account was deleted) in its own small dialog over
+these routes (Settings › Server › All spaces, and wherever it manages a space of others only through its powers), as
+in nexlore: it cannot give itself a right in a space that has members, but it can give one to another account, or take
+the last member out and so make the space its own. That is never hidden: every member and the account concerned get a
+notice (``services/notices``). Sharing a space one has ``manage`` in is the module's dialog.
 """
 
 from __future__ import annotations
@@ -31,9 +32,6 @@ from ..models import (
     Membership,
     Space,
     SpaceNotice,
-    Team,
-    TeamGrant,
-    TeamMember,
 )
 from ..models import Account as AccountRow
 from ..security import MIN_PASSWORD, SESSION_COOKIE, brake, hash_token, session_account
@@ -80,6 +78,27 @@ def _members(db: DbSession, space_id: int) -> list[Any]:
     )
 
 
+def _managers_left(db: DbSession, space_id: int, without: int) -> int:
+    return int(db.scalar(
+        select(func.count()).select_from(Membership)
+        .where(Membership.space_id == space_id, Membership.role == MANAGE, Membership.account_id != without)
+    ) or 0)
+
+
+def _others(db: DbSession, space_id: int, without: int) -> int:
+    return int(db.scalar(
+        select(func.count()).select_from(Membership)
+        .where(Membership.space_id == space_id, Membership.account_id != without)
+    ) or 0)
+
+
+def _beyond(db: DbSession, account: AccountRow, space_id: int) -> bool:
+    """The operator acting in a space it has no share of its own to manage (the module's dialog knows it as nobody
+    there): allowed in the interface, but every member is told."""
+    return rights.operator_powers(account) and not rights.at_least(rights.sharing_role_in(db, account, space_id),
+                                                                    MANAGE)
+
+
 def _invite_view(invite: Invite, db: DbSession) -> dict[str, Any]:
     by = db.get(AccountRow, invite.created_by) if invite.created_by else None
     return {
@@ -110,8 +129,8 @@ class MemberIn(BaseModel):
 
 @router.get("/spaces/{space_id}/members", summary="Who is in the space, and the open invitations")
 def members(space_id: SpaceId, account: Account, db: DbSession) -> dict[str, Any]:
-    # Everybody in the space sees who else is (all see all), with the teams that have a right; changing it and the
-    # open invitations are the managers' (readers and writers saw a form that only failed).
+    # Everybody in the space sees who else is (all see all); changing it and the open invitations are the managers'
+    # (readers and writers saw a form that only failed).
     space = db.get(Space, space_id)
     if space is None or space.deleted_at is not None:
         raise error("not_found", "No such space.", 404)
@@ -121,24 +140,18 @@ def members(space_id: SpaceId, account: Account, db: DbSession) -> dict[str, Any
     managing = rights.at_least(role, MANAGE) or rights.operator_powers(account)
     rows = _members(db, space.id)
     invites = list(db.scalars(select(Invite).where(Invite.space_id == space.id).order_by(Invite.created_at)))
-    grants = list(db.execute(select(TeamGrant, Team).join(Team, Team.id == TeamGrant.team_id)
-                             .where(TeamGrant.space_id == space.id).order_by(Team.name)))
-    in_teams = {
-        grant.team_id: set(db.scalars(select(TeamMember.account_id).where(TeamMember.team_id == grant.team_id)))
-        for grant, _team in grants
-    }
-    everybody = {person.id for _membership, person in rows}.union(*in_teams.values())
+    shown = [(membership, person) for membership, person in rows if person.deleted_at is None]
     return {
         "space": space.name,
         "space_id": space.id,
         "members": [
-            {"name": person.name, "role": membership.role, "you": person.id == account.id}
+            {"id": person.id, "name": person.name, "display_name": person.display_name or person.name,
+             "role": rights.normal_role(membership.role), "you": person.id == account.id,
+             "blocked": person.blocked_at is not None}
             # A deleted account keeps its right for the 30 days it may come back, unseen (Bauplan E33).
-            for membership, person in rows if person.deleted_at is None
+            for membership, person in shown
         ],
-        "teams": [{"id": team.id, "name": team.name, "color": team.color, "role": grant.role,
-                   "people": len(in_teams[team.id])} for grant, team in grants],
-        "count": len(everybody),
+        "count": len(shown),
         "invites": [_invite_view(invite, db) for invite in invites if not accounts.expired(invite)] if managing else [],
         # Invitations by name not answered yet: seen and withdrawn by the managers.
         "asked": [{"id": notice.id, "name": person.name, "role": notice.role, "at": notice.created_at.isoformat()}
@@ -147,6 +160,8 @@ def members(space_id: SpaceId, account: Account, db: DbSession) -> dict[str, Any
                       .where(SpaceNotice.space_id == space.id, SpaceNotice.kind == notices.INVITE,
                              SpaceNotice.done_at.is_(None)).order_by(AccountRow.name))] if managing else [],
         "role": rights.role_in(db, account, space.id),
+        # Whether the asking operator acts here only through its powers: then every change is told to the members.
+        "beyond": _beyond(db, account, space.id),
     }
 
 
@@ -173,10 +188,10 @@ def _shared(problem: nexteilen.ShareError) -> Exception:
 @router.put("/spaces/{space_id}/members/{person}", summary="Share the space with an account by name, or change its "
             "right")
 def set_member(space_id: SpaceId, person: AccountName, payload: MemberIn, account: Account, db: DbSession) -> dict:
-    """Shares through the shared module teilen, as the dialog "Share" does (``/api/sharing``): the account has the
-    space at once, finds a notice under "New" and the mail "X shared Y with you". Until 0.10.0 a name only brought an
-    invitation (202 ``invited``). The operator acting in a space it does not manage is allowed as before, and every
-    member is told (``TeilenStore``)."""
+    """A manager shares through the shared module teilen, as the dialog "Share" does (``/api/sharing``): the account
+    has the space at once, finds a notice under "New" and the mail "X shared Y with you". Until 0.10.0 a name only
+    brought an invitation (202 ``invited``). The operator acting in a space it does not manage sets rights directly,
+    as before, and every member is told (``notices.tell``)."""
     role = rights.normal_role(payload.role) or ""
     if role not in SPACE_ROLES:
         raise error("invalid_role", "Unknown right.", 422)
@@ -187,13 +202,36 @@ def set_member(space_id: SpaceId, person: AccountName, payload: MemberIn, accoun
         target = None
     if target is None:
         raise error("no_such_account", "There is no account of that name.", 404)
-    store = teilen_store.space_store(db, viewer=account.id)
-    try:
-        nexteilen.share(store, teilen_store.viewer_of(account), teilen_store.KIND, space.id, target.id, role)
-    except nexteilen.ShareError as exc:
-        raise _shared(exc) from exc
-    store.commit()
-    logger.info("Shared space_id=%s name=%s role=%s by=%s", space.id, target.name, role, account.name)
+    if not _beyond(db, account, space.id):
+        store = teilen_store.space_store(db)
+        try:
+            nexteilen.share(store, teilen_store.viewer_of(account), teilen_store.KIND, space.id, target.id, role)
+        except nexteilen.ShareError as exc:
+            raise _shared(exc) from exc
+        store.commit()
+        logger.info("Shared space_id=%s name=%s role=%s by=%s", space.id, target.name, role, account.name)
+        return {"name": target.name, "role": role}
+    if target.id == account.id:
+        # The operator resets rights, it does not take them.
+        raise error("forbidden", "You cannot give yourself a right in this space.", 403)
+    membership = db.get(Membership, (space.id, target.id))
+    if (
+        membership is not None
+        and rights.normal_role(membership.role) == MANAGE
+        and role != MANAGE
+        and _managers_left(db, space.id, target.id) == 0
+        and _others(db, space.id, target.id) > 0
+    ):
+        raise error("last_manager", "The space needs another manager first.", 409)
+    if membership is None:
+        db.add(Membership(space_id=space.id, account_id=target.id, role=role))
+    else:
+        membership.role = role
+    kind = notices.OPERATOR_ADDED if membership is None else notices.OPERATOR_ROLE
+    db.flush()
+    notices.tell(db, space, kind, account, target.name, role, also=(target.id,), subject_id=target.id)
+    db.commit()
+    logger.info("Right set space_id=%s name=%s role=%s by=%s", space.id, target.name, role, account.name)
     return {"name": target.name, "role": role}
 
 
@@ -216,15 +254,25 @@ def remove_member(space_id: SpaceId, person: AccountName, account: Account, db: 
         # Unknown and not a member answer alike: a manager learns nothing about names outside the space.
         raise error("not_a_member", "This account is not in the space.", 404)
     viewer = teilen_store.viewer_of(account)
-    try:
-        if leaving:
-            # The share of its own ends, whatever a team gives besides (no standing in).
-            nexteilen.leave(teilen_store.space_store(db), viewer, teilen_store.KIND, space.id)
-        else:
-            nexteilen.unshare(teilen_store.space_store(db, viewer=account.id), viewer, teilen_store.KIND, space.id,
-                              target.id)
-    except nexteilen.ShareError as exc:
-        raise _shared(exc) from exc
+    if leaving or not _beyond(db, account, space.id):
+        try:
+            if leaving:
+                nexteilen.leave(teilen_store.space_store(db), viewer, teilen_store.KIND, space.id)
+            else:
+                nexteilen.unshare(teilen_store.space_store(db), viewer, teilen_store.KIND, space.id, target.id)
+        except nexteilen.ShareError as exc:
+            raise _shared(exc) from exc
+        db.commit()
+        logger.info("Right taken space_id=%s name=%s by=%s", space.id, target.name, account.name)
+        return
+    if rights.normal_role(membership.role) == MANAGE and _managers_left(db, space.id, target.id) == 0 \
+            and _others(db, space.id, target.id):
+        raise error("last_manager", "The space needs another manager first.", 409)
+    db.delete(membership)
+    notices.forget_shared(db, space.id, target.id)
+    # Taking the last member out makes the space the operator's: the one taken out is told as well.
+    db.flush()
+    notices.tell(db, space, notices.OPERATOR_REMOVED, account, target.name, also=(target.id,), subject_id=target.id)
     db.commit()
     logger.info("Right taken space_id=%s name=%s by=%s", space.id, target.name, account.name)
 
@@ -289,6 +337,8 @@ def all_spaces(operator: OperatorAccount, db: DbSession) -> list[dict[str, Any]]
                 "members": len(rows),
                 "managers": [person.name for membership, person in rows if membership.role == MANAGE],
                 "role": rights.role_in(db, operator, space.id),
+                # ``manage`` opens the dialog "Share"; less: the operator's own dialog for the rights of others.
+                "own_role": rights.sharing_role_in(db, operator, space.id),
             }
         )
     return result

@@ -102,7 +102,7 @@ async function render(node: React.ReactNode, at = '/'): Promise<void> {
 }
 
 const space = (id: number, name: string, change: Record<string, unknown> = {}) => ({
-  id, name, color: '#ff8a70', role: 'manage', boards: 0, members: [], teams: [], managed: false, dropped: false, people: 1, ...change,
+  id, name, color: '#ff8a70', role: 'manage', boards: 0, members: [], managed: false, dropped: false, people: 1, ...change,
 })
 
 const accounts = [
@@ -287,8 +287,8 @@ async function themeTokens(): Promise<{ dark: Record<string, string>; light: Rec
   return { dark, light: { ...dark, ...tokens(block(":root[data-theme='light'] {")) } }
 }
 
-describe('letters in circles and team squares in both themes', () => {
-  it('read 4.5 to 1 or more for every person and team colour, measured with the theme tokens', async () => {
+describe('letters in circles in both themes', () => {
+  it('read 4.5 to 1 or more for every person and space colour, measured with the theme tokens', async () => {
     const { dark, light } = await themeTokens()
     const colours = new Set([...COLORS, ...SPACE_COLORS])
     expect(colours.size).toBeGreaterThanOrEqual(10)
@@ -299,18 +299,11 @@ describe('letters in circles and team squares in both themes', () => {
       }
   })
 
-  it('are drawn with those colours, a person and a team alike', async () => {
+  it('are drawn with those colours', async () => {
     const { Avatar } = await import('../components/Avatar')
-    const { TeamBadge } = await import('../components/Teams')
-    await render(
-      <>
-        <Avatar person={{ id: 2, name: 'alex', avatar: null }} />
-        <TeamBadge team={{ name: 'Netz', color: '#fbbf24' }} />
-      </>,
-    )
-    const [circle, square] = [...box.querySelectorAll('span')]
+    await render(<Avatar person={{ id: 2, name: 'alex', avatar: null }} />)
+    const [circle] = [...box.querySelectorAll('span')]
     expect(circle.style.color).toMatch(/^color-mix/)
-    expect(square.style.color).toBe(letterColors('#fbbf24').color)
   })
 
   it('the chosen tab or row reads 4.5 to 1 or more on its wash, over every ground', async () => {

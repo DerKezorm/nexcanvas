@@ -62,9 +62,12 @@ def test_d6_a_blocked_person_is_no_colleague_to_pick(client: TestClient, operato
         db.commit()
     with new_client() as mia:
         sign_in(mia, Account(id=_id("mia"), name="mia"))
-        assert "gone" not in [p["name"] for p in mia.get("/api/directory").json()["people"]]
-    seen = {p["name"]: p for p in client.get("/api/directory").json()["people"]}
-    assert seen["gone"]["blocked"] is True, "the operator still sees it, marked"
+        # The people of the dialog "Share" (the directory of before went with the teams in 0.12.0).
+        listed = mia.get("/api/sharing/people")
+        assert listed.status_code == 200 and "mia" not in listed.text
+        assert "gone" not in [p["name"] for p in listed.json()["people"]]
+    seen = {p["name"]: p for p in client.get("/api/accounts").json()}
+    assert seen["gone"]["blocked_at"], "the operator still sees it, marked"
 
 
 def test_f5_the_operator_blocks_an_account_alone_too(client: TestClient, operator: Account, space: int) -> None:
@@ -81,20 +84,20 @@ def test_f5_the_operator_blocks_an_account_alone_too(client: TestClient, operato
         assert db.get(Account, rita.id).blocked_at is None  # type: ignore[union-attr]
 
 
-def test_d3_who_is_in_a_space_is_readable_for_its_members_with_the_teams(client: TestClient, operator: Account,
-                                                                         space: int) -> None:
-    anna, ben = make_account("anna"), make_account("ben")
+def test_d3_who_is_in_a_space_is_readable_for_its_members(client: TestClient, operator: Account,
+                                                           space: int) -> None:
+    anna = make_account("anna")
+    make_account("ben")
     join(client, space, "anna", "write")
-    team = client.post("/api/teams", json={"name": "Werk", "members": [ben.id, anna.id]}).json()
-    client.put(f"/api/spaces/{space}/teams/{team['id']}", json={"role": "read"})
+    join(client, space, "ben", "read")
     client.post(f"/api/spaces/{space}/invites", json={"role": "write", "days": 7})
     with new_client(anna) as browser:
         seen = browser.get(f"/api/spaces/{space}/members")
         assert seen.status_code == 200, seen.text
         body = seen.json()
         assert body["role"] == "edit" and body["invites"] == [], "invitations stay with the managers"
-        assert body["teams"] == [{"id": team["id"], "name": "Werk", "color": team["color"], "role": "read", "people": 2}]
-        assert body["count"] == 3, "tester, anna and ben (through the team), each once"
+        assert "teams" not in body, "no teams since 0.12.0"
+        assert body["count"] == 3, "tester, anna and ben"
         listed = {row["id"]: row for row in browser.get("/api/spaces").json()}
         assert listed[space]["people"] == 3
     assert len(client.get(f"/api/spaces/{space}/members").json()["invites"]) == 1

@@ -557,8 +557,6 @@ def me(account: Account, db: DbSession, request: Request) -> dict[str, Any]:
         "upload_max_mb": settings_service.upload_max_mb(db),
         "min_password": MIN_PASSWORD,
         "preferences": preferences_of(account.preferences),
-        # Whether the lead of a team changes its members here: the operator always, a lead when the operator allows it.
-        "may_edit_led_teams": account.role == OPERATOR or bool(settings_service.get(db, "team_leads_edit")),
     }
 
 

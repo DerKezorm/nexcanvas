@@ -1,10 +1,10 @@
 """Who may do what in which space.
 
 Three rights, each including the ones before it: **read** (open boards, follow them live), **edit** (change boards,
-add photos, the bin; ``write`` until 0.10.0), **manage** (sharing, giving rights to people and teams, public pages,
-renaming or deleting the space). A person has the right given to them (``memberships``) or to a team they are in
-(``team_grants``), the higher of all. The names are those of the shared module teilen (``services/teilen_store.py``),
-which shares a space with people; teams keep their own dialog.
+add photos, the bin; ``write`` until 0.10.0), **manage** (sharing, public pages, renaming or deleting the space). A
+person has the right the space is shared with it at (``memberships``), through the shared module teilen
+(``services/teilen_store.py``), whose names these are. Until 0.11.0 a team could have a right as well; since 0.12.0
+every member of such a team has it as a share of its own (``db.move_team_rights``), as in every nex app.
 
 **The operator sees and manages every space** in the interface: whoever runs the server sees
 everything. A program acting with the operator's token does not: it has the operator's own rights, and the spaces
@@ -32,8 +32,6 @@ from ..models import (
     Board,
     Membership,
     Space,
-    TeamGrant,
-    TeamMember,
 )
 
 __all__ = [
@@ -51,7 +49,7 @@ __all__ = [
     "owned",
     "readable_ids",
     "role_in",
-    "team_members_of",
+    "sharing_role_in",
 ]
 
 
@@ -97,31 +95,9 @@ def higher(a: str | None, b: str | None) -> str | None:
 
 
 def owned(db: Session, space_id: int) -> bool:
-    """Whether anybody has a right in the space, as a person or through a team. A space nobody has is the
-    operator's."""
+    """Whether anybody has a right in the space. A space nobody has is the operator's."""
     people = db.scalar(select(func.count()).select_from(Membership).where(Membership.space_id == space_id)) or 0
-    teams = db.scalar(select(func.count()).select_from(TeamGrant).where(TeamGrant.space_id == space_id)) or 0
-    return bool(people or teams)
-
-
-def _team_role(db: Session, account_id: int, space_id: int) -> str | None:
-    role: str | None = None
-    rows = db.scalars(
-        select(TeamGrant.role)
-        .join(TeamMember, TeamMember.team_id == TeamGrant.team_id)
-        .where(TeamGrant.space_id == space_id, TeamMember.account_id == account_id)
-    )
-    for value in rows:
-        role = higher(role, value)
-    return role
-
-
-def team_members_of(db: Session, space_id: int) -> set[int]:
-    """Everybody who has a right in the space through a team."""
-    return set(db.scalars(
-        select(TeamMember.account_id).join(TeamGrant, TeamGrant.team_id == TeamMember.team_id)
-        .where(TeamGrant.space_id == space_id)
-    ))
+    return bool(people)
 
 
 def role_in(db: Session, account: Account, space_id: int | None) -> str | None:
@@ -144,9 +120,19 @@ def role_in(db: Session, account: Account, space_id: int | None) -> str | None:
 
 
 def own_role_in(db: Session, account: Account, space_id: int) -> str | None:
-    """The right the account has itself or through a team, without the operator's powers."""
+    """The right the space is shared with the account at, without the operator's powers."""
     membership = db.get(Membership, (space_id, account.id))
-    return higher(membership.role if membership is not None else None, _team_role(db, account.id, space_id))
+    return normal_role(membership.role) if membership is not None else None
+
+
+def sharing_role_in(db: Session, account: Account, space_id: int) -> str | None:
+    """The right the dialog "Share" knows the account by (the module's ``level_of``): its share, and ``manage`` for
+    the operator in a space nobody has (it is the operator's). The operator managing a space of others through its
+    powers has none here: it changes the rights there in its own dialog, and everybody is told."""
+    role = own_role_in(db, account, space_id)
+    if role is None and account.role == OPERATOR and not owned(db, space_id):
+        return MANAGE
+    return role
 
 
 def readable_ids(db: Session, account: Account) -> set[int]:
@@ -155,15 +141,8 @@ def readable_ids(db: Session, account: Account) -> set[int]:
     if operator_powers(account):
         return live
     own = set(db.scalars(select(Membership.space_id).where(Membership.account_id == account.id)))
-    own |= set(db.scalars(
-        select(TeamGrant.space_id).join(TeamMember, TeamMember.team_id == TeamGrant.team_id)
-        .where(TeamMember.account_id == account.id)
-    ))
     if account.role == OPERATOR:
-        with_members = set(db.scalars(select(Membership.space_id).distinct())) | set(
-            db.scalars(select(TeamGrant.space_id).distinct())
-        )
-        own |= live - with_members
+        own |= live - set(db.scalars(select(Membership.space_id).distinct()))
     own &= live
     if account.key_spaces is not None:
         own &= account.key_spaces

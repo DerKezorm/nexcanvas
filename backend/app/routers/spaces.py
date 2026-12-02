@@ -1,7 +1,8 @@
-"""Spaces: the list with their members and teams (for avatars and the sidebar), making, renaming, colouring, the
-bin, and the rights of teams.
+"""Spaces: the list with their members (for avatars and the sidebar), making, renaming, colouring, the bin.
 
-Members and invitations are in ``routers/members.py``.
+Members and invitations are in ``routers/members.py``, sharing in the dialog of the module teilen
+(``routers/sharing.py``). The rights of teams (``PUT/DELETE /api/spaces/{id}/teams/{team}``) are gone since 0.12.0:
+there are no teams any more, their rights are shares of each member (``db.move_team_rights``).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from sqlalchemy import func, select
 
 from ..deps import Account, DbSession
 from ..errors import error
-from ..models import MANAGE, OPERATOR, SPACE_ROLES, Board, Membership, Space, Team, TeamGrant, TeamMember
+from ..models import MANAGE, OPERATOR, Board, Membership, Space
 from ..models import Account as AccountRow
 from ..services import accounts, rights, spaces
 
@@ -30,11 +31,6 @@ SpaceId = Annotated[int, PathParam(ge=1)]
 class SpaceIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     color: str | None = Field(default=None, max_length=16)
-
-
-class TeamRight(BaseModel):
-    #: ``read``, ``edit`` or ``manage``; ``write`` (the name until 0.10.0) still counts as ``edit``.
-    role: str = Field(pattern="^(read|edit|write|manage)$")
 
 
 class SpaceChange(BaseModel):
@@ -58,21 +54,17 @@ def _view(db: DbSession, account: AccountRow, space: Space) -> dict[str, Any]:
     count = db.scalar(
         select(func.count()).select_from(Board).where(Board.space_id == space.id, Board.deleted_at.is_(None))
     )
-    teams = db.execute(
-        select(TeamGrant, Team).join(Team, Team.id == TeamGrant.team_id).where(TeamGrant.space_id == space.id)
-        .order_by(Team.name)
-    ).all()
-    team_ids = [grant.team_id for grant, _team in teams]
-    in_teams = set(db.scalars(select(TeamMember.account_id).where(TeamMember.team_id.in_(team_ids))))
     return {
         "id": space.id,
         "name": space.name,
         "color": space.color,
         "role": rights.role_in(db, account, space.id),
+        # The right the dialog "Share" knows the account by: ``manage`` opens it; the operator managing a space of
+        # others only through its powers has less here and changes the rights in its own dialog.
+        "own_role": rights.sharing_role_in(db, account, space.id),
         "boards": int(count or 0),
-        # Everybody who gets in, through an own right or a team, each once.
-        "people": len({person.id for _m, person in rows} | in_teams),
-        "teams": [{"id": team.id, "name": team.name, "color": team.color, "role": grant.role} for grant, team in teams],
+        # Everybody who has access (since 0.12.0 the same as the members: no teams any more).
+        "people": len(rows),
         "members": [
             {
                 "id": person.id,
@@ -145,41 +137,4 @@ def restore(space_id: SpaceId, account: Account, db: DbSession) -> dict[str, Any
         raise error("not_found", "Not found.", 404)
     space.deleted_at = None
     db.commit()
-    return _view(db, account, space)
-
-
-@router.put("/{space_id}/teams/{team_id}", summary="Give a team a right in the space (managers)")
-def give_team(
-    space_id: SpaceId, team_id: SpaceId, payload: TeamRight, account: Account, db: DbSession
-) -> dict[str, Any]:
-    try:
-        space = rights.check(db, account, space_id, MANAGE)
-    except rights.RightsError as exc:
-        raise _fail(exc) from exc
-    role = rights.normal_role(payload.role) or ""
-    if db.get(Team, team_id) is None or role not in SPACE_ROLES:
-        raise error("not_found", "Not found.", 404)
-    grant = db.get(TeamGrant, (space_id, team_id))
-    if grant is None:
-        db.add(TeamGrant(space_id=space_id, team_id=team_id, role=role))
-    else:
-        grant.role = role
-    db.commit()
-    logger.info("Team right set space=%s team=%s role=%s by=%s", space_id, team_id, role, account.name)
-    return _view(db, account, space)
-
-
-@router.delete("/{space_id}/teams/{team_id}", summary="Take a team's right in the space away (managers)")
-def take_team(space_id: SpaceId, team_id: SpaceId, account: Account, db: DbSession) -> dict[str, Any]:
-    try:
-        space = rights.check(db, account, space_id, MANAGE)
-    except rights.RightsError as exc:
-        raise _fail(exc) from exc
-    grant = db.get(TeamGrant, (space_id, team_id))
-    if grant is not None:
-        db.delete(grant)
-        db.commit()
-    # A manager who had the right only through this team may have lost the space now: then it is gone for them.
-    if rights.role_in(db, account, space_id) is None:
-        return {"id": space_id, "gone": True}
     return _view(db, account, space)

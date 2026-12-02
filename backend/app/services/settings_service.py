@@ -58,10 +58,6 @@ DEFAULTS: dict[str, Any] = {
     "mcp_programs": None,
     "mcp_max_level": None,
     "mcp_blocked_tools": None,
-    #: Whether the lead of a team changes its members: off unless the operator turns it on, also in installations from
-    #: before. Taking somebody into a team gives them the team's rights in
-    #: every space.
-    "team_leads_edit": False,
     #: Ask GitHub once a day whether a newer nexcanvas is out (services/updates). Only the question goes out, so on.
     "update_check": True,
     #: Invitation mail: without a host nothing is sent, the link to copy is enough.

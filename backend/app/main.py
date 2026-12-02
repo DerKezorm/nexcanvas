@@ -44,7 +44,6 @@ from .routers import (
 )
 from .routers import avatars as avatars_router
 from .routers import backups as backups_router
-from .routers import directory as directory_router
 from .routers import logs as logs_router
 from .routers import mcp as mcp_router
 from .routers import settings as settings_router
@@ -84,7 +83,7 @@ LOCALES_OPERATION_IDS = {
 
 ROUTERS = [
     health, about, logs_router, auth, accounts, resets, passkeys, totp_router, oidc, members,
-    settings_router, server_signin, server_mail, backups_router, avatars_router, spaces, directory_router, boards,
+    settings_router, server_signin, server_mail, backups_router, avatars_router, spaces, boards,
     media, shares, shapes, templates, apitokens, connections, mcp_router, v1_router,
 ]
 

@@ -81,7 +81,17 @@
   },
   "members": {
     "button_one": "Ein Mitglied",
-    "button_other": "{{count}} Mitglieder"
+    "button_other": "{{count}} Mitglieder",
+    "title": "Rechte in „{{space}}“",
+    "resetOnly": "Der Bereich ist nicht mit dir geteilt. Als Betreiber änderst du hier die Rechte anderer, dir selbst gibst du keines. Alle im Bereich erfahren jede Änderung unter „Neu für dich“.",
+    "roleOf": "Recht von {{name}}",
+    "remove": "{{name}} entfernen",
+    "removeShort": "Entfernen",
+    "none": "Noch keine Mitglieder.",
+    "name": "Benutzername",
+    "role": "Recht",
+    "add": "Hinzufügen",
+    "blocked": "gesperrt"
   },
   "sidebar": {
     "label": "Boards und Bereiche",
@@ -480,9 +490,6 @@
     "snapHint": "Alt beim Ziehen bewirkt das Gegenteil.",
     "spacesBin": "Bereiche im Papierkorb",
     "spacesBinHint": "Ihre Boards kommen mit zurück. Nach 30 Tagen sind sie endgültig weg.",
-    "tabs": {
-      "teams": "Teams"
-    },
     "start": {
       "title": "Startseite",
       "text": "Was nach der Anmeldung zuerst erscheint."
@@ -503,11 +510,7 @@
     "areas": {
       "spaces": {
         "title": "Bereiche",
-        "text": "Deine Bereiche mit ihren Mitgliedern, Teams und Formpaketen, und was im Papierkorb liegt."
-      },
-      "teams": {
-        "title": "Teams",
-        "text": "Gruppen von Konten, die zusammen Rechte in Bereichen bekommen."
+        "text": "Deine Bereiche mit ihren Mitgliedern und Formpaketen, und was im Papierkorb liegt."
       },
       "shapes": {
         "title": "Formen",
@@ -542,7 +545,8 @@
       "members_one": "eine Person mit Zugriff, verwaltet von {{managers}}",
       "members_other": "{{count}} Personen mit Zugriff, verwaltet von {{managers}}",
       "membersNoManager_one": "eine Person mit Zugriff, niemand verwaltet den Bereich",
-      "membersNoManager_other": "{{count}} Personen mit Zugriff, niemand verwaltet den Bereich"
+      "membersNoManager_other": "{{count}} Personen mit Zugriff, niemand verwaltet den Bereich",
+      "rights": "Rechte"
     },
     "publicAllowedHint": "Verwalter eines Bereichs dürfen dann ein Board als Leseseite veröffentlichen. Abgeschaltet antwortet jeder Link, als hätte es ihn nie gegeben.",
     "files": "Dateien",
@@ -632,14 +636,10 @@
     "packages_not_json": "Das ist keine Paketdatei (JSON).",
     "template_not_json": "Das ist keine Vorlagendatei von nexcanvas.",
     "too_many_templates": "Hier liegen schon 100 Vorlagen.",
-    "lead_not_member": "Die Leitung muss selbst im Team sein.",
-    "unknown_account": "Nicht jede gewählte Person gibt es.",
-    "team_not_local": "Die Mitglieder dieses Teams werden woanders gepflegt.",
     "account_blocked": "Dieses Konto ist gesperrt. Wende dich an den Betreiber.",
     "password_unchanged": "Das neue Passwort ist dasselbe wie das bisherige. Nimm ein anderes.",
     "too_many_pixels": "Das Bild hat mehr Pixel, als nexcanvas annimmt (höchstens {{max_million}} Millionen).",
     "invalid_characters": "Der Text enthält Steuerzeichen, die man nicht sieht. Tipp ihn neu ein, statt ihn einzufügen.",
-    "team_leads_off": "Der Betreiber hat Teamleitungen nicht erlaubt, ihre Teams zu ändern.",
     "invalid_account_name": "Ein Anmeldename hat 2 bis 64 Zeichen: Buchstaben ohne Umlaute, Ziffern, Punkt, Bindestrich oder Unterstrich, keine Leerzeichen.",
     "invite_expired": "Diese Einladung ist abgelaufen. Frag nach einer neuen.",
     "cannot_block_self": "Dich selbst kannst du nicht sperren.",
@@ -760,7 +760,7 @@
     "trashText": "Mit allen Boards. Verwalter können ihn 30 Tage lang zurückholen.",
     "leave": "Bereich verlassen",
     "leaveTitle": "„{{name}}“ verlassen?",
-    "leaveText": "Du siehst den Bereich und seine Boards danach nicht mehr. Wer ihn verwaltet, kann ihn dir wieder teilen. Ein Recht über ein Team bleibt."
+    "leaveText": "Du siehst den Bereich und seine Boards danach nicht mehr. Wer ihn verwaltet, kann ihn dir wieder teilen."
   },
   "versions": {
     "lead": "nexcanvas hält alle halbe Stunde einen Stand fest, während am Board gearbeitet wird. Einen zurückholen ist eine Änderung wie jede andere: alle sehen sie sofort.",
@@ -994,34 +994,6 @@
     "intoNone": "Keinen, nur zu nexcanvas",
     "intoRole": "mit Recht",
     "intoSpace": "in „{{space}}“ ({{role}})"
-  },
-  "teams": {
-    "text": "Wer zusammenarbeitet. Getrennt von den Bereichen: Ein Bereich regelt, wer was sieht. Gibt ein Bereich einem Team ein Recht, hat es jedes Mitglied.",
-    "none": "Noch keine Teams.",
-    "noLead": "Ohne Leitung",
-    "lead": "Leitung: {{name}}",
-    "size_one": "{{count}} Person",
-    "size_other": "{{count}} Personen",
-    "fromAdmin": "aus nexsuite",
-    "edit": "Bearbeiten",
-    "new": "Neues Team",
-    "name": "Name",
-    "color": "Farbe",
-    "namePlaceholder": "Zum Beispiel Gestaltung",
-    "members": "Mitglieder",
-    "leadMark": "Leitung",
-    "leadHint": "Als Leitung änderst du die Mitglieder. Name und Farbe ändert der Betreiber.",
-    "leadsSwitch": "Teamleitungen ändern ihre Teams",
-    "leadsSwitchHint": "Die Leitung eines Teams nimmt Personen auf und heraus. Damit gibt sie ihnen die Rechte des Teams in allen Bereichen. Aus: Nur der Betreiber ändert die Teams.",
-    "delete": "Team löschen",
-    "deleteSure": "Wirklich löschen",
-    "create": "Team anlegen",
-    "invite": "Personen einladen",
-    "nobodyElse": "Ins Team kommen nur Personen mit Konto, und bisher gibt es nur dich. Lade zuerst jemanden ein.",
-    "rightsTitle": "Teams in {{space}}",
-    "rightsText": "Ein Team mit einem Recht gibt es allen seinen Mitgliedern. Wer selbst ein höheres Recht hat, behält es.",
-    "rightFor": "Recht von {{team}}",
-    "noRight": "Kein Recht"
   },
   "colorNames": {
     "pink": "Rosa",

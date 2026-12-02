@@ -1,0 +1,145 @@
+{
+  "fassung": "0.11.0",
+  "grundlage": "bestand-0.10.0.sql.gz, gestartet mit 0.11.0 (d663ff2), dann Teams über die Wege von 0.11.0",
+  "teams": {
+    "Netz": {
+      "id": 1,
+      "leute": [
+        "ben",
+        "cara",
+        "gesperrt"
+      ],
+      "leitung": "ben",
+      "rechte": {
+        "3": "edit",
+        "4": "manage"
+      }
+    },
+    "Druck": {
+      "id": 2,
+      "leute": [
+        "dora",
+        "cara",
+        "emil.sso"
+      ],
+      "rechte": {
+        "1": "manage",
+        "2": "read",
+        "5": "edit"
+      }
+    },
+    "Leer": {
+      "id": 3,
+      "leute": [],
+      "rechte": {
+        "2": "edit"
+      }
+    }
+  },
+  "raeume": {
+    "nur_team": 4,
+    "archiv": 5
+  },
+  "zugang": {
+    "anna": {
+      "1": "manage",
+      "2": null,
+      "3": "manage",
+      "4": null,
+      "5": "manage"
+    },
+    "ben": {
+      "1": "edit",
+      "2": "manage",
+      "3": "edit",
+      "4": "manage",
+      "5": null
+    },
+    "cara": {
+      "1": "manage",
+      "2": "read",
+      "3": "edit",
+      "4": "manage",
+      "5": "edit"
+    },
+    "dora": {
+      "1": "manage",
+      "2": "read",
+      "3": null,
+      "4": null,
+      "5": "edit"
+    },
+    "fritz": {
+      "1": null,
+      "2": null,
+      "3": null,
+      "4": null,
+      "5": null
+    },
+    "emil.sso": {
+      "1": "manage",
+      "2": "read",
+      "3": null,
+      "4": null,
+      "5": "edit"
+    },
+    "gesperrt": {
+      "1": null,
+      "2": null,
+      "3": "edit",
+      "4": "manage",
+      "5": null
+    }
+  },
+  "mit_betreiber": {
+    "anna": {
+      "1": "manage",
+      "2": "manage",
+      "3": "manage",
+      "4": "manage",
+      "5": null
+    },
+    "ben": {
+      "1": "edit",
+      "2": "manage",
+      "3": "edit",
+      "4": "manage",
+      "5": null
+    },
+    "cara": {
+      "1": "manage",
+      "2": "read",
+      "3": "edit",
+      "4": "manage",
+      "5": null
+    },
+    "dora": {
+      "1": "manage",
+      "2": "read",
+      "3": null,
+      "4": null,
+      "5": null
+    },
+    "fritz": {
+      "1": null,
+      "2": null,
+      "3": null,
+      "4": null,
+      "5": null
+    },
+    "emil.sso": {
+      "1": "manage",
+      "2": "read",
+      "3": null,
+      "4": null,
+      "5": null
+    },
+    "gesperrt": {
+      "1": null,
+      "2": null,
+      "3": "edit",
+      "4": "manage",
+      "5": null
+    }
+  }
+}

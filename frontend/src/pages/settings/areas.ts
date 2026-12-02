@@ -1,15 +1,16 @@
 /**
  * The areas of the settings, each with its own address (`/settings/<slug>`, plan "Einstellungen"): "Mein Konto" for
- * every account (Profile, Security, Appearance, then nexcanvas' own Spaces, Teams and Shapes, Connections), "Server" for
+ * every account (Profile, Security, Appearance, then nexcanvas' own Spaces and Shapes, Connections), "Server" for
  * the operator only (General, Connections, Sign-in, Mail, Storage and backups, nexcanvas' own Shapes for everybody,
  * Accounts, Log), and "Über nexcanvas" (`/settings/about`) for everyone, set apart at the end. Titles and lines of the
  * shared areas come from the ui kit (`areaText`); nexcanvas' own keep theirs (`settings.areas.<slug>`). There is no area
  * "Benachrichtigungen": nexcanvas sends nothing one could choose a way for (its notices stand in the app).
  *
  * The addresses of 0.10.0 lead to their area: `/account?tab=…`, `/settings?tab=…&sub=…`, `/about`
- * (`formerAddress`), with what else they carried (`?packages=` of a space, `?linked=` of a provider).
+ * (`formerAddress`), with what else they carried (`?packages=` of a space, `?linked=` of a provider). The area "Teams" of
+ * 0.11.0 went with the teams in 0.12.0; its addresses lead to Spaces.
  */
-import { Box, Shapes, UsersRound } from 'lucide-react'
+import { Box, Shapes } from 'lucide-react'
 
 import type { Me } from '../../api/client'
 import type { IconLike } from '../../vendor/nexui'
@@ -21,7 +22,6 @@ export type AreaSlug =
   | 'security'
   | 'appearance'
   | 'spaces'
-  | 'teams'
   | 'shapes'
   | 'connections'
   | 'general'
@@ -44,7 +44,6 @@ export const AREAS: Area[] = [
   { slug: 'security', group: 'account', icon: 'ShieldCheck' },
   { slug: 'appearance', group: 'account', icon: 'Palette' },
   { slug: 'spaces', group: 'account', icon: Box, own: true },
-  { slug: 'teams', group: 'account', icon: UsersRound, own: true },
   { slug: 'shapes', group: 'account', icon: Shapes, own: true },
   { slug: 'connections', group: 'account', icon: 'Plug' },
   { slug: 'general', group: 'server', icon: 'SlidersHorizontal' },
@@ -76,7 +75,7 @@ export function areaPath(slug: AreaSlug): string {
 }
 
 /** The tabs of `/settings` in 0.10.0 (`?tab=`), and the parts of its tab "Server" (`&sub=`). */
-const FORMER_TABS: Record<string, AreaSlug> = { general: 'appearance', looks: 'appearance', spaces: 'spaces', teams: 'teams', server: 'general' }
+const FORMER_TABS: Record<string, AreaSlug> = { general: 'appearance', looks: 'appearance', spaces: 'spaces', teams: 'spaces', server: 'general' }
 const FORMER_PARTS: Record<string, AreaSlug> = {
   accounts: 'accounts',
   signin: 'sign-in',
@@ -134,5 +133,7 @@ export function resolveArea(asked: string | undefined, role: Role | undefined, s
     return { area: 'profile' }
   }
   if (asked === ABOUT_AREA.slug || allowed.some((area) => area.slug === asked)) return { area: asked as AreaSlug }
+  // The area "Teams" of 0.11.0: teams went in 0.12.0, their rights are shares in the spaces.
+  if (asked === 'teams') return { redirect: areaPath('spaces') }
   return { redirect: '/settings' }
 }

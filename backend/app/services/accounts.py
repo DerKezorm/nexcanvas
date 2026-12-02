@@ -238,7 +238,7 @@ def grant(db: Session, account: Account, space_id: int, role: str) -> None:
 
 def redeem(db: Session, invite: Invite, account: Account, *, consumed: bool = False, commit: bool = True) -> None:
     """The invitation is used: it goes first (``consume``), then its right goes to the account. Into a space without
-    members and teams (the operator's) the one who invited comes along as manager: with a first member the
+    members (the operator's) the one who invited comes along as manager: with a first member the
     space would otherwise stop being theirs at the very moment they share it. ``commit`` False leaves the
     transaction open (a new account through a provider is committed together with its link)."""
     if not consumed and not consume(db, invite):

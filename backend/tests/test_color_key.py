@@ -26,14 +26,11 @@ def _rename(client: TestClient, account_id: int, name: str) -> None:
 
 def test_the_colour_key_stays_the_first_username_through_every_new_one(client: TestClient, operator: Account,
                                                                          space: int) -> None:
-    make_account("kim")
+    kim_id = make_account("kim").id
     join(client, space, "kim", "write")
-    kim_id = next(p["id"] for p in client.get("/api/directory").json()["people"] if p["name"] == "kim")
     assert next(m for m in _members(client, space) if m["id"] == kim_id)["color_key"] == "kim"
     _rename(client, kim_id, "kimberly")
     _rename(client, kim_id, "kiki")
-    person = next(p for p in client.get("/api/directory").json()["people"] if p["id"] == kim_id)
-    assert (person["name"], person["color_key"]) == ("kiki", "kim")
     member = next(m for m in _members(client, space) if m["id"] == kim_id)
     assert (member["name"], member["color_key"]) == ("kiki", "kim")
     with new_client() as kim:
@@ -50,11 +47,11 @@ def test_an_account_never_renamed_keeps_its_username_as_colour_key(client: TestC
 
 def test_a_deleted_account_is_no_member_and_no_colleague_while_it_may_come_back(client: TestClient,
                                                                                  operator: Account, space: int) -> None:
-    make_account("lou")
+    lou_id = make_account("lou").id
     join(client, space, "lou", "read")
-    lou_id = next(p["id"] for p in client.get("/api/directory").json()["people"] if p["name"] == "lou")
     assert client.request("DELETE", f"/api/accounts/{lou_id}", json={"current_password": PASSWORD}).status_code == 204
-    assert lou_id not in [p["id"] for p in client.get("/api/directory").json()["people"]]
+    # No colleague to pick in the dialog "Share" either (the directory of before went with the teams in 0.12.0).
+    assert lou_id not in [p["id"] for p in client.get("/api/sharing/people").json()["people"]]
     assert lou_id not in [m["id"] for m in _members(client, space)]
     assert "lou" not in [m["name"] for m in client.get(f"/api/spaces/{space}/members").json()["members"]]
     # Brought back, it is there again with its right.

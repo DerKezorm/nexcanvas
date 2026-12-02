@@ -38,7 +38,6 @@ beforeEach(async () => {
       if (path === '/api/auth/methods') return json({ password: true, providers: [] })
       if (path === '/api/oidc/admin/providers') return json([])
       if (path === '/api/accounts' || path === '/api/invites') return init?.method === 'POST' ? json({ link: 'https://boards.example.com/invite/x', sent: true, email: 'zoe@example.com' }, 201) : json([])
-      if (path === '/api/directory') return json({ people: [], teams: [] })
       if (path === '/api/spaces/4/members') return json({ space: 'Ideen', members: [], invites: [], asked: [], role: 'manage' })
       if (path === '/api/spaces/4/invites') return json({ id: 1, link: 'https://boards.example.com/invite/y', sent: true, email: 'zoe@example.com' }, 201)
       return new Response('{}', { status: 404 })

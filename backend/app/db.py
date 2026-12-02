@@ -107,10 +107,12 @@ def init_db() -> None:
             connection.execute(text("DELETE FROM settings WHERE key = :key"), {"key": OWED})
     # The rights by the names of the shared module teilen (0.11.0): ``write`` is ``edit``.
     rename_rights(engine, backup=True)
+    # No teams since 0.12.0: whoever had a right through a team has it as a share of its own.
+    move_team_rights(engine, backup=True)
 
 
-#: Where a right in a space is kept, as (table, column): the people's rights, the teams' rights, the invitations into a
-#: space, the notices under "New" that name a right.
+#: Where a right in a space is kept, as (table, column): the people's rights, the teams' rights (unread since 0.12.0,
+#: kept for the way back to 0.11.0), the invitations into a space, the notices under "New" that name a right.
 RIGHT_COLUMNS = (("memberships", "role"), ("team_grants", "role"), ("invites", "space_role"), ("space_notices", "role"))
 
 
@@ -146,6 +148,76 @@ def rename_rights(target: Any, *, backup: bool = False) -> int:
     if changed:
         logger.info("Rights renamed write to edit rows=%s", changed)
     return changed
+
+
+def move_team_rights(target: Any, *, backup: bool = False) -> int:
+    """No teams since 0.12.0, as in every nex app: the right a person had through a team in a space becomes a share of
+    its own (``memberships``), the higher of both as until 0.11.0. Nobody loses access, a manager through a team
+    manages on as a person, and the dialog "Share" lists everybody who has access. Returns how many people got a share
+    or a higher one.
+
+    The tables of the teams stay as they are, never read again (the way back to 0.11.0, which still knows them: there
+    everybody keeps the team rights and has the moved shares besides, the higher counts). What was moved is written
+    to ``moved_team_rights`` (the team's right and the own right before), so a later start moves nothing twice: a
+    share the managers took back since stays taken back. A team right that 0.11.0 gave anew in between (started on
+    the data again) is moved at the next start. Accounts that are blocked or deleted (30 days to come back) and spaces
+    in the bin keep their rights as well, for their way back.
+
+    With ``backup`` (the start) a backup comes first when there is something to move and this start made none yet:
+    the way back to the database exactly as 0.11.0 left it."""
+    from .models import SPACE_ROLES, Membership, MovedTeamRight, utcnow
+
+    def rank(role: str | None) -> int:
+        role = "edit" if role == "write" else role
+        return SPACE_ROLES.index(role) if role in SPACE_ROLES else -1
+
+    with target.connect() as connection:
+        known = set(inspect(connection).get_table_names())
+        if not {"team_grants", "team_members", "moved_team_rights"} <= known:
+            return 0
+        wanted: dict[tuple[int, int], str] = {}
+        for space_id, account_id, role in connection.execute(text(
+            "SELECT g.space_id, m.account_id, g.role FROM team_grants g "
+            "JOIN team_members m ON m.team_id = g.team_id "
+            "JOIN spaces s ON s.id = g.space_id JOIN accounts a ON a.id = m.account_id"
+        )):
+            if rank(role) < 0:
+                continue
+            key = (int(space_id), int(account_id))
+            if rank(role) > rank(wanted.get(key)):
+                wanted[key] = SPACE_ROLES[rank(role)]
+        moved = {(int(space_id), int(account_id)): role for space_id, account_id, role in connection.execute(text(
+            "SELECT space_id, account_id, role FROM moved_team_rights"))}
+    todo = {key: role for key, role in wanted.items() if rank(role) > rank(moved.get(key))}
+    if not todo:
+        return 0
+    if backup:
+        from .services import backups
+
+        if not backups.made_before_update:
+            backups.create(kind=backups.UPDATE, note="before moving the rights of teams to people")
+            backups.made_before_update = True
+    given = 0
+    with Session(target) as db:
+        for (space_id, account_id), role in sorted(todo.items()):
+            membership = db.get(Membership, (space_id, account_id))
+            before = membership.role if membership is not None else None
+            if membership is None:
+                db.add(Membership(space_id=space_id, account_id=account_id, role=role))
+                given += 1
+            elif rank(role) > rank(membership.role):
+                membership.role = role
+                given += 1
+            record = db.get(MovedTeamRight, (space_id, account_id))
+            if record is None:
+                db.add(MovedTeamRight(space_id=space_id, account_id=account_id, role=role, before=before))
+            else:
+                # Moved before at a lower right: the right before the first move stays the one written.
+                record.role = role
+                record.moved_at = utcnow()
+        db.commit()
+    logger.info("Team rights moved to people pairs=%s given=%s", len(todo), given)
+    return given
 
 
 #: The setting that names the columns (``table.column``) whose one-time migrations have not run yet: written in one
