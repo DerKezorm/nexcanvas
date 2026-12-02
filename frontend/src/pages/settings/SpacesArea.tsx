@@ -4,7 +4,7 @@
  * As 0.10.0 had them under Settings › Spaces and Teams, My account › Shapes and Server › Shapes; the packages of a space
  * open from `?packages=<id>` as before.
  */
-import { Box, RotateCcw, Shapes, Users, UsersRound } from 'lucide-react'
+import { Box, LogOut, RotateCcw, Shapes, Share2, UsersRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -14,12 +14,12 @@ import { useBoards, type Space } from '../../board/store'
 import { Avatar } from '../../components/Avatar'
 import { Dialog } from '../../components/Dialog'
 import { LibraryChoice } from '../../components/LibraryChoice'
-import { MembersDialog } from '../../components/MembersDialog'
 import { PackageList } from '../../components/ShapePackages'
+import { SpaceShareDialog } from '../../components/SpaceShareDialog'
 import { TeamBadge, TeamRightsDialog, TeamsCard } from '../../components/Teams'
 import { useAuth } from '../../state/auth'
-import { Button, Card, Row, Rows } from '../../vendor/nexui'
-import { useAction } from './actions'
+import { Button, Card, ConfirmDialog, Row, Rows } from '../../vendor/nexui'
+import { troubleText, useAction } from './actions'
 import { Outcome } from './Outcome'
 
 type Binned = { id: number; name: string; color: string; deleted_at: string }
@@ -27,7 +27,10 @@ type Binned = { id: number; name: string; color: string; deleted_at: string }
 export function SpacesArea() {
   const { t } = useTranslation()
   const boards = useBoards()
-  const [members, setMembers] = useState<Space | null>(null)
+  const [sharing, setSharing] = useState<Space | null>(null)
+  const [leaving, setLeaving] = useState<Space | null>(null)
+  const leave = useAction()
+  const { me } = useAuth()
   const [teamsOf, setTeamsOf] = useState<Space | null>(null)
   const [params, setParams] = useSearchParams()
   const asked = Number(params.get('packages')) || null
@@ -64,9 +67,15 @@ export function SpacesArea() {
                       {t('packages.title')}
                     </Button>
                   )}
-                  <Button size="sm" kind="secondary" icon={Users} onClick={() => setMembers(s)} testId={`space-members-${s.id}`}>
-                    {t('share.manage')}
-                  </Button>
+                  {s.role === 'manage' ? (
+                    <Button size="sm" kind="secondary" icon={Share2} onClick={() => setSharing(s)} testId={`space-share-${s.id}`}>
+                      {t('share.button')}
+                    </Button>
+                  ) : (
+                    <Button size="sm" kind="secondary" icon={LogOut} onClick={() => setLeaving(s)} testId={`space-leave-${s.id}`}>
+                      {t('space.leave')}
+                    </Button>
+                  )}
                   <Button size="sm" kind="secondary" icon={UsersRound} onClick={() => setTeamsOf(s)} testId={`space-teams-${s.id}`}>
                     {t('settings.tabs.teams')}
                   </Button>
@@ -109,7 +118,29 @@ export function SpacesArea() {
           <Outcome problem={action.problem} />
         </Card>
       )}
-      {members && <MembersDialog space={members} onClose={() => setMembers(null)} />}
+      {sharing && <SpaceShareDialog spaceId={sharing.id} name={sharing.name} onClose={() => setSharing(null)} />}
+      {leaving && (
+        <ConfirmDialog
+          title={t('space.leaveTitle', { name: leaving.name })}
+          text={t('space.leaveText')}
+          confirm={{ label: t('space.leave'), kind: 'danger', icon: 'LogOut' }}
+          cancel={t('common.cancel')}
+          closeLabel={t('common.close')}
+          busy={leave.busy}
+          error={troubleText(leave.problem) || undefined}
+          onCancel={() => {
+            setLeaving(null)
+            leave.clear()
+          }}
+          onConfirm={() =>
+            void leave.run(async () => {
+              await api(`/api/sharing/space/${leaving.id}/people/${me?.id ?? 0}`, { method: 'DELETE' })
+              setLeaving(null)
+              await boards.refresh()
+            })
+          }
+        />
+      )}
       {teamsOf && <TeamRightsDialog space={teamsOf} onClose={() => setTeamsOf(null)} />}
       {packagesOf && (
         <Dialog title={t('packages.spaceTitle', { space: packagesOf.name })} onClose={() => setParams({}, { replace: true })} wide>

@@ -81,36 +81,7 @@
   },
   "members": {
     "button_one": "Ein Mitglied",
-    "button_other": "{{count}} Mitglieder",
-    "title": "Zugriff auf {{space}}",
-    "resetOnly": "Du liest diesen Bereich nicht. Als Betreiber kannst du Rechte ändern, dir selbst aber keines geben.",
-    "you": "(du)",
-    "roleOf": "Recht von {{name}}",
-    "leave": "Verlassen",
-    "remove": "{{name}} entfernen",
-    "removeShort": "Entfernen",
-    "none": "Noch keine Mitglieder.",
-    "addName": "Name eines Kontos",
-    "role": "Recht",
-    "add": "Hinzufügen",
-    "inviteLink": {
-      "title": "Einladungslink",
-      "text": "Ein Link zum Weitergeben. Wer ihm folgt, legt ein Konto an oder tritt mit seinem vorhandenen bei."
-    },
-    "lastManagerRole": "Du bist die einzige Person, die diesen Bereich verwalten darf. Gibst du das ab, kann ihn danach nur noch der Betreiber verwalten, und du kannst niemanden mehr einladen.",
-    "lastManagerLeave": "Du bist die einzige Person, die diesen Bereich verwalten darf. Gehst du, kann ihn danach nur noch der Betreiber verwalten.",
-    "changeAnyway": "Trotzdem abgeben",
-    "leaveAnyway": "Trotzdem gehen",
-    "inviteName": "Einladen",
-    "invitedName": "Gibt es ein Konto „{{name}}“, findet es die Einladung unter „Neu für dich“ in der Seitenleiste und im Kontomenü und nimmt sie an oder lehnt sie ab.",
-    "readOnly": "Rechte ändern dürfen die Verwalter dieses Bereichs.",
-    "count_one": "Eine Person hat Zugriff, durch eigenes Recht oder ein Team.",
-    "count_other": "{{count}} Personen haben Zugriff, durch eigene Rechte oder Teams.",
-    "teams": "Teams mit Recht in diesem Bereich",
-    "teamPeople_one": "eine Person",
-    "teamPeople_other": "{{count}} Personen",
-    "teamsRule": "Hat jemand ein eigenes Recht und eines über ein Team, gilt das höhere.",
-    "asked": "Eingeladen, noch nicht angenommen"
+    "button_other": "{{count}} Mitglieder"
   },
   "sidebar": {
     "label": "Boards und Bereiche",
@@ -479,7 +450,7 @@
     "title": "„{{title}}“ teilen",
     "who": "Wer es öffnen kann",
     "whoHint": "Alle im Bereich {{space}}, mit ihrer Rolle dort.",
-    "manage": "Zugriff verwalten",
+    "manage": "Bereich teilen",
     "public": "Öffentliche Leseseite",
     "publicHint": "Wer den Link hat, kann schauen, ändern kann niemand. Nur wenn der Betreiber öffentliche Seiten erlaubt.",
     "publicOn": "Öffentliche Seite ist an",
@@ -570,7 +541,6 @@
       "yours": "ohne Personen mit Zugriff, gehört dir",
       "members_one": "eine Person mit Zugriff, verwaltet von {{managers}}",
       "members_other": "{{count}} Personen mit Zugriff, verwaltet von {{managers}}",
-      "rights": "Rechte",
       "membersNoManager_one": "eine Person mit Zugriff, niemand verwaltet den Bereich",
       "membersNoManager_other": "{{count}} Personen mit Zugriff, niemand verwaltet den Bereich"
     },
@@ -772,7 +742,7 @@
   },
   "roles": {
     "read": "Lesen",
-    "write": "Schreiben",
+    "edit": "Bearbeiten",
     "manage": "Verwalten",
     "operator": "Betreiber",
     "member": "Mitglied"
@@ -781,13 +751,16 @@
     "name": "Name",
     "placeholder": "Familie, Homelab, Urlaub …",
     "color": "Farbe",
-    "hint": "Du verwaltest den Bereich und lädst andere dazu ein.",
+    "hint": "Du verwaltest den Bereich und teilst ihn mit anderen.",
     "create": "Bereich anlegen",
     "edit": "Name und Farbe",
     "options": "Optionen des Bereichs",
     "trash": "Bereich in den Papierkorb",
     "trashTitle": "„{{name}}“ in den Papierkorb?",
-    "trashText": "Mit allen Boards. Verwalter können ihn 30 Tage lang zurückholen."
+    "trashText": "Mit allen Boards. Verwalter können ihn 30 Tage lang zurückholen.",
+    "leave": "Bereich verlassen",
+    "leaveTitle": "„{{name}}“ verlassen?",
+    "leaveText": "Du siehst den Bereich und seine Boards danach nicht mehr. Wer ihn verwaltet, kann ihn dir wieder teilen. Ein Recht über ein Team bleibt."
   },
   "versions": {
     "lead": "nexcanvas hält alle halbe Stunde einen Stand fest, während am Board gearbeitet wird. Einen zurückholen ist eine Änderung wie jede andere: alle sehen sie sofort.",
@@ -852,6 +825,7 @@
     "project": "Projektseite"
   },
   "notices": {
+    "shared": "{{actor}} hat „{{space}}“ mit dir geteilt ({{role}})",
     "invite": "{{actor}} lädt dich in „{{space}}“ ein ({{role}})",
     "operator_added": "Der Betreiber {{actor}} hat {{subject}} in „{{space}}“ aufgenommen ({{role}})",
     "operator_role": "Der Betreiber {{actor}} hat das Recht von {{subject}} in „{{space}}“ geändert ({{role}})",
@@ -859,6 +833,7 @@
     "accept": "Annehmen",
     "decline": "Ablehnen",
     "seen": "Gesehen",
+    "leave": "Verlassen",
     "menu_one": "Eine Nachricht für dich",
     "menu_other": "{{count}} Nachrichten für dich",
     "section_one": "Neu für dich",
@@ -1014,18 +989,7 @@
     "lowCodes": "Nur noch wenige Wiederherstellungscodes. Erzeuge neue, solange du dich noch anmelden kannst."
   },
   "invite": {
-    "valid": "Gültig für",
-    "days_one": "{{count}} Tag",
-    "days_other": "{{count}} Tage",
     "email": "Mailadresse (freiwillig)",
-    "noMail": "Ohne Mailserver verschickt nexcanvas nichts: Kopiere den Link und gib ihn selbst weiter.",
-    "send": "Link per Mail schicken",
-    "create": "Einladungslink erstellen",
-    "copy": "Kopieren",
-    "sent": "An {{email}} geschickt.",
-    "once": "Der Link gilt einmal. Er wird nur jetzt gezeigt.",
-    "until": "bis {{when}}",
-    "withdraw": "Zurückziehen",
     "into": "Gleich in Bereich",
     "intoNone": "Keinen, nur zu nexcanvas",
     "intoRole": "mit Recht",

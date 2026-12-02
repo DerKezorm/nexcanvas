@@ -80,8 +80,10 @@ your own: save a board as a template, with its content or only the skeleton.*
   archive, and a canvas from Obsidian or nexlore comes in, into an open board or as a new one. What only nexcanvas
   knows (shapes, drawings, turned things, the background) travels along unseen and comes back whole, so a board
   moves from one nexcanvas to another as a file.
-- **Spaces and rights.** Boards live in spaces; each member of a space reads, writes or manages there, on their own or
-  through a team. Team leads change their teams only if the operator allows it. A space somebody may not read answers
+- **Spaces and rights.** Boards live in spaces; each member of a space reads, edits or manages there, on their own or
+  through a team. A space is shared as in every nex app: every account of the server with its picture, tap to share,
+  no invitation to accept; whoever got it leaves again with one click. Teams get their rights in a dialog of their own.
+  Team leads change their teams only if the operator allows it. A space somebody may not read answers
   like one that does not exist. A board can get a public page, read only, with an end date and a password if you
   like; no page of nexcanvas asks to be listed by search engines.
 - **Versions and the trash.** A state of each board is kept every half hour while people work on it; bring one back

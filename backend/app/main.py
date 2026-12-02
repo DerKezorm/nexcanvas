@@ -48,10 +48,22 @@ from .routers import directory as directory_router
 from .routers import logs as logs_router
 from .routers import mcp as mcp_router
 from .routers import settings as settings_router
+from .routers import sharing as sharing_router
 from .routers import totp as totp_router
 from .routers import v1 as v1_router
 from .security import HashingBusy, purge_sessions
-from .services import backups, cleanup, locales, logs, oidc_store, post_store, settings_service, totp, updates
+from .services import (
+    backups,
+    cleanup,
+    locales,
+    logs,
+    oidc_store,
+    post_store,
+    settings_service,
+    teilen_store,
+    totp,
+    updates,
+)
 from .services import boards as boards_service
 from .services.konten_store import KontenStore
 from .vendor import nexkonten, nexoidc, nexwasneu
@@ -271,6 +283,10 @@ app.include_router(nexsprachen_api.router(
 nexwasneu.configure(nexwasneu.AppConfig(app_name="nexcanvas", version=lambda: __version__,
                                         folder=Path(__file__).parent / "whatsnew", languages=("de", "en")))
 app.include_router(wasneu_api.router(viewer=whats_new_viewer))
+
+# The shared module teilen (0.1.1, nexcanvas 0.11.0): the dialog "Share" of a space under ``/api/sharing``.
+teilen_store.configure()
+app.include_router(sharing_router.router())
 
 # The shared sign-in module learns who it runs in before the first request (vendor/nexoidc).
 oidc_store.configure()

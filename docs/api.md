@@ -46,8 +46,9 @@ read) and the nexcanvas `version`.
 
 ### `GET /api/v1/spaces`
 
-The spaces the token may read: `id`, `name`, `color`, `boards` (how many) and `role` (`read`, `write` or `manage`, the
-account's right there).
+The spaces the token may read: `id`, `name`, `color`, `boards` (how many), `role` (`read`, `write` or `manage`, the
+account's right there, as 0.10.0 named it) and, since 0.11.0, `level` (the same right by the names shared by every nex
+app: `read`, `edit` or `manage`).
 
 ### `GET /api/v1/boards`
 
@@ -124,7 +125,7 @@ people's spaces. Content under a hidden frame is left out unless the account may
 
 | Tool | Level | What |
 |---|---|---|
-| `list_spaces` | read | the spaces with your right, how many boards, the templates of each |
+| `list_spaces` | read | the spaces with your right (`read`, `edit` or `manage`), how many boards, the templates of each |
 | `list_boards` | read | boards, changed last first; in one space or with words in the name |
 | `read_board` | read | a board with the things on it: kind, text, colour, place, size, the frame each lies in |
 | `search_boards` | read | words in board names and in the texts on boards |

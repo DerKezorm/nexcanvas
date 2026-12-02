@@ -120,7 +120,10 @@ def spaces(found: Reader) -> list[dict[str, Any]]:
         colours = dict(db.execute(select(Space.id, Space.color).where(Space.id.in_(names))).all())
         return [
             {"id": space_id, "name": name, "color": colours.get(space_id, ""), "boards": int(counts.get(space_id, 0)),
-             "role": rights.role_in(db, found.account, space_id)}
+             # ``role`` as 0.10.0 named it (``write`` for the middle right, programs of before read it); ``level``
+             # by the names of the shared module teilen since 0.11.0 (``edit``).
+             "role": rights.former_role(rights.role_in(db, found.account, space_id)),
+             "level": rights.role_in(db, found.account, space_id)}
             for space_id, name in sorted(names.items(), key=lambda pair: pair[1].casefold())
         ]
 

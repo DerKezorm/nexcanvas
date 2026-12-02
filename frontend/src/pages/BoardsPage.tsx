@@ -1,9 +1,9 @@
-import { Box, Copy, Globe, MoreHorizontal, Palette, Pencil, Plus, Star, Trash2, Users } from 'lucide-react'
+import { Box, Copy, Globe, LogOut, MoreHorizontal, Palette, Pencil, Plus, Share2, Star, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { spacesApi } from '../api/client'
+import { api, spacesApi } from '../api/client'
 import { Problem } from '../components/Field'
 import { NotFound } from '../components/NotFound'
 import { problemText } from '../lib/errors'
@@ -14,10 +14,11 @@ import { TITLE_MAX, type Board } from '../board/types'
 import { useShell } from '../components/AppShell'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
-import { MembersDialog } from '../components/MembersDialog'
 import { NewSpaceDialog } from '../components/NewSpaceDialog'
 import { Popover } from '../components/Popover'
 import { Sidebar } from '../components/Sidebar'
+import { SpaceShareDialog } from '../components/SpaceShareDialog'
+import { useAuth } from '../state/auth'
 import { ConfirmDialog } from '../vendor/nexui'
 import { troubleText, useAction } from './settings/actions'
 import { ago } from '../lib/time'
@@ -37,7 +38,10 @@ export function BoardsPage() {
   const trash = useAction()
   const navigate = useNavigate()
   const [sort, setSort] = useState<Sort>('updated')
-  const [members, setMembers] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const leave = useAction()
+  const { me } = useAuth()
   const [renaming, setRenaming] = useState<Board | null>(null)
   // A link to a space that is not there (any more), or not for this account, says so once the spaces are known,
   // instead of silently showing all boards under the wrong address.
@@ -79,7 +83,7 @@ export function BoardsPage() {
                 {space && <span className="h-3 w-3 rounded-full" style={{ background: space.color }} />}
                 <h1 className="text-2xl font-bold tracking-tight text-mist-100">{space ? space.name : t('boards.all')}</h1>
                 {space && (
-                  <button type="button" onClick={() => setMembers(true)} className="ml-1 flex items-center gap-2 rounded-full border border-ink-700 py-1 pr-3 pl-1 text-xs text-mist-400 hover:bg-ink-850 hover:text-mist-100">
+                  <span className="ml-1 flex items-center gap-2 rounded-full border border-ink-700 py-1 pr-3 pl-1 text-xs text-mist-400" data-testid="space-people">
                     <span className="flex -space-x-1.5">
                       {space.members.slice(0, 4).map((m) => (
                         <Avatar key={m.id} person={m} className="h-6 w-6 text-[11px]" ring />
@@ -87,33 +91,45 @@ export function BoardsPage() {
                     </span>
                     <Users className="h-3.5 w-3.5" />
                     {t('members.button', { count: space.people ?? space.members.length })}
-                  </button>
+                  </span>
                 )}
                 {space?.role === 'manage' && (
+                  <button type="button" onClick={() => setSharing(true)} className="flex items-center gap-1.5 rounded-full border border-ink-700 px-3 py-1 text-xs text-mist-300 hover:bg-ink-850 hover:text-mist-100" data-testid="space-share">
+                    <Share2 className="h-3.5 w-3.5" />
+                    {t('share.button')}
+                  </button>
+                )}
+                {space && (
                   <Popover label={t('space.options')} className="rounded-full p-1.5 text-mist-500 hover:bg-ink-850 hover:text-mist-100" button={<MoreHorizontal className="h-4 w-4" />} align="left">
-                    {(close) => (
-                      <>
+                    {(close) =>
+                      space.role === 'manage' ? (
                         <>
                           <button type="button" role="menuitem" className="nc-menu-item" onClick={() => { close(); setEditing(true) }}>
                             <Palette className="h-4 w-4 text-mist-500" />
                             {t('space.edit')}
                           </button>
                           <div className="my-1 h-px bg-ink-700" />
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="nc-menu-item text-bad-500"
+                            onClick={() => {
+                              close()
+                              setTrashing(true)
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            {t('space.trash')}
+                          </button>
                         </>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="nc-menu-item text-bad-500"
-                          onClick={() => {
-                            close()
-                            setTrashing(true)
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                          {t('space.trash')}
+                      ) : (
+                        // Who only reads or edits leaves here (the dialog "Share" is the managers'; they leave there).
+                        <button type="button" role="menuitem" className="nc-menu-item" onClick={() => { close(); setLeaving(true) }} data-testid="space-leave">
+                          <LogOut className="h-4 w-4 text-mist-500" />
+                          {t('space.leave')}
                         </button>
-                      </>
-                    )}
+                      )
+                    }
                   </Popover>
                 )}
                 <div className="ml-auto flex items-center gap-2">
@@ -130,7 +146,7 @@ export function BoardsPage() {
               <p className="mt-1 text-sm text-mist-600">{t('boards.count', { count: list.length })}</p>
 
               <div className="mt-6 grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]">
-                {(!space || space.role === 'write' || space.role === 'manage') && boards.loaded && (
+                {(!space || space.role === 'edit' || space.role === 'manage') && boards.loaded && (
                   <button
                     type="button"
                     onClick={() => shell.newBoard(space?.id)}
@@ -150,7 +166,30 @@ export function BoardsPage() {
           )}
         </div>
       </main>
-      {members && space && <MembersDialog space={space} onClose={() => setMembers(false)} />}
+      {sharing && space && <SpaceShareDialog spaceId={space.id} name={space.name} onLeave={() => navigate('/')} onClose={() => setSharing(false)} />}
+      {leaving && space && (
+        <ConfirmDialog
+          title={t('space.leaveTitle', { name: space.name })}
+          text={t('space.leaveText')}
+          confirm={{ label: t('space.leave'), kind: 'danger', icon: 'LogOut' }}
+          cancel={t('common.cancel')}
+          closeLabel={t('common.close')}
+          busy={leave.busy}
+          error={troubleText(leave.problem) || undefined}
+          onCancel={() => {
+            setLeaving(false)
+            leave.clear()
+          }}
+          onConfirm={() =>
+            void leave.run(async () => {
+              await api(`/api/sharing/space/${space.id}/people/${me?.id ?? 0}`, { method: 'DELETE' })
+              setLeaving(false)
+              await boards.refresh()
+              navigate('/')
+            })
+          }
+        />
+      )}
       {trashing && space && (
         <ConfirmDialog
           title={t('space.trashTitle', { name: space.name })}

@@ -9,7 +9,7 @@ import { aboutMe, type Notice } from '../lib/notices'
 import { Avatar, letterColors } from './Avatar'
 
 const notice = (change: Partial<Notice>): Notice => ({
-  id: 1, kind: 'operator_added', space: 'Ideen', role: 'write', actor: 'robin', subject: 'kim', created_at: '', ...change,
+  id: 1, kind: 'operator_added', space: 'Ideen', role: 'edit', actor: 'robin', subject: 'kim', created_at: '', ...change,
 })
 
 describe('the colour of a person', () => {

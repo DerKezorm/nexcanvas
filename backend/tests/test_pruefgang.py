@@ -92,7 +92,7 @@ def test_d3_who_is_in_a_space_is_readable_for_its_members_with_the_teams(client:
         seen = browser.get(f"/api/spaces/{space}/members")
         assert seen.status_code == 200, seen.text
         body = seen.json()
-        assert body["role"] == "write" and body["invites"] == [], "invitations stay with the managers"
+        assert body["role"] == "edit" and body["invites"] == [], "invitations stay with the managers"
         assert body["teams"] == [{"id": team["id"], "name": "Werk", "color": team["color"], "role": "read", "people": 2}]
         assert body["count"] == 3, "tester, anna and ben (through the team), each once"
         listed = {row["id"]: row for row in browser.get("/api/spaces").json()}
@@ -112,9 +112,17 @@ def test_f2_one_link_per_address_and_invitations_by_name_can_be_withdrawn(client
     with new_client() as visitor:
         assert visitor.get(f"/api/invite/{first.json()['link'].rsplit('/', 1)[1]}").status_code == 404
     make_account("dora")
-    assert client.put(f"/api/spaces/{space}/members/dora", json={"role": "write"}).status_code == 202
+    # Since 0.11.0 a name shares at once (module teilen); an invitation by name of 0.10.0 still open stays
+    # withdrawable.
+    with SessionLocal() as db:
+        from app.models import Space
+        from app.services import notices
+
+        notices.invite(db, db.get(Space, space), db.query(Account).filter_by(name="dora").one(), "edit",
+                       db.query(Account).filter_by(name="tester").one())
+        db.commit()
     asked = client.get(f"/api/spaces/{space}/members").json()["asked"]
-    assert [(a["name"], a["role"]) for a in asked] == [("dora", "write")]
+    assert [(a["name"], a["role"]) for a in asked] == [("dora", "edit")]
     assert client.delete(f"/api/spaces/{space}/asked/{asked[0]['id']}").status_code == 204
     assert client.get(f"/api/spaces/{space}/members").json()["asked"] == []
     with new_client(Account(id=_id("dora"), name="dora")) as dora:

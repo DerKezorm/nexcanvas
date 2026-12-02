@@ -1,13 +1,14 @@
 /**
- * What waits for the own account, as nexlore's "New" (lib/news.ts): invitations into a space by name, to accept or
- * decline, and what the operator changed in a space one is in, to mark seen. Asked when the app starts, every minute
+ * What waits for the own account, as nexlore's "New" (lib/news.ts): a space shared with one (since 0.11.0, direct, with
+ * "Leave" beside it), invitations into a space by name of before, to accept or decline, and what the operator changed in
+ * a space one is in, to mark seen. Asked when the app starts, every minute
  * and when the tab comes back; the account menu and the sidebar show the same list.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 
 import { api } from '../api/client'
 
-export type Notice = { id: number; kind: 'invite' | 'operator_added' | 'operator_role' | 'operator_removed' | 'operator_unlinked'; space: string; role: string; actor: string; subject: string; actor_id?: number | null; subject_id?: number | null; created_at: string }
+export type Notice = { id: number; kind: 'shared' | 'invite' | 'operator_added' | 'operator_role' | 'operator_removed' | 'operator_unlinked'; space: string; role: string; actor: string; subject: string; actor_id?: number | null; subject_id?: number | null; created_at: string }
 
 let list: Notice[] = []
 const listeners = new Set<() => void>()
@@ -31,6 +32,13 @@ export async function reloadNotices(): Promise<void> {
 /** Accept (an invitation) or decline it; for the other kinds "decline" marks the notice seen. */
 export async function answerNotice(id: number, accept: boolean): Promise<void> {
   await api(`/api/notices/${id}/${accept ? 'accept' : 'decline'}`, { method: 'POST' })
+  list = list.filter((notice) => notice.id !== id)
+  tell()
+}
+
+/** "Leave" beside a space shared with one: the share ends (by the rules of the module teilen) and the notice goes. */
+export async function leaveFromNotice(id: number): Promise<void> {
+  await api(`/api/notices/${id}/leave`, { method: 'POST' })
   list = list.filter((notice) => notice.id !== id)
   tell()
 }

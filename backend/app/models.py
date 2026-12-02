@@ -75,12 +75,18 @@ DELETE_GRACE_DAYS = 30
 SIGN_IN_PASSWORD = "password"
 SIGN_IN_OIDC = "oidc"
 
-#: Rights in a space, each one including the ones before it: reading; writing (boards, the trash); managing
-#: (inviting, giving rights, public pages, renaming or deleting the space).
+#: Rights in a space, each one including the ones before it: reading; editing (boards, the trash); managing
+#: (sharing, giving rights to people and teams, public pages, renaming or deleting the space). The names of the shared
+#: module teilen (since 0.11.0): ``edit`` was ``write`` before; ``db.rename_rights`` turns the rows of before,
+#: ``rights.normal_role`` a ``write`` that still arrives (a program of before, a backup of before). ``WRITE`` stays the
+#: name in the code for the middle right.
 READ = "read"
-WRITE = "write"
+EDIT = "edit"
+WRITE = EDIT
 MANAGE = "manage"
-SPACE_ROLES = (READ, WRITE, MANAGE)
+SPACE_ROLES = (READ, EDIT, MANAGE)
+#: The middle right as 0.10.0 named it: still said where a program of before reads it (``/api/v1``).
+FORMER_EDIT = "write"
 
 
 class Space(Base):
@@ -589,6 +595,8 @@ class ApiToken(Base):
 
 
 __all__ = [
+    "EDIT",
+    "FORMER_EDIT",
     "MANAGE",
     "MEMBER",
     "OPERATOR",

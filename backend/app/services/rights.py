@@ -1,9 +1,10 @@
 """Who may do what in which space.
 
-Three rights, each including the ones before it: **read** (open boards, follow them live), **write** (change boards,
-add photos, the bin), **manage** (inviting, giving rights to people and teams, public pages, renaming or deleting the
-space). A person has the right given to them (``memberships``) or to a team they are in (``team_grants``), the higher
-of all.
+Three rights, each including the ones before it: **read** (open boards, follow them live), **edit** (change boards,
+add photos, the bin; ``write`` until 0.10.0), **manage** (sharing, giving rights to people and teams, public pages,
+renaming or deleting the space). A person has the right given to them (``memberships``) or to a team they are in
+(``team_grants``), the higher of all. The names are those of the shared module teilen (``services/teilen_store.py``),
+which shares a space with people; teams keep their own dialog.
 
 **The operator sees and manages every space** in the interface: whoever runs the server sees
 everything. A program acting with the operator's token does not: it has the operator's own rights, and the spaces
@@ -20,6 +21,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..models import (
+    EDIT,
+    FORMER_EDIT,
     MANAGE,
     OPERATOR,
     READ,
@@ -34,6 +37,7 @@ from ..models import (
 )
 
 __all__ = [
+    "EDIT",
     "MANAGE",
     "READ",
     "WRITE",
@@ -41,6 +45,8 @@ __all__ = [
     "at_least",
     "board_for",
     "check",
+    "former_role",
+    "normal_role",
     "own_role_in",
     "owned",
     "readable_ids",
@@ -65,14 +71,27 @@ def operator_powers(account: Account) -> bool:
     return account.role == OPERATOR and not account.via_key
 
 
+def normal_role(role: str | None) -> str | None:
+    """A right by today's name: ``write`` (until 0.10.0, from a program or a backup of before) is ``edit``."""
+    return EDIT if role == FORMER_EDIT else role
+
+
+def former_role(role: str | None) -> str | None:
+    """A right as 0.10.0 named it, for the programs of before that read it (``/api/v1`` documented ``read``,
+    ``write``, ``manage``)."""
+    return FORMER_EDIT if role == EDIT else role
+
+
 def at_least(role: str | None, need: str) -> bool:
-    return role is not None and SPACE_ROLES.index(role) >= SPACE_ROLES.index(need)
+    role, need = normal_role(role), normal_role(need)
+    return role in SPACE_ROLES and need in SPACE_ROLES and SPACE_ROLES.index(role) >= SPACE_ROLES.index(need)
 
 
 def higher(a: str | None, b: str | None) -> str | None:
-    if a is None:
-        return b
-    if b is None:
+    a, b = normal_role(a), normal_role(b)
+    if a not in SPACE_ROLES:
+        return b if b in SPACE_ROLES else None
+    if b not in SPACE_ROLES:
         return a
     return a if SPACE_ROLES.index(a) >= SPACE_ROLES.index(b) else b
 

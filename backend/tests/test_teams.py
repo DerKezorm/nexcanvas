@@ -111,7 +111,7 @@ def test_a_manager_through_a_team_invites_and_the_invitation_holds(client: TestC
     with new_client(anna) as browser:
         join(browser, space, "ben", "write")
     with new_client(ben) as browser:
-        assert browser.get("/api/spaces").json()[0]["role"] == "write"
+        assert browser.get("/api/spaces").json()[0]["role"] == "edit"
 
 
 def test_deleting_a_team_takes_its_rights_along(client: TestClient, operator: Account, space: int) -> None:

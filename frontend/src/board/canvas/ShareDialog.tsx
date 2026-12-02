@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import { Avatar } from '../../components/Avatar'
 import { Dialog } from '../../components/Dialog'
-import { MembersDialog } from '../../components/MembersDialog'
+import { SpaceShareDialog } from '../../components/SpaceShareDialog'
 import { errorText } from '../../lib/errors'
 import { useAuth } from '../../state/auth'
 import { useBoards } from '../store'
@@ -37,8 +37,9 @@ function CopyField({ value }: { value: string }) {
 }
 
 /**
- * Who sees the board, built like nexlore's sharing: the members of the space see it with their role, and a public
- * read-only page can be switched on, with expiry and password, if the operator allows public pages.
+ * Who sees the board: the people of its space with their right there (the space is shared in the dialog of the module
+ * teilen, "Share the space"), and nexcanvas' own public read-only page, with expiry and password, if the operator allows
+ * public pages (the module's link for guests would be the same twice).
  */
 export function ShareDialog({ board, onClose }: { board: Board; onClose: () => void }) {
   const { t, i18n } = useTranslation()
@@ -74,7 +75,8 @@ export function ShareDialog({ board, onClose }: { board: Board; onClose: () => v
     }
   }
 
-  if (members && space) return <MembersDialog space={space} onClose={() => setMembers(false)} />
+  // Who opens the board is who has the space: sharing it is the dialog of the module teilen, the same in every nex app.
+  if (members && space) return <SpaceShareDialog spaceId={space.id} name={space.name} onClose={() => setMembers(false)} />
   return (
     <Dialog title={t('share.title', { title: board.title })} onClose={onClose}>
       <section>

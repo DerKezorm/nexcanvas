@@ -3,12 +3,12 @@
  * Server › Konten (every space with who manages it) and the post module's card "Mail". The other server cards stand in
  * their areas (`GeneralCards`, `SignInArea`, `StorageArea`, `LogCard`, `AccountsTab`, `tokens/KeysCards`).
  */
-import { Box } from 'lucide-react'
+import { Box, Share2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, ApiError, type AddressQuestion, type SpaceInfo } from '../../api/client'
-import { MembersDialog } from '../../components/MembersDialog'
+import { SpaceShareDialog } from '../../components/SpaceShareDialog'
 import { MailCard as PostMailCard } from '../../vendor/nexpost/MailCard'
 import type { PostRequest } from '../../vendor/nexpost/mailserver'
 import { Button, Card, Row, Rows } from '../../vendor/nexui'
@@ -109,8 +109,8 @@ export function AllSpacesCard() {
                     : t('server.allSpaces.membersNoManager', { count: space.members })
               }
               action={
-                <Button size="sm" kind="secondary" icon="Users" onClick={() => setOpen(space)} testId={`all-spaces-rights-${space.id}`}>
-                  {t('server.allSpaces.rights')}
+                <Button size="sm" kind="secondary" icon={Share2} onClick={() => setOpen(space)} testId={`all-spaces-rights-${space.id}`}>
+                  {t('share.button')}
                 </Button>
               }
             />
@@ -119,8 +119,11 @@ export function AllSpacesCard() {
       )}
       <Outcome problem={problem} />
       {open && (
-        <MembersDialog
-          space={{ id: open.id, name: open.name, color: '', role: open.role, boards: 0, members: [], teams: [] }}
+        // The dialog "Share" of the module: the operator manages every space in the interface, also one it has no
+        // right of its own in (its changes there are told to every member).
+        <SpaceShareDialog
+          spaceId={open.id}
+          name={open.name}
           onClose={() => {
             setOpen(null)
             void load()

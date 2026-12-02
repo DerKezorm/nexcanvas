@@ -549,7 +549,7 @@ function InviteDialog({ onClose, onMade }: { onClose: () => void; onMade: () => 
   // Straight into a space as well, if one is chosen (nexcanvas' own fields); empty brings into nexcanvas only.
   const spaces = useBoards().spaces
   const [into, setInto] = useState('')
-  const [right, setRight] = useState<Role>('write')
+  const [right, setRight] = useState<Role>('edit')
   const [days, setDays] = useState(String(INVITE_DIALOG.days.default))
   const [send, setSend] = useState(true)
   const [made, setMade] = useState<{ link: string; sent: boolean; email: string; expires: string } | null>(null)
@@ -600,7 +600,7 @@ function InviteDialog({ onClose, onMade }: { onClose: () => void; onMade: () => 
               label={t('invite.intoRole')}
               value={right}
               onChange={(event) => setRight(event.target.value as Role)}
-              options={(['read', 'write', 'manage'] as Role[]).map((value) => ({ value, label: t(`roles.${value}`) }))}
+              options={(['read', 'edit', 'manage'] as Role[]).map((value) => ({ value, label: t(`roles.${value}`) }))}
             />
           )}
           {fields.includes('days') && (

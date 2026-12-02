@@ -33,7 +33,8 @@ class SpaceIn(BaseModel):
 
 
 class TeamRight(BaseModel):
-    role: str = Field(pattern="^(read|write|manage)$")
+    #: ``read``, ``edit`` or ``manage``; ``write`` (the name until 0.10.0) still counts as ``edit``.
+    role: str = Field(pattern="^(read|edit|write|manage)$")
 
 
 class SpaceChange(BaseModel):
@@ -155,15 +156,16 @@ def give_team(
         space = rights.check(db, account, space_id, MANAGE)
     except rights.RightsError as exc:
         raise _fail(exc) from exc
-    if db.get(Team, team_id) is None or payload.role not in SPACE_ROLES:
+    role = rights.normal_role(payload.role) or ""
+    if db.get(Team, team_id) is None or role not in SPACE_ROLES:
         raise error("not_found", "Not found.", 404)
     grant = db.get(TeamGrant, (space_id, team_id))
     if grant is None:
-        db.add(TeamGrant(space_id=space_id, team_id=team_id, role=payload.role))
+        db.add(TeamGrant(space_id=space_id, team_id=team_id, role=role))
     else:
-        grant.role = payload.role
+        grant.role = role
     db.commit()
-    logger.info("Team right set space=%s team=%s role=%s by=%s", space_id, team_id, payload.role, account.name)
+    logger.info("Team right set space=%s team=%s role=%s by=%s", space_id, team_id, role, account.name)
     return _view(db, account, space)
 
 

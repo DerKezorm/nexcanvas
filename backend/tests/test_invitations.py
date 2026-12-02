@@ -65,16 +65,16 @@ def test_the_operator_invites_straight_into_a_space_with_a_right(client: TestCli
     made = client.post("/api/invites", json={"space": space, "role": "write"})
     assert made.status_code == 201, made.text
     listed = client.get("/api/invites").json()
-    assert [(row["space"], row["role"]) for row in listed] == [("Home", "write")]
+    assert [(row["space"], row["role"]) for row in listed] == [("Home", "edit")]
     stranger = _stranger(client)
     seen = stranger.get(f"/api/invite/{_token(made.json()['link'])}").json()
-    assert (seen["space"], seen["role"], seen["by"]) == ("Home", "write", "tester")
+    assert (seen["space"], seen["role"], seen["by"]) == ("Home", "edit", "tester")
     joined = stranger.post(f"/api/invite/{_token(made.json()['link'])}", json={"name": "dora", "password": GOOD})
     assert joined.status_code == 200, joined.text
     with SessionLocal() as db:
         dora = db.scalar(select(Account).where(Account.name == "dora"))
         assert dora is not None
-        assert db.get(Membership, (space, dora.id)).role == "write"
+        assert db.get(Membership, (space, dora.id)).role == "edit"
 
 
 def test_without_a_space_it_stays_an_invitation_into_nexcanvas(client: TestClient, operator: Account,

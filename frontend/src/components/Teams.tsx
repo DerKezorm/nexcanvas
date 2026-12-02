@@ -18,7 +18,7 @@ import { Avatar, letterColors } from './Avatar'
 import { COLOR_NAMES, SPACE_COLORS } from './NewSpaceDialog'
 import { Quiet, RowSelect } from './KitExtras'
 
-const ROLES: Role[] = ['read', 'write', 'manage']
+const ROLES: Role[] = ['read', 'edit', 'manage']
 
 /** People and teams from the server, loaded once per page and again after a change. */
 // eslint-disable-next-line react-refresh/only-export-components

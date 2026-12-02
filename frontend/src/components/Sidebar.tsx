@@ -93,7 +93,7 @@ export function Sidebar() {
                     <span className="truncate">{space.name}</span>
                     <span data-contrast="counter" className="ml-auto text-[11px] font-normal text-mist-500 tabular-nums opacity-0 group-hover:opacity-100">{inside.length}</span>
                   </Link>
-                  {(space.role === 'write' || space.role === 'manage') && (
+                  {(space.role === 'edit' || space.role === 'manage') && (
                     <button type="button" onClick={() => shell.newBoard(space.id)} className="shrink-0 rounded p-0.5 text-mist-500 opacity-0 group-hover:opacity-100 hover:bg-ink-800 hover:text-mist-100 focus-visible:opacity-100" title={t('board.newIn', { space: space.name })} aria-label={t('board.newIn', { space: space.name })}>
                       <Plus className="h-3.5 w-3.5" />
                     </button>

@@ -6,7 +6,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 
 import i18n from '../i18n'
-import { MembersDialog } from '../components/MembersDialog'
 import { AccountsTab } from './settings/AccountsTab'
 import { MailCard } from './settings/ServerCards'
 
@@ -68,13 +67,6 @@ function type(input: Element | null | undefined, value: string) {
   })
 }
 
-async function press(text: string) {
-  const button = [...document.querySelectorAll('button')].find((candidate) => candidate.textContent?.trim() === text)
-  expect(button, text).toBeTruthy()
-  await act(async () => button!.click())
-  await settle()
-}
-
 describe('the page language goes along', () => {
   it('with the test mail (the post module card under Server › Accounts)', async () => {
     await act(async () => root.render(<MailCard />))
@@ -95,14 +87,5 @@ describe('the page language goes along', () => {
     await act(async () => dialog.querySelector<HTMLButtonElement>('[data-testid="invite-submit"]')!.click())
     await settle()
     expect(bodies['/api/invites']).toMatchObject({ email: 'zoe@example.com', send: true, language: 'de' })
-  })
-
-  it('with an invitation into a space', async () => {
-    const space = { id: 4, name: 'Ideen', color: '', role: 'manage' as const, boards: 0, members: [], teams: [] }
-    await act(async () => root.render(<MembersDialog space={space} onClose={() => undefined} />))
-    await settle()
-    type(document.querySelector('input[type="email"]'), 'zoe@example.com')
-    await press(i18n.t('invite.create'))
-    expect(bodies['/api/spaces/4/invites']).toMatchObject({ email: 'zoe@example.com', send: true, language: 'de' })
   })
 })

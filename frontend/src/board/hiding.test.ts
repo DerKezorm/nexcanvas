@@ -38,9 +38,9 @@ describe('what is covered on a screen', () => {
   })
 
   it('lets whoever hid it and who manages the space show it or look inside', () => {
-    expect(mayShow(frame, 7, 'write')).toBe(true)
+    expect(mayShow(frame, 7, 'edit')).toBe(true)
     expect(mayShow(frame, 8, 'manage')).toBe(true)
-    expect(mayShow(frame, 8, 'write')).toBe(false)
+    expect(mayShow(frame, 8, 'edit')).toBe(false)
     expect(mayShow(frame, undefined, 'read')).toBe(false)
   })
 })

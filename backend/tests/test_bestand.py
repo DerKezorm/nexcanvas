@@ -702,3 +702,38 @@ def test_the_languages_of_0_10_0_stay_and_the_mails_speak_them(bestand):
         assert mailer.mail_language(db, zeilen["ben"].id) == "fr"
         assert mailer.mail_language(db, zeilen["cara"].id) == "de", "nothing kept: the operator's German"
         assert mailer.mail_language(db, zeilen["anna"].id) == "de"
+
+
+# --- Sharing through the module teilen (0.11.0): the right write of 0.10.0 is edit -----------------------------------
+
+
+def test_the_right_write_of_0_10_0_is_edit_and_the_dialog_shares_on(bestand):
+    with engine.connect() as verbindung:
+        uebrig = sum(int(verbindung.exec_driver_sql(f'SELECT count(*) FROM "{t}" WHERE "{s}" = \'write\'').scalar())
+                     for t, s in (("memberships", "role"), ("invites", "space_role"), ("space_notices", "role"),
+                                  ("team_grants", "role")))
+    assert uebrig == 0, "every right of 0.10.0 is turned at the start"
+    ben = angemeldet("ben")
+    raeume = {raum["id"]: raum["role"] for raum in ben.get("/api/spaces").json()}
+    assert raeume[1] == "edit" and raeume[2] == "manage"
+    assert ben.patch(f"/api/boards/{BOARD['id']}", json={"title": BOARD["titel"]}).status_code == 200
+    anna = angemeldet("anna")
+    dialog = anna.get("/api/sharing/space/1")
+    assert dialog.status_code == 200, dialog.text
+    stufen = {zeile["person"]["id"]: zeile["level"] for zeile in dialog.json()["people"]}
+    assert stufen[ich(ben)["id"]] == "edit" and stufen[ich(anna)["id"]] == "manage"
+    assert ich(ben)["email"] not in dialog.text
+    # Sharing on with the dialog of 0.11.0: cara gets space 1 at once, without an invitation to accept.
+    cara = angemeldet("cara")
+    geteilt = anna.put(f"/api/sharing/space/1/people/{ich(cara)['id']}", json={"level": "read"})
+    assert geteilt.status_code == 200, geteilt.text
+    assert 1 in {raum["id"] for raum in cara.get("/api/spaces").json()}
+
+
+def test_the_invitation_by_name_of_0_10_0_brings_edit_when_accepted(bestand):
+    fritz = angemeldet("fritz")
+    einladung = next(n for n in fritz.get("/api/notices").json() if n["kind"] == "invite")
+    assert einladung["role"] == "edit"
+    assert fritz.post(f"/api/notices/{einladung['id']}/accept").status_code == 200
+    raeume = {raum["id"]: raum["role"] for raum in fritz.get("/api/spaces").json()}
+    assert raeume[MANIFEST["mitteilungen"]["fritz"]["raum"]] == "edit"

@@ -94,7 +94,7 @@ describe('the shipped texts', () => {
     // A text with {{count}} and a noun after it has its _one form.
     const counted = flat(de).filter((key) => !/_(one|other|zero)$/.test(key) && /\{\{count\}\} \p{Lu}/u.test(text(de, key)))
     expect(counted).toEqual([])
-    expect(text(de, 'members.teamPeople_one')).toBe('eine Person')
+    expect(text(de, 'members.button_one')).toBe('Ein Mitglied')
   })
 
   it('speak of nexcanvas only', () => {

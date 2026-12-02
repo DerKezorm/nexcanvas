@@ -1,7 +1,10 @@
-"""Invitations by name and what the operator did in spaces it does not manage (``SpaceNotice``).
+"""Spaces shared with an account, invitations of before, and what the operator did in spaces it does not manage
+(``SpaceNotice``).
 
-A manager who names an account does not make it a member: the account gets an invitation under "New" and answers it.
-Unknown names are answered exactly like known ones, so the members dialog tells nobody which accounts exist.
+Since 0.11.0 a manager shares a space directly through the shared module teilen (``services/teilen_store.py``), as in
+every nex app: the person has it at once and finds the notice ``shared`` under "New", with "Leave" beside it, so a
+space nobody wanted goes again in one click. Until 0.10.0 naming an account only invited it (``invite``) and it
+answered under "New"; such invitations still open can still be accepted or declined until they run out.
 
 The operator may still set rights in any space (a manager left, an account was deleted). It never happens unseen:
 every member of the space, and the account concerned, gets a notice.
@@ -19,6 +22,7 @@ from ..models import MANAGE, OPERATOR, Account, Membership, Space, SpaceNotice
 from . import rights
 
 INVITE = "invite"
+SHARED = "shared"
 OPERATOR_ADDED = "operator_added"
 OPERATOR_ROLE = "operator_role"
 OPERATOR_REMOVED = "operator_removed"
@@ -69,6 +73,48 @@ def invite(db: Session, space: Space, target: Account | None, role: str, by: Acc
     open_.actor = by.name
     open_.actor_id = by.id
     open_.created_at = datetime.now(UTC)
+
+
+def shared(db: Session, space: Space, target: Account, role: str, by: Account) -> None:
+    """``target`` has the space now (shared by ``by``): a notice under "New" with "Leave" (the mail comes from the
+    module, ``TeilenStore.notify``). An invitation of before into the same space still open is answered by it."""
+    for row in db.scalars(select(SpaceNotice).where(
+        SpaceNotice.account_id == target.id, SpaceNotice.space_id == space.id, SpaceNotice.kind == INVITE,
+        SpaceNotice.done_at.is_(None),
+    )):
+        row.done_at = datetime.now(UTC)
+    db.add(SpaceNotice(account_id=target.id, space_id=space.id, space_name=space.name, kind=SHARED, role=role,
+                       actor=by.name, actor_id=by.id))
+
+
+def forget_shared(db: Session, space_id: int, account_id: int) -> None:
+    """The share ended before the notice was seen: the notice goes with it."""
+    for row in db.scalars(select(SpaceNotice).where(
+        SpaceNotice.account_id == account_id, SpaceNotice.space_id == space_id, SpaceNotice.kind == SHARED,
+        SpaceNotice.done_at.is_(None),
+    )):
+        row.done_at = datetime.now(UTC)
+
+
+def leave(db: Session, account: Account, notice_id: int) -> str:
+    """"Leave" beside the notice ``shared``: the account leaves the space by the module's rules (the last manager
+    stays while others are in it, ``share_last_manager``). The space's name; ``NoticeError`` for another notice."""
+    from ..vendor import nexteilen
+    from .teilen_store import KIND, space_store, viewer_of
+
+    row = _own(db, account, notice_id)
+    if row.kind != SHARED or row.space_id is None:
+        raise NoticeError("not_found")
+    # Without standing in (``TeilenStore``): "Leave" here ends the share of its own, whatever a team gives besides.
+    store = space_store(db)
+    try:
+        nexteilen.leave(store, viewer_of(account), KIND, row.space_id)
+    except nexteilen.ShareError as exc:
+        if exc.code != "share_not_found":
+            raise NoticeError(exc.code, exc.status) from exc
+    row.done_at = datetime.now(UTC)
+    db.commit()
+    return row.space_name
 
 
 def tell(db: Session, space: Space, kind: str, actor: Account, subject: str, role: str = "",
@@ -145,6 +191,7 @@ def answer(db: Session, account: Account, notice_id: int, *, accept: bool) -> st
         if not rights.owned(db, space.id) and inviter is not None and inviter.role == OPERATOR:
             # A space nobody has is the operator's; the operator who invited stays in it as manager.
             db.add(Membership(space_id=space.id, account_id=inviter.id, role=MANAGE))
-        db.add(Membership(space_id=space.id, account_id=account.id, role=row.role))
+        # An invitation of 0.10.0 may still name ``write``.
+        db.add(Membership(space_id=space.id, account_id=account.id, role=rights.normal_role(row.role) or "read"))
     db.commit()
     return space.name

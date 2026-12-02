@@ -202,7 +202,7 @@ export interface View {
   zoom: number
 }
 
-export type Role = 'read' | 'write' | 'manage'
+export type Role = 'read' | 'edit' | 'manage'
 
 /** A board as the overview knows it: its place, its state, and a picture of what is on it. */
 export interface Board extends Doc {

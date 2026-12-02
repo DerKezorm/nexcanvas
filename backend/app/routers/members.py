@@ -1,7 +1,9 @@
-"""Who is in which space, and the invitations that bring people in.
+"""Who is in which space, and the invitations that bring new people in.
 
-A manager of a space invites, gives and takes rights there. Naming an account brings it an invitation, never a
-membership it did not agree to, and the answer is the same whether the name exists or not.
+A manager of a space shares it, gives and takes rights there. Since 0.11.0 that goes through the shared module teilen
+(``services/teilen_store.py``, the dialog "Share" under ``/api/sharing``); the routes below by account name stay for
+the programs of before and do the same. Until 0.10.0 naming an account only invited it; open invitations of before
+are still answered under "New". The rights of teams are ``routers/spaces.py``.
 
 The operator may reset the rights of any space (a manager left, an account was deleted): it sees names of spaces and
 of members, never what is inside, and cannot give itself a right in a space that has members. It can give one to
@@ -24,7 +26,6 @@ from ..deps import Account, DbSession, OperatorAccount, client_ip
 from ..errors import detail, error
 from ..models import (
     MANAGE,
-    OPERATOR,
     SPACE_ROLES,
     Invite,
     Membership,
@@ -36,11 +37,11 @@ from ..models import (
 )
 from ..models import Account as AccountRow
 from ..security import MIN_PASSWORD, SESSION_COOKIE, brake, hash_token, session_account
-from ..services import accounts, kontenpost, mailer, notices, rights, settings_service
+from ..services import accounts, kontenpost, mailer, notices, rights, settings_service, teilen_store
 from ..services.accounts import AccountError
 from ..services.konten_store import KontenStore
 from ..services.post_store import PostStore
-from ..vendor import nexkonten, nexpost
+from ..vendor import nexkonten, nexpost, nexteilen
 from ..vendor.nexkonten import invites as konten_invites
 from .auth import check_confirm, check_password, fail, sign_in
 
@@ -77,33 +78,6 @@ def _members(db: DbSession, space_id: int) -> list[Any]:
             .order_by(AccountRow.name)
         ).all()
     )
-
-
-def _managers_left(db: DbSession, space_id: int, without: int) -> int:
-    """Managers of the space besides ``without``: people, and teams with the right to manage that have somebody else
-    in them."""
-    people = db.scalar(
-        select(func.count())
-        .select_from(Membership)
-        .where(Membership.space_id == space_id, Membership.role == MANAGE, Membership.account_id != without)
-    ) or 0
-    teams = db.scalar(
-        select(func.count(func.distinct(TeamGrant.team_id)))
-        .join(TeamMember, TeamMember.team_id == TeamGrant.team_id)
-        .where(TeamGrant.space_id == space_id, TeamGrant.role == MANAGE, TeamMember.account_id != without)
-    ) or 0
-    return int(people) + int(teams)
-
-
-def _others(db: DbSession, space_id: int, without: int) -> int:
-    """Whoever else has a right in the space: people, and teams."""
-    people = db.scalar(
-        select(func.count())
-        .select_from(Membership)
-        .where(Membership.space_id == space_id, Membership.account_id != without)
-    ) or 0
-    teams = db.scalar(select(func.count()).select_from(TeamGrant).where(TeamGrant.space_id == space_id)) or 0
-    return int(people) + int(teams)
 
 
 def _invite_view(invite: Invite, db: DbSession) -> dict[str, Any]:
@@ -188,63 +162,47 @@ def withdraw_asked(space_id: SpaceId, notice_id: Annotated[int, PathParam(ge=1)]
     logger.info("Invitation by name withdrawn space_id=%s by=%s", space.id, account.name)
 
 
-@router.put("/spaces/{space_id}/members/{person}", summary="Change a member's right, or invite an account by name")
-def set_member(
-    space_id: SpaceId, person: AccountName, payload: MemberIn, account: Account, db: DbSession, response: Response
-) -> dict:
-    if payload.role not in SPACE_ROLES:
+def _shared(problem: nexteilen.ShareError) -> Exception:
+    """A refusal of the module in the form of these routes: the codes they had where there was one."""
+    former = {"share_last_manager": "last_manager", "share_level_invalid": "invalid_role",
+              "share_person_not_found": "no_such_account", "share_not_allowed": "forbidden",
+              "share_not_found": "not_found", "share_self": "forbidden"}
+    return error(former.get(problem.code, problem.code), problem.message, problem.status)
+
+
+@router.put("/spaces/{space_id}/members/{person}", summary="Share the space with an account by name, or change its "
+            "right")
+def set_member(space_id: SpaceId, person: AccountName, payload: MemberIn, account: Account, db: DbSession) -> dict:
+    """Shares through the shared module teilen, as the dialog "Share" does (``/api/sharing``): the account has the
+    space at once, finds a notice under "New" and the mail "X shared Y with you". Until 0.10.0 a name only brought an
+    invitation (202 ``invited``). The operator acting in a space it does not manage is allowed as before, and every
+    member is told (``TeilenStore``)."""
+    role = rights.normal_role(payload.role) or ""
+    if role not in SPACE_ROLES:
         raise error("invalid_role", "Unknown right.", 422)
     space = _space(db, account, space_id, operator_may=True)
-    own = rights.role_in(db, account, space.id)
-    # The operator acting where it does not manage: allowed, but every member is told.
-    beyond = rights.operator_powers(account) and not rights.at_least(rights.own_role_in(db, account, space.id), MANAGE)
     target = accounts.by_name(db, person)
-    membership = db.get(Membership, (space.id, target.id)) if target is not None else None
-    if membership is None and not beyond and (target is None or target.id != account.id):
-        # A name brings an invitation, answered under "New"; unknown names get the same answer, the same work and
-        # the same limit, and nothing happens.
-        key = f"invite-by:{account.id}"
-        if brake.wait_seconds(key, NAMES_PER_HOUR):
-            raise error("too_many_attempts", "Too many invitations. Try again later.", 429)
-        brake.failed(key)
-        notices.invite(db, space, target, payload.role, account)
-        db.commit()
-        if target is not None:
-            logger.info("Invited space_id=%s name=%s role=%s by=%s", space.id, target.name, payload.role, account.name)
-        response.status_code = 202
-        return {"name": person, "role": payload.role, "invited": True}
+    if target is not None and (target.deleted_at is not None or target.blocked_at is not None):
+        # Deleted (30 days to bring back) or blocked: gone for everybody, like an unknown name.
+        target = None
     if target is None:
         raise error("no_such_account", "There is no account of that name.", 404)
-    if target.id == account.id and not rights.at_least(own, MANAGE):
-        # The operator resets rights, it does not take them.
-        raise error("forbidden", "You cannot give yourself a right in this space.", 403)
-    if (
-        membership is not None
-        and membership.role == MANAGE
-        and payload.role != MANAGE
-        and _managers_left(db, space.id, target.id) == 0
-        and _others(db, space.id, target.id) > 0
-    ):
-        raise error("last_manager", "The space needs another manager first.", 409)
-    if membership is None:
-        if _others(db, space.id, -1) == 0 and target.id != account.id and account.role == OPERATOR:
-            # A space without members is the operator's; giving it to somebody keeps the operator in as manager,
-            # unless the operator takes itself out afterwards.
-            db.add(Membership(space_id=space.id, account_id=account.id, role=MANAGE))
-        db.add(Membership(space_id=space.id, account_id=target.id, role=payload.role))
-    else:
-        membership.role = payload.role
-    if beyond:
-        kind = notices.OPERATOR_ADDED if membership is None else notices.OPERATOR_ROLE
-        db.flush()
-        notices.tell(db, space, kind, account, target.name, payload.role, also=(target.id,), subject_id=target.id)
-    db.commit()
-    logger.info("Right set space_id=%s name=%s role=%s by=%s", space.id, target.name, payload.role, account.name)
-    return {"name": target.name, "role": payload.role}
+    store = teilen_store.space_store(db, viewer=account.id)
+    try:
+        nexteilen.share(store, teilen_store.viewer_of(account), teilen_store.KIND, space.id, target.id, role)
+    except nexteilen.ShareError as exc:
+        raise _shared(exc) from exc
+    store.commit()
+    logger.info("Shared space_id=%s name=%s role=%s by=%s", space.id, target.name, role, account.name)
+    return {"name": target.name, "role": role}
 
 
-@router.delete("/spaces/{space_id}/members/{person}", status_code=204, summary="Take an account out of the space")
+@router.delete("/spaces/{space_id}/members/{person}", status_code=204, summary="Take an account out of the space, or "
+               "leave it")
 def remove_member(space_id: SpaceId, person: AccountName, account: Account, db: DbSession) -> None:
+    """Leaving and a manager taking somebody out go through the shared module teilen (the last manager stays while
+    others are in it); the operator acting in a space it does not manage takes members out as before, and they are
+    told."""
     target = accounts.by_name(db, person)
     leaving = target is not None and target.id == account.id
     if leaving:
@@ -257,18 +215,16 @@ def remove_member(space_id: SpaceId, person: AccountName, account: Account, db: 
     if target is None or membership is None:
         # Unknown and not a member answer alike: a manager learns nothing about names outside the space.
         raise error("not_a_member", "This account is not in the space.", 404)
-    if membership.role == MANAGE and _managers_left(db, space.id, target.id) == 0 and _others(db, space.id, target.id):
-        raise error("last_manager", "The space needs another manager first.", 409)
-    beyond = (
-        not leaving and rights.operator_powers(account)
-        and not rights.at_least(rights.own_role_in(db, account, space.id), MANAGE)
-    )
-    db.delete(membership)
-    if beyond:
-        # Taking the last member out makes the space the operator's: the one taken out is told as well.
-        db.flush()
-        notices.tell(db, space, notices.OPERATOR_REMOVED, account, target.name, also=(target.id,),
-                     subject_id=target.id)
+    viewer = teilen_store.viewer_of(account)
+    try:
+        if leaving:
+            # The share of its own ends, whatever a team gives besides (no standing in).
+            nexteilen.leave(teilen_store.space_store(db), viewer, teilen_store.KIND, space.id)
+        else:
+            nexteilen.unshare(teilen_store.space_store(db, viewer=account.id), viewer, teilen_store.KIND, space.id,
+                              target.id)
+    except nexteilen.ShareError as exc:
+        raise _shared(exc) from exc
     db.commit()
     logger.info("Right taken space_id=%s name=%s by=%s", space.id, target.name, account.name)
 
@@ -299,6 +255,18 @@ def accept_notice(notice_id: Annotated[int, PathParam(ge=1)], account: Account, 
         raise error(exc.code, "No such invitation.", exc.status) from exc
     logger.info("Invitation accepted notice=%s name=%s", notice_id, account.name)
     return {"space": space or ""}
+
+
+@router.post("/notices/{notice_id}/leave", summary="Leave a space shared with you, from its notice under New")
+def leave_from_notice(notice_id: Annotated[int, PathParam(ge=1)], account: Account, db: DbSession) -> dict[str, str]:
+    try:
+        space = notices.leave(db, account, notice_id)
+    except notices.NoticeError as exc:
+        if exc.code == "share_last_manager":
+            raise error("last_manager", "The space needs another manager first.", 409) from exc
+        raise error(exc.code, "No such notice.", exc.status) from exc
+    logger.info("Left from a notice notice=%s name=%s", notice_id, account.name)
+    return {"space": space}
 
 
 @router.post("/notices/{notice_id}/decline", status_code=204, summary="Decline an invitation, or mark a notice seen")
@@ -354,9 +322,8 @@ class AcceptIn(BaseModel):
     password_confirm: str | None = Field(default=None, max_length=200)
 
 
-#: Invitation mails one account may send in an hour; invitations by name one account may hand out in an hour.
+#: Invitation mails one account may send in an hour.
 MAILS_PER_HOUR = 20
-NAMES_PER_HOUR = 60
 
 
 def _create(db: DbSession, request: Request, by: AccountRow, space: Space | None, payload: InviteIn) -> dict:
@@ -434,6 +401,7 @@ def _create(db: DbSession, request: Request, by: AccountRow, space: Space | None
 @router.post("/spaces/{space_id}/invites", status_code=201, summary="Invite into the space; the link is shown once")
 def invite_to_space(space_id: SpaceId, payload: InviteIn, request: Request, account: Account, db: DbSession) -> dict:
     space = _space(db, account, space_id)
+    payload.role = rights.normal_role(payload.role) or ""
     if payload.role not in SPACE_ROLES:
         raise error("invalid_role", "Unknown right.", 422)
     return _create(db, request, account, space, payload)
@@ -458,6 +426,7 @@ def invite(payload: InviteIn, request: Request, operator: OperatorAccount, db: D
         return _create(db, request, operator, None, payload)
     # Straight into a space as well: the same checks as an invitation from the space's members dialog.
     space = _space(db, operator, payload.space)
+    payload.role = rights.normal_role(payload.role) or ""
     if payload.role not in SPACE_ROLES:
         raise error("invalid_role", "Unknown right.", 422)
     return _create(db, request, operator, space, payload)

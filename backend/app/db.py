@@ -105,6 +105,47 @@ def init_db() -> None:
     if owed:
         with engine.begin() as connection:
             connection.execute(text("DELETE FROM settings WHERE key = :key"), {"key": OWED})
+    # The rights by the names of the shared module teilen (0.11.0): ``write`` is ``edit``.
+    rename_rights(engine, backup=True)
+
+
+#: Where a right in a space is kept, as (table, column): the people's rights, the teams' rights, the invitations into a
+#: space, the notices under "New" that name a right.
+RIGHT_COLUMNS = (("memberships", "role"), ("team_grants", "role"), ("invites", "space_role"), ("space_notices", "role"))
+
+
+def rename_rights(target: Any, *, backup: bool = False) -> int:
+    """The middle right of a space is ``edit`` since 0.11.0 (the names of the shared module teilen), ``write`` before.
+    Turns every row of before, once; a second start finds none. Returns how many rows changed.
+
+    With ``backup`` (the start) a backup comes first when there is something to turn and this start made none yet
+    (``main._backup_before_update`` makes one when the version changes): the way back to 0.10.0, which knows only
+    ``write``. Team rights are turned too, so no right of a team is lost or read as an unknown one."""
+    if backup:
+        with target.connect() as connection:
+            known = set(inspect(connection).get_table_names())
+            waiting = sum(
+                int(connection.execute(text(f'SELECT COUNT(*) FROM "{table}" WHERE "{column}" = :old'),  # noqa: S608
+                                       {"old": "write"}).scalar() or 0)
+                for table, column in RIGHT_COLUMNS if table in known
+            )
+        from .services import backups
+
+        if waiting and not backups.made_before_update:
+            backups.create(kind=backups.UPDATE, note="before renaming the right write to edit")
+            backups.made_before_update = True
+    changed = 0
+    with target.begin() as connection:
+        known = set(inspect(connection).get_table_names())
+        for table, column in RIGHT_COLUMNS:
+            if table in known:
+                # Table and column from RIGHT_COLUMNS above, never from outside.
+                done = connection.execute(text(f'UPDATE "{table}" SET "{column}" = :new WHERE "{column}" = :old'),  # noqa: S608
+                                          {"new": "edit", "old": "write"})
+                changed += int(done.rowcount or 0)
+    if changed:
+        logger.info("Rights renamed write to edit rows=%s", changed)
+    return changed
 
 
 #: The setting that names the columns (``table.column``) whose one-time migrations have not run yet: written in one

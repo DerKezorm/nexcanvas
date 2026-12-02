@@ -175,24 +175,24 @@ describe('the operator invites straight into a space', () => {
 
   it('offers the spaces, sends space and right, and lists where an open invitation leads', async () => {
     scene.spaces = [space(4, 'Ideen'), space(5, 'Studio')]
-    const open = [{ id: 9, email: '', role: 'write', by: 'robin', created_at: '', expires_at: '2026-10-14T10:00:00Z', space: 'Ideen' }]
+    const open = [{ id: 9, email: '', role: 'edit', by: 'robin', created_at: '', expires_at: '2026-10-14T10:00:00Z', space: 'Ideen' }]
     const dialog = await inviteDialog(open)
-    expect(box.querySelector('[data-testid="open-invites"]')?.textContent).toContain('into “Ideen” (Write)')
+    expect(box.querySelector('[data-testid="open-invites"]')?.textContent).toContain('into “Ideen” (Edit)')
     const into = select(dialog, 'None, into nexcanvas only')!
     expect([...into.options].map((o) => o.textContent)).toEqual(['None, into nexcanvas only', 'Ideen', 'Studio'])
     await act(async () => {
       into.value = '5'
       into.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    const right = select(dialog, 'Write')!
+    const right = select(dialog, 'Edit')!
     await act(async () => {
-      right.value = 'write'
+      right.value = 'edit'
       right.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await act(async () => dialog.querySelector<HTMLButtonElement>('[data-testid="invite-submit"]')!.click())
     await settle()
     const sent = calls.find((call) => call.method === 'POST' && call.path === '/api/invites')
-    expect(sent?.body).toMatchObject({ space: 5, role: 'write' })
+    expect(sent?.body).toMatchObject({ space: 5, role: 'edit' })
   })
 
   it('sends no space when none is chosen', async () => {
@@ -227,8 +227,8 @@ describe('the invitation page', () => {
   }
 
   it('names who invites, into a space and into nexcanvas', async () => {
-    await invitation({ status: 200, body: { space: 'Ideen', role: 'write', by: 'Robin Keller', min_password: 12, signed_in_as: null } })
-    expect(box.textContent).toContain('Robin Keller invites you into the space “Ideen” (Write).')
+    await invitation({ status: 200, body: { space: 'Ideen', role: 'edit', by: 'Robin Keller', min_password: 12, signed_in_as: null } })
+    expect(box.textContent).toContain('Robin Keller invites you into the space “Ideen” (Edit).')
     await invitation({ status: 200, body: { space: null, role: null, by: 'Robin Keller', min_password: 12, signed_in_as: null } })
     expect(box.textContent).toContain('Robin Keller invites you to nexcanvas.')
   })
