@@ -50,10 +50,10 @@ describe('the shipped packages', () => {
         if (shape.word !== undefined) expect(shape.word.length).toBeLessThanOrEqual(40)
       }
     }
-    expect([...packages]).toEqual(['basic', 'flow', 'room', 'project', 'network', 'uml', 'bpmn', 'house', 'signs'])
-    // More is better than less: every package holds a good handful, together several hundred.
+    expect([...packages]).toEqual(['basic', 'flow', 'room', 'project', 'network', 'uml', 'bpmn', 'house', 'signs', 'people', 'faces', 'animals', 'nature', 'food', 'travel', 'places', 'school', 'sport', 'health', 'office', 'tech', 'tools', 'arts', 'party', 'ui', 'infographic'])
+    // More is better than less: every package holds a good handful, together well over a thousand (0.13: 1234).
     for (const pkg of BUILTIN) expect(pkg.shapes.length, pkg.id).toBeGreaterThanOrEqual(25)
-    expect(BUILTIN.reduce((n, pkg) => n + pkg.shapes.length, 0)).toBeGreaterThanOrEqual(300)
+    expect(BUILTIN.reduce((n, pkg) => n + pkg.shapes.length, 0)).toBeGreaterThanOrEqual(1200)
   })
 
   it('begin with the shapes of the toolbar, placed as those', () => {
