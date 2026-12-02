@@ -41,10 +41,19 @@ const euro = (cx: number, cy: number, r: number, w: number): ShapeElement => {
 /** A coin seen from the front: rim, inner ring and the euro. */
 const coin = (cx: number, cy: number, r: number): ShapeElement[] => [circle(cx, cy, r), circle(cx, cy, r * 0.76, { f: 'none', s: 'ink', w: 1.4 }), euro(cx, cy, r * 0.4, r > 20 ? 2.6 : 2.2)]
 
-/** Points turned by `deg` degrees around cx, cy, as a closed path. */
-const turned = (points: [number, number][], deg: number, cx: number, cy: number) => {
+/** Points turned by `deg` degrees around cx, cy and moved by dx, dy. */
+const turn = (points: [number, number][], deg: number, cx: number, cy: number, dx = 0, dy = 0): [number, number][] => {
   const a = (deg * Math.PI) / 180
-  return through(points.map(([x, y]) => [cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)]))
+  return points.map(([x, y]) => [cx + dx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), cy + dy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)])
+}
+/** The same as a closed path. */
+const turned = (points: [number, number][], deg: number, cx: number, cy: number, dx = 0, dy = 0) => through(turn(points, deg, cx, cy, dx, dy))
+
+/** A part of the ballpoint pen, drawn upright (tip down) and leaned to write. */
+const pen = (points: [number, number][]) => turned(points, 40, 30, 50, 4.5, -8.6)
+const penLine = (x1: number, y1: number, x2: number, y2: number) => {
+  const [[a, b], [c, d]] = turn([[x1, y1], [x2, y2]], 40, 30, 50, 4.5, -8.6)
+  return `M${a.toFixed(1)} ${b.toFixed(1)}L${c.toFixed(1)} ${d.toFixed(1)}`
 }
 
 /** A sheet with its top right corner folded. */
@@ -356,15 +365,15 @@ const desk: ShapeDef[] = [
     rect(41, 58, 8, 16, { rx: 1 }),
     stroke('M16 54L28 46L40 50L56 42', 2),
   ], ['bericht', 'auswertung', 'statistik', 'report', 'analyse', 'zahlen']),
-  item('flipchart', 'Flipchart', 'Flip chart', 80, 100, BLUE, [
-    stroke('M40 70V98M24 70L12 98M56 70L68 98', 3),
-    rect(8, 6, 64, 66, { rx: 2, f: 'paper' }),
-    rect(18, 46, 10, 18, { rx: 1 }),
-    rect(35, 34, 10, 30, { rx: 1 }),
-    rect(52, 22, 10, 42, { rx: 1 }),
-    stroke('M18 18H40', 2.5),
-    rect(2, 2, 76, 8, { rx: 3 }),
-  ], ['flipchart', 'praesentation', 'vortrag', 'workshop', 'presentation']),
+  item('ballpoint-pen', 'Kugelschreiber', 'Ballpoint pen', 72, 82, BLUE, [
+    path(pen([[26, 2], [34, 2], [34, 12], [26, 12]])),
+    path(pen([[23, 62], [37, 62], [37, 82], [23, 82]]), { f: 'paper' }),
+    stroke(penLine(23, 69, 37, 69) + penLine(23, 75, 37, 75), 1.4),
+    path(pen([[23, 82], [37, 82], [31.5, 95], [28.5, 95]])),
+    path(pen([[28.5, 95], [31.5, 95], [30, 100]]), dark),
+    path(pen([[22, 10], [38, 10], [38, 62], [22, 62]])),
+    path(pen([[36, 12], [44, 14], [44, 46], [41, 48], [38, 46], [38, 18], [36, 18]]), { f: 'paper' }),
+  ], ['kuli', 'kugelschreiber', 'unterschreiben', 'schreiben', 'pen', 'ballpoint']),
   item('shredder', 'Aktenvernichter', 'Shredder', 80, 92, GREY, [
     rect(18, 2, 44, 30, { rx: 1, f: 'paper' }),
     onPaper('M26 12H54M26 20H48', 2),
