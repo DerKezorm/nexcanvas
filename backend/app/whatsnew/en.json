@@ -1,4 +1,34 @@
 {
+  "0.13.0": {
+    "lead": "The shape library is much larger: about 1,230 shapes of its own in 26 packages, and every shape comes in three styles, smooth, as a sketch and as a line drawing.",
+    "sections": [
+      {
+        "title": "17 new shape packages",
+        "where": "Board › Shapes",
+        "body": "New are People and roles, Faces and feelings, Animals, Nature and weather, Food and drink, Transport and travel, Buildings and places, School and science, Sports and leisure, Health, Office and money, Tech and devices, Tools and crafts, Music and arts, Celebrations, Wireframe and Infographic. The packages you know have grown too, among them the basic shapes, the floor plan with a garden, and signs and arrows."
+      },
+      {
+        "title": "Smooth, sketch or line",
+        "where": "Board › Shapes",
+        "body": "At the top of the shape library you choose the style. The library then shows every shape that way, and new shapes go onto the board in it, those from the toolbar too. The choice is yours alone."
+      },
+      {
+        "title": "The style of each shape",
+        "where": "Board › Shape › Outline",
+        "body": "Beside the line thickness you set smooth, sketch or line for each shape. All three follow the fill, the outline colour and the line thickness, and a sketch looks the same every time the board opens. This holds for shapes you saved or installed and for the basic shapes of the toolbar as well."
+      },
+      {
+        "title": "Each package on and off",
+        "where": "My account › Shapes in the library",
+        "body": "The new packages too are switched off and on one by one. What is already on a board stays there."
+      }
+    ],
+    "smallTitle": "Also",
+    "small": [
+      "The board pictures for other programs show each shape in its style as well.",
+      "An older version of nexcanvas shows every shape smooth; the style is kept all the same."
+    ]
+  },
   "0.12.0": {
     "lead": "Teams are gone: sharing in nexcanvas now works exactly as in the other nex apps, with people. Whoever had a space through a team keeps it, shared with them at the same right.",
     "sections": [
