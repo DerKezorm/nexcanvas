@@ -4,11 +4,11 @@
  * boards), "Sprachen" (the module sprachen's). "Schnittstellen" stands under Server › Connections (E67). Built only from
  * the ui kit; the settings stay where 0.10.0 kept them (`/api/settings`).
  */
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { tabFetch } from '../../lib/tabFetch'
-import { own, TEMPLATE_TEXTS } from '../../i18n'
+import { own, templateTexts } from '../../i18n'
 import { LanguagesCard as SharedLanguagesCard } from '../../vendor/nexsprachen/LanguagesCard'
 import { Button, Card, CheckboxRow, Field } from '../../vendor/nexui'
 import { Outcome } from './Outcome'
@@ -81,8 +81,9 @@ export function FeaturesCard({ server }: { server: Server }) {
 }
 
 /** The operator's own languages: the card of the module sprachen (E51), the template made on the page from the English
- * texts; after a change the menus ask the server again. */
+ * texts and the words of every module (sprachen 1.1.0); after a change the menus ask the server again. */
 export function LanguagesCard() {
   const { i18n } = useTranslation()
-  return <SharedLanguagesCard app="nexcanvas" base="/api/locales" template={TEMPLATE_TEXTS} onChange={own.forget} fetcher={tabFetch} language={i18n.language} />
+  const template = useMemo(() => templateTexts(), [])
+  return <SharedLanguagesCard app="nexcanvas" base="/api/locales" template={template} onChange={own.forget} fetcher={tabFetch} language={i18n.language} />
 }

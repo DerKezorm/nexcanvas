@@ -12,6 +12,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { templateTexts } from './i18n'
 import { NexuiLanguage } from './vendor/nexui'
 import { LanguagesCard } from './vendor/nexsprachen/LanguagesCard'
 import { ownLanguages } from './vendor/nexsprachen/languages'
@@ -27,7 +28,8 @@ const BUILT_IN = [
 ]
 // APP (since 1.0.2): the English texts the page makes the template from (what it hands `LanguagesCard template`), e.g.
 // `import ENGLISH from './i18n/en.json'`; an app whose server makes the template may leave this sample.
-const ENGLISH: Record<string, unknown> = { common: { close: 'Close' }, days: ['Mon', 'Tue'], limits: { files: 3 } }
+// nexcanvas: the template with the modules' words under `_module` (sprachen 1.1.0), as GeneralCards hands it.
+const ENGLISH: Record<string, unknown> = templateTexts()
 
 /** How the card's line names the built-in languages: each in the page's language, as a person writes a list
  * ("Deutsch und Englisch sind eingebaut.", "German, English and French are built in."). */
