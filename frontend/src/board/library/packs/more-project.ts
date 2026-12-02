@@ -1,14 +1,12 @@
 /**
  * More project management: status marks (planned, in review, cancelled, paused), roles as person badges (owner,
- * facilitator, developer, customer), decision and story points card, retro columns, roadmap parts (quarter band, epic
+ * facilitator, developer, customer), vote and story points card, retro columns, roadmap parts (quarter band, epic
  * bar, release marker), status lights, today line and a small burndown chart.
  */
-import { BLUE, circle, mark, path, rect, starPoints, stroke, through } from '../draw'
+import { BLUE, circle, path, rect, starPoints, stroke, through } from '../draw'
 import type { ShapeDef, ShapeElement } from '../types'
 
 export const PACK = { id: 'project', more: true }
-
-type Pt = [number, number]
 
 const GREEN = '#4ade80'
 const RED = '#f87171'
@@ -67,21 +65,6 @@ const SHAPES_STATUS: ShapeDef[] = [
   ], ['pausiert', 'pause', 'angehalten', 'on hold', 'status']),
 ]
 
-/** A gavel: the head across the end of the handle, the block below it. */
-function gavel(): ShapeElement[] {
-  const d: Pt = [Math.SQRT1_2, -Math.SQRT1_2]
-  const p: Pt = [Math.SQRT1_2, Math.SQRT1_2]
-  const at = (c: Pt, a: number, b: number): Pt => [Math.round((c[0] + p[0] * a + d[0] * b) * 10) / 10, Math.round((c[1] + p[1] * a + d[1] * b) * 10) / 10]
-  const head: Pt = [40, 22]
-  const box = (c: Pt, la: number, lb: number) => through([at(c, -la, -lb), at(c, la, -lb), at(c, la, lb), at(c, -la, lb)])
-  return [
-    rect(30, 52, 38, 10, { rx: 2 }),
-    path(through([at([8, 58], -4.5, 0), at([8, 58], 4.5, 0), at(head, 4.5, 0), at(head, -4.5, 0)])),
-    path(box(head, 20, 10)),
-    mark(`M${at(head, -13, -10).join(' ')}L${at(head, -13, 10).join(' ')}M${at(head, 13, -10).join(' ')}L${at(head, 13, 10).join(' ')}`, 1.8),
-  ]
-}
-
 const SHAPES_ROLES: ShapeDef[] = [
   item('owner', 'Verantwortlich', 'Owner', 60, 76, YELLOW, [
     ...person(10, 16, 1),
@@ -108,7 +91,14 @@ const SHAPES_ROLES: ShapeDef[] = [
 ]
 
 const SHAPES_MORE: ShapeDef[] = [
-  item('decision', 'Entscheidung', 'Decision', 70, 64, ORANGE, gavel(), ['entscheidung', 'decision', 'beschluss', 'hammer', 'festgelegt']),
+  item('vote', 'Abstimmung', 'Vote', 70, 64, BLUE, [
+    rect(24, 0, 22, 27, { rx: 2, f: 'paper' }),
+    stroke('M29 13L33.5 17.5L41 8', 3),
+    rect(4, 28, 62, 36, { rx: 4 }),
+    rect(0, 20, 70, 10, { rx: 3 }),
+    rect(20, 23, 30, 4, { rx: 2, f: 'line', s: 'none' }),
+    rect(25, 38, 20, 12, { rx: 2, f: 'paper', w: 1.5 }),
+  ], ['abstimmung', 'wahl', 'entscheidung', 'vote', 'voting', 'wahlurne']),
   {
     id: 'story-points', name: { de: 'Story-Points-Karte', en: 'Story points card' }, words: ['story points', 'schaetzung', 'planning poker', 'aufwand', 'estimate'], vw: 60, vh: 84, keep: true,
     elements: [rect(0, 0, 60, 84, { rx: 8 }), rect(7, 7, 46, 70, { rx: 5, f: 'paper', w: 1.2 }), path(through(starPoints(4, 15, 16, 5, 2))), path(through(starPoints(4, 45, 68, 5, 2)))],
