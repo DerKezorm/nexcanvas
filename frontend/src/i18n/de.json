@@ -59,7 +59,7 @@
     "live": "Live",
     "offline": "Offline: Änderungen folgen, sobald die Verbindung zurück ist",
     "gone": "Kein Zugriff mehr",
-    "noSpace": "Ein Board liegt in einem Bereich. Leg zuerst einen an; andere lädst du später dazu ein.",
+    "noSpace": "Ein Board liegt in einem Bereich. Leg zuerst einen an; mit anderen teilst du ihn später.",
     "fromFile": "Aus Datei …",
     "closed": {
       "right": "Du hast keinen Zugriff mehr auf dieses Board. Dein Recht im Bereich wurde geändert oder der Bereich gelöscht.",
@@ -77,7 +77,7 @@
     "count_one": "Ein Board",
     "count_other": "{{count}} Boards",
     "count_zero": "keine Boards",
-    "noSpace": "Du bist noch in keinem Bereich, deshalb siehst du hier keine Boards. Lege einen eigenen an, oder bitte die Verwalter eines Bereichs, dich einzuladen."
+    "noSpace": "Du bist noch in keinem Bereich, deshalb siehst du hier keine Boards. Lege einen eigenen an, oder bitte die Verwalter eines Bereichs, ihn mit dir zu teilen."
   },
   "members": {
     "button_one": "Ein Mitglied",
@@ -87,7 +87,7 @@
     "roleOf": "Recht von {{name}}",
     "remove": "{{name}} entfernen",
     "removeShort": "Entfernen",
-    "none": "Noch keine Mitglieder.",
+    "none": "Noch hat niemand Zugriff.",
     "name": "Benutzername",
     "role": "Recht",
     "add": "Hinzufügen",
