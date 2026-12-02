@@ -5,6 +5,7 @@
  * The order of `items` is the stacking order: the last one lies on top.
  */
 
+import type { Look } from './library/looks'
 import type { ShapeDef } from './library/types'
 import type { Run } from './rich'
 
@@ -66,6 +67,9 @@ export interface ShapeItem extends Box, TextLook {
   /** How thick its outline is, in pixels on screen (`OUTLINE_WEIGHTS`); unset: `OUTLINE_WEIGHT`. A shape of a package
    * draws all its lines thicker or thinner alike. */
   weight?: number
+  /** How it is drawn: as drawn (`smooth`, also when unset), by hand (`sketch`) or as an even line drawing with the fill
+   * as a shifted patch (`line`); since 0.13. An older page draws it smooth. */
+  look?: Look
   text: string
 }
 

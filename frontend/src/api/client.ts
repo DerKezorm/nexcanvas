@@ -195,6 +195,8 @@ export type Preferences = {
   library_recent?: string[]
   /** Packages switched off for the own library, by id. */
   library_hidden?: string[]
+  /** The look the own library shows its shapes in and new shapes get (since 0.13). */
+  library_look?: 'smooth' | 'sketch' | 'line'
   /** The mail when somebody shares a space with the account (teilen 0.1.3): on until switched off. */
   share_mail?: boolean
 }

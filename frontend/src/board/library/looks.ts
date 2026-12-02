@@ -159,8 +159,9 @@ export function flatten(d: string): Sub[] {
       if (i >= d.length) break
       if (/[A-Za-z]/.test(d[i])) cmd = d[i++]
       else if (cmd === null) break
-      const rel = cmd === cmd.toLowerCase()
-      const C = cmd.toUpperCase()
+      const now: string = cmd
+      const rel = now === now.toLowerCase()
+      const C = now.toUpperCase()
       const ox = rel ? x : 0
       const oy = rel ? y : 0
       if (C === 'Z') {

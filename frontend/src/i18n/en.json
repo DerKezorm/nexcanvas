@@ -388,6 +388,12 @@
     "color": "Colour",
     "stroke": "Outline",
     "weight": "Line thickness",
+    "style": "Style",
+    "styles": {
+      "smooth": "Smooth",
+      "sketch": "Sketch",
+      "line": "Line"
+    },
     "clear": "No fill",
     "weights": {
       "0": "Thin",
@@ -875,6 +881,7 @@
     "title": "Shapes",
     "fold": "Fold shapes",
     "search": "Search shapes",
+    "look": "Style of the shapes",
     "found_one": "One match",
     "found_other": "{{count}} matches",
     "nothing": "No shape matches.",

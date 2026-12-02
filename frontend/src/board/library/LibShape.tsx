@@ -1,6 +1,7 @@
 import type { SVGProps } from 'react'
 
 import { paint, textOn } from '../palette'
+import { styled, type Look } from './looks'
 import type { Paint, ShapeDef, ShapeElement } from './types'
 
 /** The colours an item hands to its shape: its fill and its line colour (`none` lines draw in the automatic ink). */
@@ -69,8 +70,10 @@ function Element({ el, colors, thin, weight = 1 }: { el: ShapeElement; colors: S
 }
 
 /** A shape of a package drawn into a box of w by h, stretched as the item is; `weight` makes all its lines thicker or
- * thinner alike (1: as the package draws them). */
-export function LibShape({ def, w, h, colors, thin, weight, className, interactive = true, x, y }: { def: ShapeDef; w: number; h: number; colors: ShapeColors; thin?: boolean; weight?: number; className?: string; interactive?: boolean; x?: number; y?: number }) {
+ * thinner alike (1: as the package draws them). `look` draws it by hand or as a line drawing, worked out from the
+ * drawing under its key `skey` (`package/shape`). */
+export function LibShape({ def: drawn, w, h, colors, thin, weight, className, interactive = true, x, y, look = 'smooth', skey = '' }: { def: ShapeDef; w: number; h: number; colors: ShapeColors; thin?: boolean; weight?: number; className?: string; interactive?: boolean; x?: number; y?: number; look?: Look; skey?: string }) {
+  const def = styled(drawn, skey || drawn.id, look)
   return (
     <svg
       x={x}
@@ -92,8 +95,9 @@ export function LibShape({ def, w, h, colors, thin, weight, className, interacti
   )
 }
 
-/** A small picture of a shape for the library and menus, kept in proportion. */
-export function ShapeTile({ def, size = 36 }: { def: ShapeDef; size?: number }) {
+/** A small picture of a shape for the library and menus, kept in proportion, in a look (see `LibShape`). */
+export function ShapeTile({ def: drawn, size = 36, look = 'smooth', skey = '' }: { def: ShapeDef; size?: number; look?: Look; skey?: string }) {
+  const def = styled(drawn, skey || drawn.id, look)
   const ratio = def.vw / def.vh
   const w = ratio >= 1 ? size : size * ratio
   const h = ratio >= 1 ? size / ratio : size

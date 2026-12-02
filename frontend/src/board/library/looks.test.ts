@@ -39,7 +39,7 @@ describe('the sketch', () => {
         expect(PAINTS.has(el.s), key).toBe(true)
         if (el.t === 'path') expect(el.d).toMatch(/^[MLQZ0-9 .-]+$/)
       }
-      expect(out.elements.some((el) => el.f === 'fill')).toBe(true)
+      expect(out.elements.some((el) => el.t !== 'line' && el.f === 'fill')).toBe(true)
     }
     // A large white area (a screen) stays paper; a small white detail (a lamp) turns to ink.
     const tv: ShapeDef = {
@@ -69,7 +69,7 @@ describe('the sketch', () => {
 describe('the line look', () => {
   it('draws every part as a line and the fill as a shifted patch behind it', () => {
     const out = lineShape(shape('basic/cloud')).elements
-    expect(out.map((el) => [el.f, el.s])).toEqual([
+    expect(out.map((el) => [el.t === 'line' ? undefined : el.f, el.s])).toEqual([
       ['paper', 'none'],
       ['fill', 'none'],
       ['none', 'line'],

@@ -11,6 +11,7 @@ import { Words } from './Words'
 
 import { shapePath, shapeTextBox } from '../geometry'
 import { LibShape } from '../library/LibShape'
+import { lookOf, nativeDef } from '../library/looks'
 import { useLibrary } from '../library/registry'
 import { inkPath } from '../ink'
 import { NOTE_COLORS, paint, textOn } from '../palette'
@@ -227,7 +228,7 @@ function Body({ item, editing, onDone, onMeasure }: Props) {
         const look = lookStyle(item)
         return (
           <>
-            <LibShape def={def} w={item.w} h={item.h} colors={{ fill: item.fill, line: item.stroke }} weight={outlineOf(item) / OUTLINE_WEIGHT} />
+            <LibShape def={def} w={item.w} h={item.h} colors={{ fill: item.fill, line: item.stroke }} weight={outlineOf(item) / OUTLINE_WEIGHT} look={lookOf(item.look)} skey={item.lib} />
             {!quiet && (
               <div
                 className="absolute flex items-center"
@@ -252,18 +253,26 @@ function Body({ item, editing, onDone, onMeasure }: Props) {
       const color = textOn(item.fill)
       const size = chosenSize(item) ?? Math.max(12, Math.min(22, Math.min(item.w, item.h) / 4.5))
       const look = lookStyle(item)
+      const drawnAs = lookOf(item.look)
       return (
         <>
+          {drawnAs !== 'smooth' && (
+            // By hand or as a line drawing: the shape as a drawing of its own size. Its line is the chosen colour, or the
+            // board's ink where none is chosen: a sketch is drawn with a pen.
+            <LibShape def={nativeDef(item.shape, item.w, item.h)} w={item.w} h={item.h} colors={{ fill: item.fill, line: item.stroke }} weight={outlineOf(item) / OUTLINE_WEIGHT} look={drawnAs} skey={`native/${item.shape}`} />
+          )}
           <svg className="absolute inset-0 overflow-visible" width={item.w} height={item.h} aria-hidden="true">
-            <path
-              d={shapePath(item.shape, item.w, item.h)}
-              fill={paint(item.fill)}
-              stroke={item.stroke === 'none' ? 'none' : paint(item.stroke)}
-              strokeWidth={outlineOf(item)}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-              style={{ pointerEvents: 'visiblePainted' }}
-            />
+            {drawnAs === 'smooth' && (
+              <path
+                d={shapePath(item.shape, item.w, item.h)}
+                fill={paint(item.fill)}
+                stroke={item.stroke === 'none' ? 'none' : paint(item.stroke)}
+                strokeWidth={outlineOf(item)}
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+                style={{ pointerEvents: 'visiblePainted' }}
+              />
+            )}
             {item.fill === 'none' && item.stroke === 'none' && <path d={shapePath(item.shape, item.w, item.h)} fill="none" stroke="var(--color-ink-600)" strokeDasharray="4 4" />}
             {item.fill === 'none' && <path d={shapePath(item.shape, item.w, item.h)} fill="none" stroke="transparent" strokeWidth={14} vectorEffect="non-scaling-stroke" style={{ pointerEvents: 'stroke' }} />}
           </svg>

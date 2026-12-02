@@ -3,6 +3,7 @@ import { NOTE_COLORS, paint } from './palette'
 import { OUTLINE_WEIGHT, outlineOf, type Board, type Item } from './types'
 import { backgroundStyle, effectiveBackground, inkVariables } from './background'
 import { LibShape } from './library/LibShape'
+import { lookOf, nativeDef } from './library/looks'
 import { makeLookup, outlineFor, type Lookup } from './library/registry'
 import { inkPath } from './ink'
 import { drawOrder } from './order'
@@ -48,7 +49,9 @@ function ThumbItem({ item, lookup }: { item: Item; lookup: Lookup }) {
       return <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={6} fill={NOTE_COLORS[item.color]} />
     case 'shape': {
       const def = item.lib ? lookup(item.lib) : undefined
-      if (def) return <LibShape def={def} x={item.x} y={item.y} w={item.w} h={item.h} colors={{ fill: item.fill, line: item.stroke }} weight={outlineOf(item) / OUTLINE_WEIGHT} className="" interactive={false} />
+      const look = lookOf(item.look)
+      if (def) return <LibShape def={def} x={item.x} y={item.y} w={item.w} h={item.h} colors={{ fill: item.fill, line: item.stroke }} weight={outlineOf(item) / OUTLINE_WEIGHT} className="" interactive={false} look={look} skey={item.lib} />
+      if (look !== 'smooth') return <LibShape def={nativeDef(item.shape, item.w, item.h)} x={item.x} y={item.y} w={item.w} h={item.h} colors={{ fill: item.fill, line: item.stroke }} weight={outlineOf(item) / OUTLINE_WEIGHT} className="" interactive={false} look={look} skey={`native/${item.shape}`} />
       return (
         <path
           transform={`translate(${item.x} ${item.y})`}

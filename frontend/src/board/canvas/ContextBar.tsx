@@ -19,6 +19,8 @@ import { canSpread } from '../spread'
 import type { SpanLook } from '../rich'
 import { alignOf, chosenSize, hasWords, lookOn, textSizeOf } from '../textLook'
 import { OUTLINE_WEIGHTS, outlineOf, type FrameItem, type Item, type LineItem, type NoteColor, type TextAlign } from '../types'
+import { LookIcon } from '../library/LookIcon'
+import { LOOKS as SHAPE_LOOKS, lookOf } from '../library/looks'
 import { SizeChoices, SizeLabel } from './SizePicker'
 import { SHAPES } from './Toolbar'
 
@@ -307,6 +309,15 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
                 {OUTLINE_WEIGHTS.map((w) => (
                   <Btn key={w} label={t(`context.weights.${OUTLINE_WEIGHTS.indexOf(w)}`)} pressed={first?.kind === 'shape' && outlineOf(first) === w} onClick={() => actions.change((x) => (x.kind === 'shape' ? { ...x, weight: w } : x))}>
                     <span className="w-5 rounded-full bg-current" style={{ height: Math.max(1, w * 0.75) }} />
+                  </Btn>
+                ))}
+              </div>
+              {/* The style beside the thickness: as drawn, by hand, as a line drawing; all three read fill, colour and
+                  thickness alike. An older page draws every shape as drawn. */}
+              <div className="flex items-center gap-0.5" role="group" aria-label={t('context.style')}>
+                {SHAPE_LOOKS.map((look) => (
+                  <Btn key={look} label={t(`context.styles.${look}`)} pressed={first?.kind === 'shape' && lookOf(first.look) === look} onClick={() => actions.change((x) => (x.kind === 'shape' ? { ...x, look: look === 'smooth' ? undefined : look } : x))}>
+                    <LookIcon look={look} />
                   </Btn>
                 ))}
               </div>
