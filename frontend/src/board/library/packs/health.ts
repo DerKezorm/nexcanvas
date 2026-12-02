@@ -1,6 +1,6 @@
 /**
  * Health: heart and pulse, plasters and pills, syringe, thermometer, stethoscope, aids like wheelchair and crutches,
- * first aid, hospital bed, body parts (tooth, eye, ear, lungs, bone), hygiene, prescription and fever chart.
+ * first aid, hospital bed, body parts (tooth, eye, ear, lungs, bone), hygiene and toothbrush, prescription and fever chart.
  */
 import { BELOW, circle, ellipse, mark, path, rect, stroke, through } from '../draw'
 import type { ShapeDef, ShapeElement } from '../types'
@@ -246,17 +246,15 @@ export const SHAPES: ShapeDef[] = [
     path('M24.8 11H75.2A11 11 0 1 1 90.6 22A11 11 0 1 1 75.2 33H24.8A11 11 0 1 1 9.4 22A11 11 0 1 1 24.8 11Z'),
     mark('M30 17H62', 2.5),
   ], ['knochen', 'skelett', 'bruch', 'orthopaedie', 'bone']),
-  item('arm-sling', 'Arm in der Schlinge', 'Arm in a sling', 100, 96, BLUE, [
-    ...tube('M12 44L38 4H62L88 44', 7, 3.8),
-    path('M4 40H96L56 92Q50 96 44 92Z'),
-    mark('M50 40V88', 1.5),
-    rect(8, 38, 72, 22, { rx: 9, f: 'paper' }),
-    soft('M26 40V58M42 40V58M58 40V58', 1.5),
-    path('M76 39H88Q98 39 98 49Q98 59 88 59H76Z', { f: 'paper' }),
-    stroke('M89 46H97M89 52H97', 1.5),
-    path('M80 40Q82 32 92 34Q94 38 88 40Z', { f: 'paper' }),
-  ], ['gips', 'schlinge', 'arm', 'bruch', 'verletzung', 'sling']),
   // ---------- Hygiene and papers ----------
+  item('toothbrush', 'Zahnbürste', 'Toothbrush', 100, 56, BLUE, [
+    rect(66, 22, 30, 20, { rx: 2, f: 'paper' }),
+    soft('M72 24V40M78 24V40M84 24V40M90 24V40', 1.5),
+    path('M9 40H50Q58 40 62 38H92Q98 38 98 45V47Q98 54 92 54H62Q58 52 50 52H9Q2 52 2 46Q2 40 9 40Z'),
+    rect(12, 43, 22, 6, { rx: 3, f: 'soft' }),
+    path('M62 24C58 14 66 6 74 10C78 0 94 2 94 12C100 12 100 24 93 24Z', { f: 'paper' }),
+    path('M68 17Q77 11 86 14', { f: 'none', s: 'fill', w: 3.5 }),
+  ], ['zahnbuerste', 'zaehne putzen', 'zahnpflege', 'zahnpasta', 'hygiene', 'toothbrush']),
   item('soap', 'Seife', 'Soap', 100, 76, TEAL, [
     circle(28, 22, 10, { f: 'paper' }),
     circle(54, 15, 13, { f: 'paper' }),
