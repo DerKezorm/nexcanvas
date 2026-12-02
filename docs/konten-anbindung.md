@@ -86,8 +86,8 @@ Module samt Vertragstests aus. Kein Modulfehler, kein Umweg mit `TODO`. Fragen B
 
 **Einstellungen** nach Bauplan: `pages/SettingsPage.tsx` mit `SettingsLayout`/`SettingsNav`/`SettingsPage` des Bausatzes,
 Bereiche in `pages/settings/areas.ts`, Inhalt in `SettingsAreas.tsx`. Mein Konto: Profil, Sicherheit, Darstellung
-(„Aussehen“ am Konto, dazu Startseite, Board, Arbeiten auf dem Board), Bereiche, Teams, Formen, Verbindungen
-(API-Schlüssel). Server: Allgemein (Grenzen, Funktionen für alle Konten, Sprachen), Verbindungen (Schnittstellen),
+(„Aussehen“ am Konto, dazu Startseite, Board, Arbeiten auf dem Board), Bereiche, Formen, Benachrichtigungen (seit
+0.12.0), Verbindungen (API-Schlüssel). Teams gibt es seit 0.12.0 nicht mehr. Server: Allgemein (Grenzen, Funktionen für alle Konten, Sprachen), Verbindungen (Schnittstellen),
 Anmeldung, Mail, Speicher und Sicherung, Formen für alle, Konten (Konten, Einladungen, Was du siehst, API-Schlüssel aller
 Konten, Alle Bereiche), Log. Über nexcanvas. Hell/Dunkel gilt am Konto (`takeAccountTheme` beim Laden, auch der
 Schalter im Kopf). Alte Adressen (`/settings?tab=…&sub=…`, `/account?tab=…`, `/account?linked=…`, `/about`) leiten um
@@ -120,7 +120,7 @@ Medien nicht ausgepackt, Fakt `boards` umbenannt, Datenbank nicht zurückkopiert
 ### Für Phase C übrig
 
 - Modul mcp an der beschriebenen Andockstelle; Karte „KI-Werkzeuge (MCP)“, MCP unter „Schnittstellen“.
-- Fachkarten Teams, Formpakete und das Mitgliederfenster nutzen intern noch `pages/settings/ui.tsx` (FRAGEN B3).
+- Fachkarten Teams, Formpakete und das Mitgliederfenster nutzen intern noch `pages/settings/ui.tsx` (FRAGEN B3). Erledigt: `ui.tsx` ist weg, Teams seit 0.12.0 auch.
 
 ### Durchgang „Module“, Phase C (30.11.2026)
 

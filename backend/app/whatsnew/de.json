@@ -18,6 +18,16 @@
         "body": "Teilt jemand einen Bereich mit dir, kommt wie bisher eine Mail mit dem Namen, deinem Recht und einem Knopf dorthin, sobald der Server Mail verschicken kann. Im neuen Bereich „Benachrichtigungen“ schaltest du sie für dich ab und wieder an; ab Werk ist sie an."
       },
       {
+        "title": "Passkeys",
+        "where": "Mein Konto › Sicherheit",
+        "body": "Anmelden mit Fingerabdruck, Gesicht oder der PIN des Geräts, ohne Passwort. Ein Passkey zählt auch als zweiter Faktor."
+      },
+      {
+        "title": "Als App installieren",
+        "where": "Mein Konto › Verbindungen",
+        "body": "nexcanvas lässt sich als Web-App installieren und startet dann im eigenen Fenster ohne Browserleiste, mit eigenem Symbol. Gibt es eine neue Version, sagt es eine Leiste mit „Neu laden“."
+      },
+      {
         "title": "Rechte in Bereichen anderer",
         "where": "Server › Konten › Alle Bereiche",
         "body": "Ein Bereich, der nicht mit dir geteilt ist, öffnet „Rechte in …“: Mitglieder und ihr Recht ändern, jemanden mit Benutzernamen aufnehmen oder herausnehmen. Alle im Bereich erfahren es unter „Neu für dich“, wie bisher.",
@@ -26,9 +36,11 @@
     ],
     "smallTitle": "Außerdem",
     "small": [
-      "Die Tabellen der Teams bleiben unverändert in der Datenbank stehen, und vor der Umstellung entsteht eine Sicherung. So führt der Weg zurück zu 0.11.0.",
+      "Die Tabellen der Teams bleiben in der Datenbank stehen, nur nicht mehr gelesen, und vor der Umstellung entsteht eine Sicherung.",
       "Der Schalter „Teamleitungen ändern ihre Teams“ ist weg.",
       "Die Board-Suche (Strg K) und die Formensuche leeren sich mit dem X oder mit Escape, der Cursor bleibt drin; ein zweites Escape schließt die Board-Suche.",
+      "Eine eigene Sprache unter Server › Allgemein › Sprachen übersetzt jetzt auch die Karten, die in jeder nex-App gleich sind (Log, Sicherung, Schlüssel, Teilen …); die Vorlage zum Herunterladen enthält ihre Wörter.",
+      "Startet eine neue Version zum ersten Mal auf den Daten einer älteren, legt nexcanvas vorher eine Sicherung an.",
       "Keine neuen Variablen, Ports oder Pfade."
     ]
   },
