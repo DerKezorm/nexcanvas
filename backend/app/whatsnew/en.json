@@ -1,4 +1,31 @@
 {
+  "0.12.0": {
+    "lead": "Teams are gone: sharing in nexcanvas now works exactly as in the other nex apps, with people. Whoever had a space through a team keeps it, shared with them at the same right.",
+    "sections": [
+      {
+        "title": "Access stays, teams go",
+        "where": "Space › Share",
+        "body": "At the first start every person in a team gets the space shared with them at the team’s right; whoever had a higher one keeps it. Nobody loses a space, and “Has access” now lists everybody who gets in. Whoever managed through a team manages on."
+      },
+      {
+        "title": "No teams in the settings any more",
+        "where": "My account › Spaces",
+        "body": "The page “Teams” and the button “Teams” at every space are gone. A space is shared with “Share” at the space, with every account of the server to choose from."
+      },
+      {
+        "title": "Rights in spaces of others",
+        "where": "Server › Accounts › All spaces",
+        "body": "A space that is not shared with you opens “Rights in …”: change members and their rights, put somebody in by username or take them out. Everybody in the space is told under “New for you”, as before.",
+        "operator": true
+      }
+    ],
+    "smallTitle": "Also",
+    "small": [
+      "The tables of the teams stay unchanged in the database, and a backup is made before the change. That is the way back to 0.11.0.",
+      "The switch “Team leads change their teams” is gone.",
+      "No new variables, ports or paths."
+    ]
+  },
   "0.11.0": {
     "lead": "nexcanvas shares spaces as every nex app does now, has new settings and AI tools over MCP, and accounts, sign-in, backups and the log work as in the other nex apps.",
     "sections": [
@@ -59,7 +86,6 @@
     ],
     "smallTitle": "Also",
     "small": [
-      "Teams keep their rights in spaces and their own dialog under My account › Spaces › Teams.",
       "Whoever gets a space shared also hears of it by mail, where the operator set up a mail server.",
       "Whoever only reads or edits a space leaves it through “…” next to its name.",
       "New people are invited by the operator under Server › Accounts; invitation links from a space are gone.",

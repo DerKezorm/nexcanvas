@@ -1,4 +1,31 @@
 {
+  "0.12.0": {
+    "lead": "Teams fallen weg: Teilen läuft in nexcanvas jetzt genau wie in den anderen nex-Apps, mit Personen. Wer einen Bereich über ein Team hatte, behält ihn: Er ist jetzt mit der Person selbst geteilt, mit demselben Recht.",
+    "sections": [
+      {
+        "title": "Zugriff bleibt, Teams gehen",
+        "where": "Bereich › Teilen",
+        "body": "Beim ersten Start bekommt jede Person eines Teams den Bereich mit dem Recht des Teams selbst geteilt; hatte sie schon ein höheres, bleibt das. Niemand verliert einen Bereich, und unter „Hat Zugriff“ steht jetzt jede Person, die hineinkommt. Wer über ein Team verwaltet hat, verwaltet weiter."
+      },
+      {
+        "title": "Keine Teams mehr in den Einstellungen",
+        "where": "Mein Konto › Bereiche",
+        "body": "Die Seite „Teams“ und der Knopf „Teams“ an jedem Bereich sind weg. Teilen geht über „Teilen“ am Bereich, mit allen Konten des Servers zur Auswahl."
+      },
+      {
+        "title": "Rechte in Bereichen anderer",
+        "where": "Server › Konten › Alle Bereiche",
+        "body": "Ein Bereich, der nicht mit dir geteilt ist, öffnet „Rechte in …“: Mitglieder und ihr Recht ändern, jemanden mit Benutzernamen aufnehmen oder herausnehmen. Alle im Bereich erfahren es unter „Neu für dich“, wie bisher.",
+        "operator": true
+      }
+    ],
+    "smallTitle": "Außerdem",
+    "small": [
+      "Die Tabellen der Teams bleiben unverändert in der Datenbank stehen, und vor der Umstellung entsteht eine Sicherung. So führt der Weg zurück zu 0.11.0.",
+      "Der Schalter „Teamleitungen ändern ihre Teams“ ist weg.",
+      "Keine neuen Variablen, Ports oder Pfade."
+    ]
+  },
   "0.11.0": {
     "lead": "nexcanvas teilt Bereiche jetzt wie alle nex-Apps, hat neue Einstellungen und KI-Werkzeuge über MCP, und Konten, Anmeldung, Sicherung und Log arbeiten wie in den anderen nex-Apps.",
     "sections": [
@@ -59,7 +86,6 @@
     ],
     "smallTitle": "Außerdem",
     "small": [
-      "Teams behalten ihre Rechte in Bereichen und ihren eigenen Dialog unter Mein Konto › Bereiche › Teams.",
       "Wer einen Bereich geteilt bekommt, erfährt es auch per Mail, wenn der Betreiber einen Mailserver eingerichtet hat.",
       "Wer einen Bereich nur liest oder bearbeitet, verlässt ihn über „…“ neben seinem Namen.",
       "Neue Personen lädt der Betreiber unter Server › Konten ein; Einladungslinks aus einem Bereich gibt es nicht mehr.",

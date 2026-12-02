@@ -2,5 +2,9 @@
   "0.10.0": {
     "de": "sha256-Mwp+LsFro65PahmYrolH5NOtngGAMXnPyHDagHrK5Js=",
     "en": "sha256-0WqDpy3t1VKqJKzNKtgq84vtoC7srHYjXV5v+a2HO68="
+  },
+  "0.11.0": {
+    "de": "sha256-6dBVtAun225Dy5T8CkBGkBN0lNPDN70q68byD4ve+xs=",
+    "en": "sha256-8HmWPU6beQb2y99k9Xak3r5PfglHeqyenDfTJTvkR8w="
   }
 }
