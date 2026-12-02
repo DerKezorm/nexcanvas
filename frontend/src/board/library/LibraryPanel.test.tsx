@@ -51,6 +51,8 @@ describe('the look of the library', () => {
     expect(options.map((o) => o.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
     await act(async () => options[1].click())
     expect(chosen).toEqual(['sketch'])
+    await show('sketch', chosen)
+    expect([...box.querySelectorAll('[data-testid="library-look"] [role="radio"]')].map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
   })
 
   it('draws its shapes in the chosen look', async () => {
