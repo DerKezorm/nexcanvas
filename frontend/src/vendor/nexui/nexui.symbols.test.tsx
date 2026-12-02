@@ -72,16 +72,28 @@ const COLORS: ColorChoice[] = [
 ]
 
 describe('the catalogue of symbols (since 1.6.0)', () => {
-  it('holds 260 symbols in 18 groups, each by its lucide name, none twice, every group used', () => {
-    expect(SYMBOLS).toHaveLength(260)
+  it('holds 272 symbols in 18 groups, each by its lucide name, none twice, every group used', () => {
+    expect(SYMBOLS).toHaveLength(272)
     expect(SYMBOL_GROUPS).toHaveLength(18)
     const names = SYMBOLS.map((entry) => entry.name)
-    expect(new Set(names).size).toBe(260)
+    expect(new Set(names).size).toBe(272)
     for (const name of names) expect(name).toMatch(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
     for (const group of SYMBOL_GROUPS) expect(SYMBOLS.some((entry) => entry.group === group), group).toBe(true)
     expect(names.slice(0, 3)).toEqual(['list', 'list-checks', 'circle-check'])
     // What nextasks lacked: the chef's hat of nexnotes.
     expect(isSymbol('chef-hat')).toBe(true)
+  })
+
+  it("holds since 1.7.0 the twelve lucide symbols nexlore's spaces and folders carried (scan-box as scan), each in its group", () => {
+    const added = {
+      'archive-x': 'general', key: 'general', apple: 'food', 'layout-dashboard': 'work', 'notepad-text': 'work',
+      'book-dashed': 'learning', 'test-tube-diagonal': 'learning', play: 'leisure', 'code-xml': 'tech',
+      'database-backup': 'tech', network: 'tech', scan: 'tech',
+    }
+    expect(Object.fromEntries(SYMBOLS.filter((entry) => entry.name in added).map((entry) => [entry.name, entry.group]))).toEqual(added)
+    // The classic key is its own symbol now; nexnotes' earlier `key` still means the round one.
+    expect([NEXUI_TEXTS.de.symbols.names.key, NEXUI_TEXTS.de.symbols.names['key-round']]).toEqual(['Schlüssel, klassisch', 'Schlüssel'])
+    expect(symbolFromAppName('key', 'nexnotes')).toBe('key-round')
   })
 
   it('names every symbol and group in German, English and French', () => {
@@ -106,6 +118,18 @@ describe('the catalogue of symbols (since 1.6.0)', () => {
     expect(symbolFromAppName('nonsense', 'nextasks')).toBeNull()
     // Every earlier nexnotes name lands on its own symbol.
     for (const entry of SYMBOLS) if (entry.was) expect(symbolFromAppName(entry.was, 'nexnotes'), entry.was).toBe(entry.name)
+  })
+
+  it("maps nexlore's own names and its `l:` lucide names since 1.7.0, and nothing the catalogue does not hold", () => {
+    expect(['home', 'idea', 'template', 'book', 'travel', 'health'].map((name) => symbolFromAppName(name, 'nexlore'))).toEqual([
+      'house', 'lightbulb', 'file-text', 'book-open', 'plane', 'pill',
+    ])
+    expect(['l:server', 'l:code-xml', 'l:key', 'l:book', 'l:scan-box'].map((name) => symbolFromAppName(name, 'nexlore'))).toEqual([
+      'server', 'code-xml', 'key', 'book', 'scan',
+    ])
+    expect(['l:no-such', 'house', 'l:', 'toString'].map((name) => symbolFromAppName(name, 'nexlore'))).toEqual([null, null, null, null])
+    for (const name of ['archive', 'book', 'calendar', 'code', 'cooking', 'folder', 'globe', 'health', 'heart', 'home', 'idea', 'image', 'leaf', 'lock', 'money', 'music', 'school', 'server', 'star', 'template', 'tool', 'travel', 'users', 'work'])
+      expect(isSymbol(symbolFromAppName(name, 'nexlore')), name).toBe(true)
   })
 
   it('finds by the start of a word, without accents, in the names given and the search words of both languages', () => {
@@ -189,7 +213,7 @@ describe('SymbolPicker (since 1.6.0)', () => {
   it('shows every symbol in its group, named in the page language, with one stop in the tab order on the chosen one', () => {
     const { root, group } = open()
     const radios = getAllByRole(group, 'radio')
-    expect(radios).toHaveLength(260)
+    expect(radios).toHaveLength(272)
     expect(radios.filter((radio) => radio.tabIndex === 0).map((radio) => radio.dataset.symbol)).toEqual(['dog'])
     expect(getByRole(group, 'radio', { name: 'Hund' }).getAttribute('aria-checked')).toBe('true')
     expect(root.querySelector('[data-group="food"] p')?.textContent).toBe('Essen und Trinken')
@@ -243,6 +267,39 @@ describe('SymbolPicker (since 1.6.0)', () => {
     expect([dog.getAttribute('aria-checked'), dog.tabIndex]).toEqual(['true', 0])
     expect(dog.style.color).not.toBe('')
     expect(getByRole(group, 'radio', { name: 'Katze' }).style.color).toBe('')
+  })
+
+  it('offers "Ohne Symbol" first with `none` since 1.7.0, as the stop when none is chosen, and not in a search', () => {
+    picked = vi.fn()
+    const Pick = ({ start }: { start: string }) => {
+      const [value, setValue] = useState(start)
+      return <SymbolPicker value={value} onChange={(name) => (picked(name), setValue(name))} none />
+    }
+    const root = show(
+      <NexuiLanguage language="de">
+        <Pick start="" />
+      </NexuiLanguage>,
+    )
+    const group = getByRole(root, 'radiogroup', { name: 'Symbol' })
+    const radios = getAllByRole(group, 'radio')
+    expect(radios).toHaveLength(273)
+    expect([radios[0]!.getAttribute('aria-label'), radios[0]!.getAttribute('aria-checked'), radios[0]!.tabIndex]).toEqual(['Ohne Symbol', 'true', 0])
+    expect(radios.filter((radio) => radio.tabIndex === 0)).toHaveLength(1)
+    act(() => fireEvent.click(getByRole(group, 'radio', { name: 'Katze' })))
+    expect(picked).toHaveBeenLastCalledWith('cat')
+    expect(getByRole(group, 'radio', { name: 'Ohne Symbol' }).tabIndex).toBe(-1)
+    act(() => fireEvent.click(getByRole(group, 'radio', { name: 'Ohne Symbol' })))
+    expect(picked).toHaveBeenLastCalledWith('')
+    typeInto(getByRole(root, 'searchbox'), 'katze')
+    expect(queryByRole(group, 'radio', { name: 'Ohne Symbol' })).toBeNull()
+    // In a search the stop is the first match, as without `none`.
+    expect(getAllByRole(group, 'radio').map((radio) => [radio.dataset.symbol, radio.tabIndex])).toEqual([['cat', 0]])
+  })
+
+  it('has no "Ohne Symbol" without `none`', () => {
+    const { group } = open({ start: '' })
+    expect(queryByRole(group, 'radio', { name: 'Ohne Symbol' })).toBeNull()
+    expect(getAllByRole(group, 'radio')[0]!.tabIndex).toBe(0)
   })
 })
 
@@ -385,6 +442,20 @@ describe('SymbolColorDialog (since 1.6.0)', () => {
     expect(dialog.querySelector<SVGElement>('[data-testid="look-preview"] [data-symbol]')?.dataset.symbol).toBe('list')
     act(() => fireEvent.submit(dialog.querySelector('form')!))
     expect(saved).not.toHaveBeenCalled()
+  })
+
+  it('takes "Ohne Symbol" with `noSymbol` since 1.7.0 and shows the fallback on top for it', () => {
+    const saved = vi.fn<(value: SymbolColor) => void>()
+    show(
+      <NexuiLanguage language="de">
+        <SymbolColorDialog value={{ symbol: 'server', color: '' }} noSymbol none fallback="folder" onSave={saved} onClose={() => undefined} recentKey={null} />
+      </NexuiLanguage>,
+    )
+    const dialog = getByRole(document.body, 'dialog')
+    act(() => fireEvent.click(getByRole(dialog, 'radio', { name: 'Ohne Symbol' })))
+    expect(dialog.querySelector<SVGElement>('[data-testid="look-preview"] [data-symbol]')?.dataset.symbol).toBe('folder')
+    act(() => fireEvent.click(getByRole(dialog, 'button', { name: 'Speichern' })))
+    expect(saved).toHaveBeenCalledWith({ symbol: '', color: '' })
   })
 })
 

@@ -3,15 +3,18 @@
  * `SymbolPicker`, which nextasks, nextime and nexfolk copied).
  *
  * `SymbolPicker`: a search over the names in the page's language, in German and in English and over the search words
- * of both, otherwise all 260 symbols in their 18 groups. One stop in the tab order: the arrow keys move inside the
+ * of both, otherwise all 272 symbols in their 18 groups. One stop in the tab order: the arrow keys move inside the
  * grid (up and down by a row, the nearest symbol by position, as the groups' rows differ in length), Home and End go to
  * the first and the last; Enter or Space on a symbol takes it, Enter in the search takes the only match (and never
  * sends the form around it). The chosen one stays marked, also when the search hides it; with a colour it shows in it.
+ * Since 1.7.0 `none` puts "Ohne Symbol" (value `''`, drawn as Ban) first, above the groups, for an app whose things
+ * may go back to a mark it works out itself (nexlore's spaces and folders); a search leaves it out.
  *
  * `SymbolMark`: a stored symbol drawn in a colour. A name the catalogue does not know is never drawn as given: the
  * fallback stands in (`list` unless the app names another, nexnotes' folders `folder`). A colour that is neither
  * `#rrggbb` nor `var(--…)` is left out: the mark takes the colour of the text around it.
  */
+import { Ban } from 'lucide-react'
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
 import { symbolColor } from './colors'
@@ -68,6 +71,7 @@ export function SymbolPicker({
   color,
   label,
   hideLabel = false,
+  none = false,
   testId,
 }: {
   /** The chosen symbol (a lucide name), `''` for none. */
@@ -79,6 +83,8 @@ export function SymbolPicker({
   label?: string
   /** Only for readers (a dialog that names the choice itself). */
   hideLabel?: boolean
+  /** Since 1.7.0: "Ohne Symbol" (`''`) is a choice, first above the groups. */
+  none?: boolean
   testId?: string
 }) {
   const texts = useNexuiTexts()
@@ -94,8 +100,9 @@ export function SymbolPicker({
     [query, names],
   )
   const searching = query.trim() !== ''
-  // The one stop in the tab order: the chosen symbol if it shows, else the first.
-  const stop = found.some((entry) => entry.name === value) ? value : found[0]?.name
+  const withNone = none && !searching
+  // The one stop in the tab order: the chosen symbol if it shows ("Ohne Symbol" for ''), else the first.
+  const stop = found.some((entry) => entry.name === value) ? value : withNone ? '' : found[0]?.name
   const paint = symbolColor(color)
   const name = label ?? texts.symbolLabel
 
@@ -158,6 +165,31 @@ export function SymbolPicker({
     )
   }
 
+  const noneButton = () => {
+    const chosen = value === ''
+    return (
+      <button
+        type="button"
+        role="radio"
+        aria-checked={chosen}
+        aria-label={texts.symbolWithout}
+        title={texts.symbolWithout}
+        tabIndex={stop === '' ? 0 : -1}
+        onClick={() => onChange('')}
+        data-symbol=""
+        data-testid="symbol-none"
+        className={
+          `grid h-9 w-full min-w-0 cursor-pointer place-items-center rounded-[9px] border-0 p-0 transition-colors ${FOCUS} ` +
+          (chosen
+            ? 'bg-[color-mix(in_srgb,var(--nexui-accent)_14%,transparent)] text-[var(--nexui-accent-text)] ring-2 ring-[var(--nexui-accent)]'
+            : `bg-transparent ${MUTED} hover:bg-[var(--nexui-surface-hover)] hover:text-[var(--nexui-text)]`)
+        }
+      >
+        <Ban aria-hidden className="h-[18px] w-[18px]" strokeWidth={2} />
+      </button>
+    )
+  }
+
   return (
     <fieldset data-part="symbol-picker" data-testid={testId} className="m-0 min-w-0 border-0 p-0">
       <legend className={hideLabel ? 'sr-only' : `${LABEL} mb-1 p-0`}>{name}</legend>
@@ -191,12 +223,15 @@ export function SymbolPicker({
             <p className={`${PLAIN} py-3 text-sm leading-5 ${MUTED}`}>{texts.symbolNone}</p>
           )
         ) : (
-          SYMBOL_GROUPS.map((group) => (
-            <div key={group} className="mb-3 last:mb-0" data-group={group}>
-              <p className={`${PLAIN} mb-1.5 text-[11px] leading-4 font-semibold tracking-wider uppercase ${MUTED}`}>{texts.symbols.groups[group]}</p>
-              <div className={CELLS}>{found.filter((entry) => entry.group === group).map(button)}</div>
-            </div>
-          ))
+          <>
+            {withNone && <div className={`${CELLS} mb-3`}>{noneButton()}</div>}
+            {SYMBOL_GROUPS.map((group) => (
+              <div key={group} className="mb-3 last:mb-0" data-group={group}>
+                <p className={`${PLAIN} mb-1.5 text-[11px] leading-4 font-semibold tracking-wider uppercase ${MUTED}`}>{texts.symbols.groups[group]}</p>
+                <div className={CELLS}>{found.filter((entry) => entry.group === group).map(button)}</div>
+              </div>
+            ))}
+          </>
         )}
       </div>
     </fieldset>

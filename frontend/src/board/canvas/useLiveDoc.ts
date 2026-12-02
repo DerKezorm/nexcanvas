@@ -40,6 +40,24 @@ export interface Peer {
   pointer?: { x: number; y: number }
   editing?: string | null
   selection?: string[]
+  /** The account behind it: the own one in another window or on another device is not a peer to show. */
+  account?: number
+}
+
+/**
+ * The others on the board from the awareness states: never this window, and never the own account in another window
+ * (an old tab, the installed app): its pointer and its selection would show as frames nobody here drew (decided
+ * 02.12.2026).
+ */
+export function peersOf(states: Map<number, Record<string, unknown>>, own: number, account?: number): Peer[] {
+  const list: Peer[] = []
+  states.forEach((state, client) => {
+    if (client === own || !state?.user) return
+    const user = state.user as { name: string; color: string; account?: number }
+    if (account !== undefined && user.account === account) return
+    list.push({ client, ...user, pointer: state.pointer as Peer['pointer'], editing: state.editing as Peer['editing'], selection: state.selection as Peer['selection'] })
+  })
+  return list
 }
 
 const LOCAL = Symbol('local')
@@ -101,7 +119,8 @@ function diffInto(text: Y.Text, before: string, after: string): void {
   if (endAfter > start) text.insert(start, after.slice(start, endAfter))
 }
 
-export function useLiveDoc(boardId: string, me: { name: string; color: string }, reader = false) {
+export function useLiveDoc(boardId: string, me: { name: string; color: string; account?: number }, reader = false) {
+  const self = me
   const [ydoc, setYdoc] = useState(() => new Y.Doc())
   const readerRef = useRef(reader)
   readerRef.current = reader
@@ -205,14 +224,7 @@ export function useLiveDoc(boardId: string, me: { name: string; color: string },
         live.disconnect()
       }
     })
-    const changedPeers = () => {
-      const list: Peer[] = []
-      live.awareness.getStates().forEach((state, client) => {
-        if (client === ydoc.clientID || !state?.user) return
-        list.push({ client, ...(state.user as { name: string; color: string }), pointer: state.pointer, editing: state.editing, selection: state.selection })
-      })
-      setPeers(list)
-    }
+    const changedPeers = () => setPeers(peersOf(live.awareness.getStates(), ydoc.clientID, self.account))
     live.awareness.on('change', changedPeers)
     return () => {
       live.awareness.off('change', changedPeers)

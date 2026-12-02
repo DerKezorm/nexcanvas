@@ -26,6 +26,7 @@ export function SymbolColorDialog({
   onClose,
   colors = [],
   none = false,
+  noSymbol = false,
   recentKey,
   title,
   name,
@@ -44,6 +45,8 @@ export function SymbolColorDialog({
   colors?: readonly ColorChoice[]
   /** True: "No colour" is a choice. */
   none?: boolean
+  /** Since 1.7.0, true: "Ohne Symbol" is a choice (`SymbolPicker none`); the look on top shows `fallback` for it. */
+  noSymbol?: boolean
   /** Where this browser keeps the own colours used last (see `ColorField`). */
   recentKey?: string | null
   /** The dialog's title ("Symbol und Farbe" by default). */
@@ -83,7 +86,7 @@ export function SymbolColorDialog({
           none={none}
           recentKey={recentKey}
         />
-        <SymbolPicker value={chosen.symbol} onChange={(symbol) => setChosen((now) => ({ ...now, symbol }))} color={paint} />
+        <SymbolPicker value={chosen.symbol} onChange={(symbol) => setChosen((now) => ({ ...now, symbol }))} color={paint} none={noSymbol} />
         {error && (
           <p role="alert" className={`${PLAIN} text-sm leading-5 text-[var(--nexui-danger)]`}>
             {error}

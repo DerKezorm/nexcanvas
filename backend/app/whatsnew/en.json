@@ -54,8 +54,8 @@
       },
       {
         "title": "The style of each shape",
-        "where": "Board › Shape › Outline",
-        "body": "Beside the line thickness you set smooth, sketch or line for each shape. All three follow the fill, the outline colour and the line thickness, and a sketch looks the same every time the board opens. This holds for shapes you saved or installed and for the basic shapes of the toolbar as well."
+        "where": "Board › Shape › Style",
+        "body": "With the “Style” button in the bar above the shape you set smooth, sketch or line for each shape. All three follow the fill, the outline colour and the line thickness, and a sketch looks the same every time the board opens. This holds for shapes you saved or installed and for the basic shapes of the toolbar as well."
       },
       {
         "title": "Each package on and off",
@@ -72,6 +72,9 @@
       "The buttons in every dialog look as in the other nex apps.",
       "The board pictures for other programs show each shape in its style as well.",
       "An older version of nexcanvas shows every shape smooth; the style is kept all the same.",
+      "A shape's style has a button of its own in the bar above it, the outline a sign of its own.",
+      "For shapes drawn only in lines (the line icons) the colour button sets the line colour; they have no fill.",
+      "Your own account in a second window no longer shows a pointer or selection frames, only other people do.",
       "No new variables, ports or paths."
     ]
   },

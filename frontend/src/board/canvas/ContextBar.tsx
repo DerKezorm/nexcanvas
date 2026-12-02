@@ -8,7 +8,7 @@ import {
   AlignStartVertical,
   AlignVerticalDistributeCenter,
   AlignCenter, AlignLeft, AlignRight,
-  ArrowDownToLine, ArrowLeftRight, ArrowRight, ArrowUpToLine, Bold, Copy, Eye, EyeOff, Group, ImageDown, Italic, LayoutGrid, Lock, LockOpen, Minus, PaintBucket, Spline, Strikethrough, Trash2, Type, Underline, Ungroup, Waypoints,
+  ArrowDownToLine, ArrowLeftRight, ArrowRight, ArrowUpToLine, Bold, Copy, Eye, EyeOff, Group, ImageDown, Italic, LayoutGrid, Lock, LockOpen, Minus, Spline, SquareDashed, Strikethrough, Trash2, Type, Underline, Ungroup, Waypoints,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -20,6 +20,7 @@ import type { SpanLook } from '../rich'
 import { alignOf, chosenSize, hasWords, lookOn, textSizeOf } from '../textLook'
 import { OUTLINE_WEIGHTS, outlineOf, type FrameItem, type Item, type LineItem, type NoteColor, type TextAlign } from '../types'
 import { LookIcon } from '../library/LookIcon'
+import { useLibrary } from '../library/registry'
 import { LOOKS as SHAPE_LOOKS, lookOf } from '../library/looks'
 import { SizeChoices, SizeLabel } from './SizePicker'
 import { SHAPES } from './Toolbar'
@@ -120,7 +121,8 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
   docked?: boolean
 }) {
   const { t } = useTranslation()
-  const [panel, setPanel] = useState<'fill' | 'stroke' | 'shape' | 'arrange' | 'text' | 'size' | null>(null)
+  const library = useLibrary()
+  const [panel, setPanel] = useState<'fill' | 'stroke' | 'look' | 'shape' | 'arrange' | 'text' | 'size' | null>(null)
   const kinds = new Set<string>([...items.map((i) => i.kind), ...lines.map(() => 'line')])
   const only = kinds.size === 1 ? [...kinds][0] : null
   const first = items[0]
@@ -134,8 +136,17 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
   const size = head ? (head.kind === 'text' ? textSizeOf(head) : chosenSize(head)) : null
   const colorLabel = (c: string) => (c === 'auto' ? t('colors.auto') : c === 'none' ? t('colors.none') : c)
 
+  // A shape of a package drawn only in lines (the line icons) has no area to fill: its colour is its line colour, so the
+  // colour button sets that (decided 02.12.2026, the fill colour had no effect on it).
+  const linesOnly = (x: Item) => {
+    if (x.kind !== 'shape' || !x.lib) return false
+    const def = library.lookup(x.lib)
+    return !!def && !def.elements.some((el) => el.t !== 'line' && el.f === 'fill')
+  }
+  const allLines = items.length > 0 && items.every(linesOnly)
   const setFill = (c: string) =>
     actions.change((x) => {
+      if (x.kind === 'shape' && linesOnly(x)) return { ...x, stroke: c }
       if (x.kind === 'shape') return { ...x, fill: c }
       if (x.kind === 'ink' || x.kind === 'line' || x.kind === 'frame') return { ...x, color: c }
       return x
@@ -166,14 +177,18 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
           </div>
         )}
         {(only === 'shape' || only === 'text' || only === 'ink' || only === 'line' || only === 'frame') && (
-          <Btn label={only === 'shape' ? t('context.fill') : t('context.color')} onClick={() => setPanel(panel === 'fill' ? null : 'fill')} pressed={panel === 'fill'}>
-            <span className="h-4 w-4 rounded-full ring-1 ring-ink-600" style={{ background: paint(first?.kind === 'shape' ? first.fill : first && 'color' in first ? first.color : lines[0]?.color ?? 'auto') }} />
+          <Btn label={only === 'shape' && !allLines ? t('context.fill') : t('context.color')} onClick={() => setPanel(panel === 'fill' ? null : 'fill')} pressed={panel === 'fill'}>
+            <span className="h-4 w-4 rounded-full ring-1 ring-ink-600" style={{ background: paint(first?.kind === 'shape' ? (allLines ? (first.stroke === 'none' ? 'auto' : first.stroke) : first.fill) : first && 'color' in first ? first.color : lines[0]?.color ?? 'auto') }} />
           </Btn>
         )}
         {only === 'shape' && (
           <>
             <Btn label={t('context.stroke')} onClick={() => setPanel(panel === 'stroke' ? null : 'stroke')} pressed={panel === 'stroke'}>
-              <PaintBucket className="h-4 w-4" />
+              <SquareDashed className="h-4 w-4" />
+            </Btn>
+            {/* The style on a button of its own, showing the one the shape has: under the outline alone it was not found. */}
+            <Btn label={`${t('context.style')}: ${t(`context.styles.${lookOf(first?.kind === 'shape' ? first.look : undefined)}`)}`} onClick={() => setPanel(panel === 'look' ? null : 'look')} pressed={panel === 'look'}>
+              <LookIcon look={lookOf(first?.kind === 'shape' ? first.look : undefined)} />
             </Btn>
             <Btn label={t('context.shape')} onClick={() => setPanel(panel === 'shape' ? null : 'shape')} pressed={panel === 'shape'}>
               <Waypoints className="h-4 w-4" />
@@ -285,8 +300,8 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
           {panel === 'fill' && (
             <div className="flex flex-col gap-2.5">
               <Swatches
-                rows={only === 'shape' ? [FILLS] : PALETTE_ROWS}
-                value={first?.kind === 'shape' ? first.fill : first && 'color' in first ? first.color : lines[0]?.color}
+                rows={only === 'shape' && !allLines ? [FILLS] : PALETTE_ROWS}
+                value={first?.kind === 'shape' ? (allLines ? first.stroke : first.fill) : first && 'color' in first ? first.color : lines[0]?.color}
                 onPick={pickColor}
                 label={colorLabel}
               />
@@ -317,15 +332,24 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
                   </Btn>
                 ))}
               </div>
-              {/* The style beside the thickness: as drawn, by hand, as a line drawing; all three read fill, colour and
-                  thickness alike. An older page draws every shape as drawn. */}
-              <div className="flex items-center gap-0.5" role="group" aria-label={t('context.style')}>
-                {SHAPE_LOOKS.map((look) => (
-                  <Btn key={look} label={t(`context.styles.${look}`)} pressed={first?.kind === 'shape' && lookOf(first.look) === look} onClick={() => actions.change((x) => (x.kind === 'shape' ? { ...x, look: look === 'smooth' ? undefined : look } : x))}>
-                    <LookIcon look={look} />
-                  </Btn>
-                ))}
-              </div>
+            </div>
+          )}
+          {panel === 'look' && (
+            // As drawn, by hand, as a line drawing; all three read fill, colour and thickness alike. An older page draws
+            // every shape as drawn.
+            <div className="flex items-center gap-1" role="group" aria-label={t('context.style')} data-testid="look-panel">
+              {SHAPE_LOOKS.map((look) => (
+                <button
+                  key={look}
+                  type="button"
+                  aria-pressed={first?.kind === 'shape' && lookOf(first.look) === look}
+                  onClick={() => actions.change((x) => (x.kind === 'shape' ? { ...x, look: look === 'smooth' ? undefined : look } : x))}
+                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-mist-300 hover:bg-ink-800 hover:text-mist-100 aria-pressed:bg-accent-500/15 aria-pressed:text-accent-400"
+                >
+                  <LookIcon look={look} />
+                  {t(`context.styles.${look}`)}
+                </button>
+              ))}
             </div>
           )}
           {panel === 'size' && head && (

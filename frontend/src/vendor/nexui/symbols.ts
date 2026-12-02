@@ -5,9 +5,9 @@
  */
 import type { LucideIcon } from 'lucide-react'
 
-import { NEXTASKS_NAMES, SYMBOLS, type SymbolEntry } from './symbolCatalogue'
+import { NEXLORE_NAMES, NEXTASKS_NAMES, SYMBOLS, type SymbolEntry } from './symbolCatalogue'
 
-export { NEXTASKS_NAMES, SYMBOL_GROUPS, SYMBOLS } from './symbolCatalogue'
+export { NEXLORE_NAMES, NEXTASKS_NAMES, SYMBOL_GROUPS, SYMBOLS } from './symbolCatalogue'
 export type { SymbolEntry, SymbolGroup } from './symbolCatalogue'
 
 /** The symbol a thing shows when it has none or one the catalogue does not know (nextasks' default). */
@@ -44,8 +44,15 @@ export function symbolOf(name: string | null | undefined, fallback: string = DEF
  * nexfolk: `checklist`, `book` = the open book, `book-closed`) or `nextasks` (the shared list `symbole.json` of its
  * iPhone app: `idea`, `book` = the closed book, `open`). Null for a name neither list knew. Only for moving stored data
  * once: a lucide name is not an old name (`phone` was the smartphone, the lucide `phone` is the call).
+ * Since 1.7.0 `nexlore`: its 24 own names (`NEXLORE_NAMES`, `home`, `idea`, `template`) and `l:` with a lucide name
+ * (`l:server` is `server`); a lucide name the catalogue does not hold is null, as is a bare name of no list.
  */
-export function symbolFromAppName(name: string, app: 'nexnotes' | 'nextasks'): string | null {
+export function symbolFromAppName(name: string, app: 'nexnotes' | 'nextasks' | 'nexlore'): string | null {
+  if (app === 'nexlore') {
+    if (Object.hasOwn(NEXLORE_NAMES, name)) return NEXLORE_NAMES[name] ?? null
+    if (name.startsWith('l:')) return BY_NAME.has(name.slice(2)) ? name.slice(2) : null
+    return null
+  }
   if (app === 'nextasks' && name in NEXTASKS_NAMES) return NEXTASKS_NAMES[name] ?? null
   const moved = BY_NEXNOTES.get(name)
   if (moved) return moved

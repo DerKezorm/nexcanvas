@@ -54,8 +54,8 @@
       },
       {
         "title": "Der Stil an jeder Form",
-        "where": "Board › Form › Rand",
-        "body": "Neben der Linienstärke stellst du für jede Form einzeln Glatt, Skizze oder Linie ein. Alle drei folgen Füllung, Randfarbe und Linienstärke, und die Skizze sieht bei jedem Öffnen gleich aus. Das gilt auch für selbst gespeicherte und installierte Formen und für die Grundformen der Werkzeugleiste."
+        "where": "Board › Form › Stil",
+        "body": "Über den Knopf „Stil“ in der Leiste über der Form stellst du für jede Form einzeln Glatt, Skizze oder Linie ein. Alle drei folgen Füllung, Randfarbe und Linienstärke, und die Skizze sieht bei jedem Öffnen gleich aus. Das gilt auch für selbst gespeicherte und installierte Formen und für die Grundformen der Werkzeugleiste."
       },
       {
         "title": "Jedes Paket einzeln an und aus",
@@ -72,6 +72,9 @@
       "Die Knöpfe in allen Dialogen sehen aus wie in den anderen nex-Apps.",
       "Auch die Board-Bilder für andere Programme zeigen jede Form in ihrem Stil.",
       "Eine ältere Version von nexcanvas zeigt jede Form glatt; der Stil bleibt dabei erhalten.",
+      "Der Stil einer Form hat in der Leiste über ihr einen eigenen Knopf, der Rand ein eigenes Zeichen.",
+      "Bei Formen, die nur aus Linien bestehen (die Linien-Icons), setzt der Farbknopf die Linienfarbe; eine Füllung haben sie nicht.",
+      "Dein eigenes Konto in einem zweiten Fenster zeigt keinen Zeiger und keine Auswahlrahmen mehr, nur andere Personen.",
       "Keine neuen Variablen, Ports oder Pfade."
     ]
   },
