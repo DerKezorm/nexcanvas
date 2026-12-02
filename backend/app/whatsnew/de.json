@@ -1,4 +1,74 @@
 {
+  "0.11.0": {
+    "lead": "nexcanvas teilt Bereiche jetzt wie alle nex-Apps, hat neue Einstellungen und KI-Werkzeuge über MCP, und Konten, Anmeldung, Sicherung und Log arbeiten wie in den anderen nex-Apps.",
+    "sections": [
+      {
+        "title": "Teilen mit Profilbildern",
+        "where": "Bereich › Teilen",
+        "body": "Ein Bereich teilt sich über denselben Dialog wie in den anderen nex-Apps: alle Konten des Servers mit Profilbild, das Recht wählen, antippen. Wer den Bereich geteilt bekommt, sieht ihn sofort, ohne Einladung zum Annehmen, und kann ihn unter „Neu für dich“ mit einem Klick wieder verlassen. Das Recht „Schreiben“ heißt jetzt „Bearbeiten“; jedes Recht bleibt, wie es war."
+      },
+      {
+        "title": "Einstellungen in Bereichen",
+        "where": "Einstellungen",
+        "body": "Links eine Liste mit Mein Konto, Server und Über nexcanvas, jeder Bereich hat seine eigene Adresse. Alte Lesezeichen führen an den neuen Ort."
+      },
+      {
+        "title": "Hell oder dunkel an deinem Konto",
+        "where": "Mein Konto › Darstellung › Aussehen",
+        "body": "Hell, dunkel oder wie das System gilt jetzt auf allen deinen Geräten. Startseite und wie sich das Board anfühlt stehen gleich darunter."
+      },
+      {
+        "title": "Anmelden mit Name oder Adresse",
+        "where": "Anmeldeseite",
+        "body": "Neben dem Benutzernamen geht auch die eigene Mailadresse. Passwort vergessen schickt einen Link."
+      },
+      {
+        "title": "API-Schlüssel",
+        "where": "Mein Konto › Verbindungen › API-Schlüssel",
+        "body": "Die Tokens heißen jetzt API-Schlüssel. Jeder bisherige Schlüssel gilt weiter, nexdeck merkt nichts. Name und Bereiche lassen sich ändern."
+      },
+      {
+        "title": "KI-Werkzeuge (MCP)",
+        "where": "Mein Konto › Verbindungen › KI-Werkzeuge (MCP)",
+        "body": "KI-Programme lesen und durchsuchen deine Boards, legen Notizen darauf, legen Boards an und benennen sie um. Wer das Board offen hat, sieht die Notiz sofort; versteckte Rahmen bleiben versteckt. Ein Programm verbindet sich mit deiner Zustimmung im Browser oder über einen MCP-Schlüssel; je Werkzeug stellst du ein, ob es erst fragt. Ein Board in den Papierkorb legt ein Programm nur nach deinem Ja."
+      },
+      {
+        "title": "MCP-Zugang",
+        "where": "Server › Verbindungen › Schnittstellen",
+        "body": "Ab Werk aus. Eingeschaltet legst du fest, ob Programme sich selbst verbinden dürfen, wie weit sie gehen dürfen und welche Werkzeuge für alle gesperrt sind.",
+        "operator": true
+      },
+      {
+        "title": "Sicherung mit Uhrzeit",
+        "where": "Server › Speicher und Sicherung",
+        "body": "Sicherungen laufen jede Nacht, jede Woche oder jeden Monat zu einer Uhrzeit, mit einer Notiz und einer Übersicht, wie viel Platz nexcanvas belegt. Ältere Sicherungen lassen sich weiter prüfen und wiederherstellen.",
+        "operator": true
+      },
+      {
+        "title": "Log und Sprachen wie in den anderen Apps",
+        "where": "Server › Log, Server › Allgemein › Sprachen",
+        "body": "Das Log zeigt mehr auf einmal und lädt ältere Zeilen nach. Eigene Sprachen lädst du wie bisher als Datei hoch.",
+        "operator": true
+      },
+      {
+        "title": "Neue Versionen",
+        "where": "Über nexcanvas › Aktualisierungen",
+        "body": "Ob es eine neuere Version gibt, sieht nur noch der Betreiber.",
+        "operator": true
+      }
+    ],
+    "smallTitle": "Außerdem",
+    "small": [
+      "Teams behalten ihre Rechte in Bereichen und ihren eigenen Dialog unter Mein Konto › Bereiche › Teams.",
+      "Wer einen Bereich geteilt bekommt, erfährt es auch per Mail, wenn der Betreiber einen Mailserver eingerichtet hat.",
+      "Wer einen Bereich nur liest oder bearbeitet, verlässt ihn über „…“ neben seinem Namen.",
+      "Neue Personen lädt der Betreiber unter Server › Konten ein; Einladungslinks aus einem Bereich gibt es nicht mehr.",
+      "Programme über die API lesen das Recht weiter als „write“ und daneben neu als „level“.",
+      "Konten lassen sich 30 Tage lang zurückholen, nachdem sie gelöscht wurden.",
+      "Der Betreiber setzt keine Passwörter mehr, sondern schickt einen Link.",
+      "Mails an dich kommen in deiner Sprache; hast du keine gewählt, in der deines Browsers. Das Feld Sprache im Profil zeigt, was gespeichert ist."
+    ]
+  },
   "0.10.0": {
     "lead": "nexcanvas hat ein neues Zeichen: eine Staffelei mit Leinwand, darauf Sonne und Hügel, im hellen Modus auf weißer Kachel, im dunklen auf dunkler.",
     "sections": [

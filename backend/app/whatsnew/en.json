@@ -1,4 +1,74 @@
 {
+  "0.11.0": {
+    "lead": "nexcanvas shares spaces as every nex app does now, has new settings and AI tools over MCP, and accounts, sign-in, backups and the log work as in the other nex apps.",
+    "sections": [
+      {
+        "title": "Sharing with profile pictures",
+        "where": "Space › Share",
+        "body": "A space is shared through the same dialog as in the other nex apps: every account of the server with its picture, choose the right, tap. Whoever gets the space sees it at once, with no invitation to accept, and can leave it again under “New for you” with one click. The right “Write” is called “Edit” now; every right stays as it was."
+      },
+      {
+        "title": "Settings in areas",
+        "where": "Settings",
+        "body": "A list on the left with My account, Server and About nexcanvas, each area at an address of its own. Old bookmarks lead to the new place."
+      },
+      {
+        "title": "Light or dark at your account",
+        "where": "My account › Appearance › Appearance",
+        "body": "Light, dark or as the system now applies on all your devices. The start page and how the board feels are right below."
+      },
+      {
+        "title": "Sign in with name or address",
+        "where": "Sign-in page",
+        "body": "Besides the username your own mail address works too. Forgot password sends a link."
+      },
+      {
+        "title": "API keys",
+        "where": "My account › Connections › API keys",
+        "body": "Tokens are called API keys now. Every key of before keeps working, nexdeck notices nothing. Name and spaces can be changed."
+      },
+      {
+        "title": "AI tools (MCP)",
+        "where": "My account › Connections › AI tools (MCP)",
+        "body": "AI programs read and search your boards, put notes on them, make boards and rename them. Whoever has the board open sees the note at once; hidden frames stay hidden. A program connects with your consent in the browser or through an MCP key; per tool you set whether it asks first. A program puts a board into the trash only after your yes."
+      },
+      {
+        "title": "MCP access",
+        "where": "Server › Connections › Interfaces",
+        "body": "Off from the start. Switched on, you decide whether programs may connect themselves, how far they may go and which tools are blocked for everybody.",
+        "operator": true
+      },
+      {
+        "title": "Backups at a time of day",
+        "where": "Server › Storage and backups",
+        "body": "Backups run every night, every week or every month at a time of day, with a note and an overview of how much space nexcanvas takes. Older backups can still be checked and restored.",
+        "operator": true
+      },
+      {
+        "title": "Log and languages as in the other apps",
+        "where": "Server › Log, Server › General › Languages",
+        "body": "The log shows more at once and loads older lines. You upload your own languages as a file, as before.",
+        "operator": true
+      },
+      {
+        "title": "New versions",
+        "where": "About nexcanvas › Updates",
+        "body": "Only the operator sees whether a newer version is out.",
+        "operator": true
+      }
+    ],
+    "smallTitle": "Also",
+    "small": [
+      "Teams keep their rights in spaces and their own dialog under My account › Spaces › Teams.",
+      "Whoever gets a space shared also hears of it by mail, where the operator set up a mail server.",
+      "Whoever only reads or edits a space leaves it through “…” next to its name.",
+      "New people are invited by the operator under Server › Accounts; invitation links from a space are gone.",
+      "Programs using the API still read the right as “write”, and beside it as “level”.",
+      "Deleted accounts can be brought back for 30 days.",
+      "The operator no longer sets passwords but sends a link.",
+      "Mails to you come in your language; if you chose none, in your browser's. The field Language in the profile shows what is kept."
+    ]
+  },
   "0.10.0": {
     "lead": "nexcanvas has a new mark: an easel with a canvas, a sun and hills on it, on a white tile in light mode and a dark one in dark mode.",
     "sections": [

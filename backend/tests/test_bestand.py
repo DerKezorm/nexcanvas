@@ -709,7 +709,7 @@ def test_the_languages_of_0_10_0_stay_and_the_mails_speak_them(bestand):
 
 def test_the_right_write_of_0_10_0_is_edit_and_the_dialog_shares_on(bestand):
     with engine.connect() as verbindung:
-        uebrig = sum(int(verbindung.exec_driver_sql(f'SELECT count(*) FROM "{t}" WHERE "{s}" = \'write\'').scalar())
+        uebrig = sum(int(verbindung.exec_driver_sql(f'SELECT count(*) FROM "{t}" WHERE "{s}" = \'write\'').scalar())  # noqa: S608
                      for t, s in (("memberships", "role"), ("invites", "space_role"), ("space_notices", "role"),
                                   ("team_grants", "role")))
     assert uebrig == 0, "every right of 0.10.0 is turned at the start"
