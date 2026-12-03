@@ -75,7 +75,8 @@
       "A shape's style has a button of its own in the bar above it, the outline a sign of its own.",
       "For shapes drawn only in lines (the line icons) the colour button sets the line colour; they have no fill.",
       "Your own account in a second window no longer shows a pointer or selection frames, only other people do.",
-      "No new variables, ports or paths."
+      "No new variables, ports or paths.",
+      "What you lock together becomes a group as well: a locked drawing of many strokes is chosen whole again with one click."
     ]
   },
   "0.12.0": {

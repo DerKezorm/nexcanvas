@@ -75,7 +75,8 @@
       "Der Stil einer Form hat in der Leiste über ihr einen eigenen Knopf, der Rand ein eigenes Zeichen.",
       "Bei Formen, die nur aus Linien bestehen (die Linien-Icons), setzt der Farbknopf die Linienfarbe; eine Füllung haben sie nicht.",
       "Dein eigenes Konto in einem zweiten Fenster zeigt keinen Zeiger und keine Auswahlrahmen mehr, nur andere Personen.",
-      "Keine neuen Variablen, Ports oder Pfade."
+      "Keine neuen Variablen, Ports oder Pfade.",
+      "Was du zusammen sperrst, wird auch eine Gruppe: Eine gesperrte Zeichnung aus vielen Strichen wählst du mit einem Klick wieder ganz aus."
     ]
   },
   "0.12.0": {

@@ -297,3 +297,11 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* While a press on the board lasts (drawing, moving, a marquee), the browser selects no text: the open shape library
+   beside the board stays as it is. */
+html.nc-pressing,
+html.nc-pressing * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}

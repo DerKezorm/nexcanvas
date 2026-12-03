@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { backgroundStyle, effectiveBackground, gridStep, inkVariables } from '../board/background'
+import { holdSelection } from '../board/canvas/holdSelection'
+import { lockTogether } from '../board/canvas/lockTogether'
 import { BackgroundDialog } from '../board/canvas/BackgroundDialog'
 import { BranchMenu, rememberChoice } from '../board/canvas/BranchMenu'
 import { BUILTIN } from '../board/library/builtin'
@@ -707,6 +709,7 @@ function Editor({ board }: { board: Board }) {
     if (menu) setMenu(null)
     const target = e.target as HTMLElement
     if (target.closest('[data-ui]') || presenting !== null) return
+    holdSelection()
     const s = local(e)
     pointers.current.set(e.pointerId, s)
     root.current?.setPointerCapture(e.pointerId)
@@ -1527,7 +1530,7 @@ function Editor({ board }: { board: Board }) {
     remove: () => removeIds(selected),
     front: () => doc.commit((d) => ({ ...d, items: [...d.items.filter((i) => !selectedSet.has(i.id)), ...d.items.filter((i) => selectedSet.has(i.id))] })),
     back: () => doc.commit((d) => ({ ...d, items: [...d.items.filter((i) => selectedSet.has(i.id)), ...d.items.filter((i) => !selectedSet.has(i.id))] })),
-    lock: (locked) => doc.commit((d) => ({ ...d, items: d.items.map((i) => (selectedSet.has(i.id) ? { ...i, locked } : i)) })),
+    lock: (locked) => doc.commit((d) => ({ ...d, items: lockTogether(d.items, selectedSet, locked, uid) })),
     group: () => group(selected),
     ungroup: () => ungroup(selected),
     exportSelection: () => setExporting('selection'),
