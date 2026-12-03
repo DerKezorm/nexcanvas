@@ -13,6 +13,7 @@ import i18n from '../i18n'
 import { ContextBar, type ContextActions } from './canvas/ContextBar'
 import { ItemView } from './canvas/ItemView'
 import { ContactPicker } from './canvas/PartnerPickers'
+import { wheelOver } from './gestures'
 import { contactItem, loosen, noteItems, outOfReach, refreshed } from './partnerCards'
 import type { ContactItem, Item, NoteCardItem } from './types'
 
@@ -93,6 +94,68 @@ describe('a card from nexnotes (N3)', () => {
     expect(host.querySelector('button[aria-label="Refresh"]')).toBeNull()
     await act(async () => root.render(<ContextBar items={[card]} lines={[]} at={{ x: 0, y: 0 }} actions={actions(true)} />))
     expect(host.querySelector('button[aria-label="Refresh"]')).not.toBeNull()
+  })
+})
+
+describe('a long card (Befund Live-Test 1)', () => {
+  const long: NoteCardItem = { ...card, body: Array.from({ length: 40 }, (_, n) => `Line ${n + 1}`).join('\n') }
+
+  /** The card on a board, its words `inner` high in a window `outer` high, rolled down by `top`. */
+  async function shown(item: Item, inner: number, outer: number, top = 0) {
+    const board = document.createElement('div')
+    host.appendChild(board)
+    const inside = createRoot(board)
+    await act(async () => inside.render(<ItemView item={item} editing={false} onDone={noop} onMeasure={noop} />))
+    const words = board.querySelector<HTMLElement>('[data-card-scroll]')!
+    Object.defineProperty(words, 'scrollHeight', { configurable: true, value: inner })
+    Object.defineProperty(words, 'clientHeight', { configurable: true, value: outer })
+    words.scrollTop = top
+    await act(async () => words.dispatchEvent(new Event('scroll')))
+    return { board, words, more: () => board.querySelector('[data-card-more]') !== null, done: () => act(async () => inside.unmount()) }
+  }
+
+  it('rolls its words and its checklist, never its title, and the wheel rolls them before the board', async () => {
+    const view = await shown(long, 800, 200)
+    expect(view.words.textContent).toContain('Line 40')
+    expect(view.words.textContent).toContain('Tea')
+    expect(view.words.textContent).not.toContain('Shopping')
+    expect(view.words.style.overflowY).toBe('auto')
+    const line = view.words.firstElementChild!
+    expect(wheelOver(line, view.board, 100)).toBe('scroll')
+    expect(wheelOver(line, view.board, -100)).toBe('board')
+    // Sideways the board moves, whatever the words could do.
+    expect(wheelOver(line, view.board, 0)).toBe('board')
+    await view.done()
+  })
+
+  it('gives the wheel to the board at the end of its words, where a list would stop it', async () => {
+    const view = await shown(long, 800, 200, 600)
+    expect(wheelOver(view.words.firstElementChild, view.board, 100)).toBe('board')
+    expect(wheelOver(view.words.firstElementChild, view.board, -100)).toBe('scroll')
+    view.words.removeAttribute('data-card-scroll')
+    expect(wheelOver(view.words.firstElementChild, view.board, 100)).toBe('end')
+    await view.done()
+  })
+
+  it('fades at the bottom while more comes, and not at the end or when all fits', async () => {
+    const top = await shown(long, 800, 200)
+    expect(top.more()).toBe(true)
+    top.words.scrollTop = 600
+    await act(async () => top.words.dispatchEvent(new Event('scroll')))
+    expect(top.more()).toBe(false)
+    await top.done()
+    const short = await shown(card, 120, 200)
+    expect(short.more()).toBe(false)
+    await short.done()
+  })
+
+  it('a contact with many numbers rolls the same way', async () => {
+    const many: ContactItem = { ...contactItem(taken, { x: 0, y: 0 }, 'card0002', 1000), phones: Array.from({ length: 12 }, (_, n) => `+49 30 ${n}`) }
+    const view = await shown(many, 500, 120)
+    expect(view.words.textContent).toContain('+49 30 11')
+    expect(view.more()).toBe(true)
+    expect(wheelOver(view.words.firstElementChild, view.board, 100)).toBe('scroll')
+    await view.done()
   })
 })
 

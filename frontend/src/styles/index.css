@@ -166,6 +166,15 @@
     scrollbar-color: var(--color-ink-600) transparent;
   }
 
+  /* Rolls without a bar (the words of a card): a press on it moves the card, a fade says there is more. */
+  .nc-noscrollbar {
+    scrollbar-width: none;
+  }
+
+  .nc-noscrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Floating bars on the board: a little glass, so the board stays visible underneath. */
   .nc-float {
     @apply rounded-2xl border border-ink-700 shadow-lg shadow-black/30;

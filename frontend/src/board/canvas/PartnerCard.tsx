@@ -5,6 +5,7 @@
  * stands on it only where the board has it (never on a page for guests, F4).
  */
 import { CheckSquare, ExternalLink, Square, UserRound } from 'lucide-react'
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ago } from '../../lib/time'
@@ -52,6 +53,38 @@ function Mark({ origin }: { origin: Origin }) {
   )
 }
 
+/**
+ * What a card holds, rolling when it is longer than the card: the wheel over it rolls the words first and the board only
+ * at their end (`wheelOver` asks for `overflow-y: auto`, set inline so it holds without the style sheet too). No bar to
+ * grab, so a press still moves the card; a soft fade at the bottom says there is more, and goes at the end.
+ */
+export function CardScroll({ className, children }: { className: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  const look = useCallback(() => {
+    const el = ref.current
+    if (el) setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1)
+  }, [])
+  useLayoutEffect(() => {
+    look()
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    // The card grows or shrinks, or its words change: whether more comes is asked again.
+    const watch = new ResizeObserver(look)
+    watch.observe(el)
+    for (const child of el.children) watch.observe(child)
+    return () => watch.disconnect()
+  }, [look, children])
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={ref} data-card-scroll onScroll={look} className={'nc-noscrollbar min-h-0 flex-1 ' + className} style={{ overflowY: 'auto' }}>
+        {children}
+      </div>
+      {more && <div aria-hidden data-card-more className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-ink-850 to-transparent" />}
+    </div>
+  )
+}
+
 const SHELL = 'flex h-full w-full flex-col overflow-hidden rounded-xl border bg-ink-850 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)]'
 
 function edge(origin: Origin): string {
@@ -63,7 +96,7 @@ export function ContactCard({ item }: { item: ContactItem }) {
   const lines = [item.company, ...(item.phones ?? []), ...(item.emails ?? [])].filter((line): line is string => !!line)
   return (
     <div className={`${SHELL} ${edge(item.origin)}`} data-partner-card="nexfolk">
-      <div className="flex flex-1 items-start gap-3 overflow-hidden p-3">
+      <CardScroll className="flex items-start gap-3 p-3">
         {item.fields.includes('photo') && (
           item.media ? (
             <img src={mediaUrl(item.media)} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" draggable={false} />
@@ -81,7 +114,7 @@ export function ContactCard({ item }: { item: ContactItem }) {
             </div>
           ))}
         </div>
-      </div>
+      </CardScroll>
       <Mark origin={item.origin} />
     </div>
   )
@@ -93,11 +126,11 @@ export function NoteCard({ item }: { item: NoteCardItem }) {
   const done = checks.filter((check) => check.checked).length
   return (
     <div className={`${SHELL} ${edge(item.origin)}`} data-partner-card="nexnotes">
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-2.5 pb-1.5">
-        {item.title && <div className="line-clamp-2 text-sm leading-snug font-semibold text-mist-100">{item.title}</div>}
-        {item.body && <div className="mt-1 min-h-0 overflow-hidden text-xs leading-5 whitespace-pre-wrap text-mist-300">{item.body}</div>}
+      {item.title && <div className="line-clamp-2 shrink-0 px-3 pt-2.5 text-sm leading-snug font-semibold text-mist-100">{item.title}</div>}
+      <CardScroll className={'px-3 pb-1.5 ' + (item.title ? 'pt-1' : 'pt-2.5')}>
+        {item.body && <div className="text-xs leading-5 break-words whitespace-pre-wrap text-mist-300">{item.body}</div>}
         {checks.length > 0 && (
-          <ul className="mt-1.5 min-h-0 overflow-hidden" aria-label={t('partners.checklist', { done, count: checks.length })}>
+          <ul className={item.body ? 'mt-1.5' : ''} aria-label={t('partners.checklist', { done, count: checks.length })}>
             {checks.map((check, n) => (
               // Shown only: ticking happens in nexnotes (N3).
               <li key={n} className="flex items-start gap-1.5 text-xs leading-5 text-mist-300" data-checked={check.checked}>
@@ -107,7 +140,7 @@ export function NoteCard({ item }: { item: NoteCardItem }) {
             ))}
           </ul>
         )}
-      </div>
+      </CardScroll>
       {!item.origin.state && (item.updated ?? null) !== null && (
         <div className="px-3 pb-1 text-[11px] text-mist-600">{t('partners.updated', { when: ago(item.updated as number, i18n.language) })}</div>
       )}

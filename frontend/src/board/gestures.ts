@@ -50,3 +50,25 @@ export function onlyLocked(ids: string[], items: Lockable[]): boolean {
 export function pastedByMiddle(pasteAt: number, middleAt: number): boolean {
   return pasteAt - middleAt < MIDDLE_PASTE_MS
 }
+
+/**
+ * What the wheel means over `target`: `scroll` when something between it and the board scrolls and can still move
+ * that way, `end` when such a list is at its end (then nothing moves, the board does not take over), else `board`.
+ * The words of a card (`data-card-scroll`) are no list: at their end the board takes over, so a card under the pointer
+ * never stops the board.
+ */
+export function wheelOver(target: EventTarget | null, board: HTMLElement, deltaY: number): 'scroll' | 'end' | 'board' {
+  let end = false
+  for (let el = target instanceof Element ? target : null; el && el !== board; el = el.parentElement) {
+    if (!(el instanceof HTMLElement) || el.scrollHeight <= el.clientHeight) continue
+    const overflow = getComputedStyle(el).overflowY
+    if (overflow !== 'auto' && overflow !== 'scroll') continue
+    const card = el.hasAttribute('data-card-scroll')
+    // Sideways over a card moves the board; its words roll only up and down.
+    if (card && deltaY === 0) continue
+    if (deltaY < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return 'scroll'
+    if (card) continue
+    end = true
+  }
+  return end ? 'end' : 'board'
+}

@@ -39,7 +39,7 @@ import { covered, hidingFrames, mayShow } from '../board/hiding'
 import { HiddenCover } from '../board/canvas/HiddenCover'
 import { TIMER_SIZE } from '../board/timer'
 import { Stage, useStageKeys, useWholeScreen, wholeScreen } from '../board/canvas/Stage'
-import { emptyDrag, onlyLocked, pastedByMiddle, stayed, unlocked, wheelZoom } from '../board/gestures'
+import { emptyDrag, onlyLocked, pastedByMiddle, stayed, unlocked, wheelOver, wheelZoom } from '../board/gestures'
 import { arrange } from '../board/arrange'
 import { spreadPdf } from '../board/spread'
 import { fitIn } from '../board/grid'
@@ -144,22 +144,6 @@ function freshGroups<T extends Item>(copies: T[]): T[] {
     if (!map.has(c.group)) map.set(c.group, uid())
     return { ...c, group: map.get(c.group) }
   })
-}
-
-/**
- * What the wheel means over `target`: `scroll` when something between it and the board scrolls and can still move
- * that way, `end` when such a list is at its end (then nothing moves, the board does not take over), else `board`.
- */
-function wheelOver(target: EventTarget | null, board: HTMLElement, deltaY: number): 'scroll' | 'end' | 'board' {
-  let end = false
-  for (let el = target instanceof Element ? target : null; el && el !== board; el = el.parentElement) {
-    if (!(el instanceof HTMLElement) || el.scrollHeight <= el.clientHeight) continue
-    const overflow = getComputedStyle(el).overflowY
-    if (overflow !== 'auto' && overflow !== 'scroll') continue
-    if (deltaY < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return 'scroll'
-    end = true
-  }
-  return end ? 'end' : 'board'
 }
 
 const LONG_PRESS_MS = 500
