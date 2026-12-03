@@ -404,6 +404,17 @@ def svg(picture: dict[str, Any], title: str, look: str = "dark", width: int = 48
                     f'stroke-width="{_f(max(1.0, _num(item.get("size"), 3)))}" stroke-linecap="round" '
                     f'stroke-linejoin="round"/>'
                 )
+        elif kind in ("contact", "notecard"):
+            # A card from nexfolk or nexnotes: a box with a bar for its words, never a picture in a picture (rule N5 of
+            # the plan "Entwurf nexcanvas und nexnotes verbinden").
+            out.append(
+                f'<rect x="{_f(x)}" y="{_f(y)}" width="{_f(w)}" height="{_f(h)}" rx="10" fill="{colours["box"]}" '
+                f'stroke="{colours["edge"]}" stroke-width="{_f(2 * max(scale, 1))}"/>'
+            )
+            out.append(
+                f'<rect x="{_f(x + w * 0.1)}" y="{_f(y + h * 0.14)}" width="{_f(w * 0.6)}" height="{_f(h * 0.12)}" '
+                f'rx="3" fill="{colours["words"]}" fill-opacity="0.6"/>'
+            )
         else:
             # Photos, files, links: a box where they lie (a picture for programs carries no files).
             out.append(

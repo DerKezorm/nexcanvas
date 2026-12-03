@@ -22,6 +22,7 @@ from . import (  # noqa: F401  (their tables belong to the schema of every start
     models_accounts,
     models_immich,
     models_mcp,
+    models_verbinden,
 )
 from .config import get_settings
 from .models import Base

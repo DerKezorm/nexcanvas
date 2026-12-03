@@ -48,7 +48,9 @@ VERSION_EVERY = timedelta(minutes=30)
 VERSIONS_KEPT = 60
 MAX_TITLE = 200
 
-KINDS = frozenset({"note", "shape", "text", "ink", "image", "file", "link", "frame", "timer"})
+#: ``contact`` and ``notecard`` (verbinden 0.4.0): a card from nexfolk or nexnotes, a copy with
+#: its origin (``services/partners.py``).
+KINDS = frozenset({"note", "shape", "text", "ink", "image", "file", "link", "frame", "timer", "contact", "notecard"})
 ID = re.compile(r"^[A-Za-z0-9_-]{6,40}$")
 #: The look of a board behind its items: a pattern and a colour, for everybody who has it open.
 PATTERNS = frozenset({"none", "dots", "grid", "lines", "mm", "iso"})
@@ -203,7 +205,7 @@ def words_of(title: str, snapshot: dict[str, Any]) -> str:
     in it: a reader's search would otherwise tell they are there."""
     parts = [title]
     for item in hiding.visible(snapshot).get("items", []):
-        for key in ("text", "title", "name", "caption", "site", "label"):
+        for key in ("text", "title", "name", "caption", "site", "label", "body", "company"):
             value = item.get(key)
             if isinstance(value, str):
                 parts.append(value)

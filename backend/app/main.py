@@ -41,12 +41,14 @@ from .routers import (
     shares,
     spaces,
     templates,
+    verbinden,
 )
 from .routers import avatars as avatars_router
 from .routers import backups as backups_router
 from .routers import immich as immich_router
 from .routers import logs as logs_router
 from .routers import mcp as mcp_router
+from .routers import partners as partners_router
 from .routers import settings as settings_router
 from .routers import sharing as sharing_router
 from .routers import totp as totp_router
@@ -86,7 +88,7 @@ LOCALES_OPERATION_IDS = {
 ROUTERS = [
     health, about, logs_router, auth, accounts, resets, passkeys, totp_router, oidc, members,
     settings_router, server_signin, server_mail, backups_router, avatars_router, spaces, boards,
-    media, shares, shapes, templates, apitokens, connections, mcp_router, v1_router,
+    media, shares, shapes, templates, apitokens, connections, mcp_router, v1_router, verbinden, partners_router,
 ]
 
 
@@ -114,6 +116,12 @@ async def _sweep_forever(stop: asyncio.Event) -> None:
             await asyncio.to_thread(post_store.run_due)
         except Exception:
             logger.exception("Outbox round failed")
+        if rounds % 5 == 0:
+            # Revocations another nex app has not heard yet, tried again (module verbinden), in a thread: it asks out.
+            try:
+                await asyncio.to_thread(_retry_revocations)
+            except Exception:
+                logger.exception("Retrying revocations failed")
         if rounds % 60 == 0:
             with SessionLocal() as db:
                 purge_sessions(db)
@@ -127,6 +135,14 @@ async def _sweep_forever(stop: asyncio.Event) -> None:
             await asyncio.wait_for(stop.wait(), 60)
         except TimeoutError:
             continue
+
+
+def _retry_revocations() -> None:
+    from .services.verbinden_store import CONFIG, VerbindenStore
+    from .vendor import nexverbinden
+
+    with SessionLocal() as db:
+        nexverbinden.retry_waiting(VerbindenStore(db), CONFIG, datetime.now(UTC))
 
 
 def _backup_before_update() -> None:

@@ -62,6 +62,9 @@ DEFAULTS: dict[str, Any] = {
     #: ("" while none is named).
     "immich_allowed": False,
     "immich_address": "",
+    #: The other nex apps of the own network (``10.…``, ``192.168.…``) may be asked over a connection (module
+    #: verbinden, the tick in "Andere nex-Apps"); off on every server until the operator ticks it.
+    "connections_local_network": False,
     #: Ask GitHub once a day whether a newer nexcanvas is out (services/updates). Only the question goes out, so on.
     "update_check": True,
     #: Invitation mail: without a host nothing is sent, the link to copy is enough.

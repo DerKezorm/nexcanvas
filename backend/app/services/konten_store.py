@@ -972,9 +972,13 @@ class KontenStore:
         row = self._row(account_id)
         if row is None:
             return
+        from ..vendor import nexverbinden
         from . import totp
         from .schluessel_store import KeyStore
+        from .verbinden_store import CONFIG, VerbindenStore
 
+        # Its connections with other nex apps end; the partners hear it now or later (module verbinden).
+        nexverbinden.end_all(VerbindenStore(self.db), CONFIG, row.id, datetime.now(UTC))
         self.db.execute(delete(ApiToken).where(ApiToken.account_id == row.id))
         KeyStore(self.db).end_mcp_keys_of(row.id)
         self.db.execute(delete(AuthSession).where(AuthSession.account_id == row.id))

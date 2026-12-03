@@ -84,6 +84,23 @@ def _extra(item: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in item.items() if key not in ("id", "x", "y", "w", "h", "text", "z")}
 
 
+def card_words(item: dict[str, Any]) -> str:
+    """The words of a card from another nex app as Markdown: a contact's name, company, numbers and addresses; a note's
+    title, text and checklist."""
+    def strings(value: Any) -> list[str]:
+        return [str(one) for one in value if isinstance(one, str)] if isinstance(value, list) else []
+
+    if item.get("kind") == "contact":
+        parts = [f"**{item['name']}**" if item.get("name") else "", str(item.get("company") or "")]
+        parts += strings(item.get("phones")) + strings(item.get("emails"))
+    else:
+        parts = [f"**{item['title']}**" if item.get("title") else "", str(item.get("body") or "")]
+        for entry in item.get("checklist") if isinstance(item.get("checklist"), list) else []:
+            if isinstance(entry, dict) and isinstance(entry.get("text"), str):
+                parts.append(("- [x] " if entry.get("checked") is True else "- [ ] ") + entry["text"])
+    return "\n".join(part for part in parts if part)[:MAX_TEXT]
+
+
 def write(canvas: dict[str, Any]) -> str:
     """In Obsidian's own writing: each top key on a line, each card of a list on its own line, no break at the end."""
     out = ["{"]
@@ -152,6 +169,10 @@ def to_canvas(picture: dict[str, Any], media: dict[str, Media]) -> tuple[dict[st
         elif kind == "link":
             node["type"] = "link"
             node["url"] = str(item.get("url", ""))
+        elif kind in ("contact", "notecard"):
+            # A card from nexfolk or nexnotes goes out as its words; its origin rides along under ``nexcanvas``.
+            node["type"] = "text"
+            node["text"] = card_words(item)
         elif kind == "frame":
             node["type"] = "group"
         else:
@@ -383,8 +404,12 @@ def import_into(
         text = text[:MAX_TEXT]
         item: dict[str, Any] | None = None
         if kind == "text":
-            extra = _clean_extra(node.get("nexcanvas"), "note|text|shape")
-            if extra:
+            extra = _clean_extra(node.get("nexcanvas"), "note|text|shape|contact|notecard")
+            if extra and extra["kind"] in ("contact", "notecard"):
+                # A card from another nex app comes back as it was, without its photo (the photo is a file of the
+                # board's space it came from).
+                item = {**extra, **place}
+            elif extra:
                 # The formatting nexcanvas wrote along brings its own plain words (the card's text is Markdown).
                 runs = rich.clean_runs(extra.get("rich"))
                 if rich.has_marks(runs) and len(rich.plain_of(runs)) <= MAX_TEXT:

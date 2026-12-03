@@ -9,12 +9,19 @@ under its rate. The session cookie counts for nothing here.
 
 A token reads with the rights of its account, limited to its spaces: a space or board it may not read answers like one
 that does not exist. Nothing here changes a board (design answer 03.10.2026: reading only).
+
+**Another nex app** (module verbinden 0.4.0, V66) brings the token of a connection instead (``ncv_``): it opens only
+``/api/v1/board-cards`` and only with the purpose ``boards.read`` (nexnotes, "Einfügen › Board"), in the spaces the
+account gave it. A board there names only its id, title, space (name, symbol, colour), when it changed, the way to its
+picture and the path that opens it (rule N4 of the plan: a board goes into a note as a link with a picture, never as a
+copy). The picture comes as JSON (the module reads JSON only), hidden frames hidden as for readers. A connection's token
+opens none of the other routes, an API token none of these.
 """
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
@@ -23,9 +30,12 @@ from sqlalchemy import func, select
 from .. import __version__
 from ..db import SessionLocal
 from ..errors import error
-from ..models import READ, Board, Space, utcnow
+from ..models import READ, Account, Board, Space, utcnow
 from ..services import apitokens, boards, hiding, live, logs, picture, rights, settings_service
 from ..services.apitokens import Caller
+from ..services.verbinden_store import CONFIG as CONNECTIONS
+from ..services.verbinden_store import VerbindenStore
+from ..vendor import nexverbinden
 
 logger = logging.getLogger("nexcanvas.api")
 
@@ -209,3 +219,111 @@ def dashboard(found: Reader, request: Request) -> dict[str, Any]:
             "changed_week": count(now - timedelta(days=7)),
             "recent": [_board(request, db, board, names) for board in recent],
         }
+
+
+# --- For another nex app (module verbinden, ``boards.read``) ----------------------------------------------------------
+
+#: V66: the purpose nexnotes reads boards by.
+BOARDS_READ = "boards.read"
+#: How many boards one answer names at most, by words or by id.
+MAX_BOARD_CARDS = 50
+
+
+def connected(request: Request) -> Account:
+    """The account behind a connection's token with ``boards.read``, detached, limited to the spaces given (as a key
+    limited to spaces, ``Account.key_spaces``), never with the operator's powers. Refusals in the module's form."""
+    from fastapi import HTTPException
+
+    if request.headers.get("origin"):
+        raise error("origin_refused", "The API is for programs, not web pages.", 403)
+    with SessionLocal() as db:
+        try:
+            found = nexverbinden.authenticate(VerbindenStore(db), CONNECTIONS, _token(request), datetime.now(UTC))
+            nexverbinden.require(found, BOARDS_READ)
+        except nexverbinden.Refused as refusal:
+            raise HTTPException(status_code=refusal.status, detail=refusal.as_dict()) from None
+        account = db.get(Account, int(found.account_id))
+        if account is None:
+            raise HTTPException(status_code=401, detail=nexverbinden.Refused("token_invalid").as_dict())
+        db.expunge(account)
+    account.via_key = True
+    if found.areas is not None:
+        account.key_spaces = frozenset(int(area) for area in found.areas if str(area).isdigit())
+    logs.set_actor(account.name)
+    return account
+
+
+Connected = Annotated[Account, Depends(connected)]
+
+
+def _place(space: Space | None) -> dict[str, Any] | None:
+    if space is None:
+        return None
+    return {"name": space.name, "symbol": space.icon or None, "color": space.color or None}
+
+
+def _board_card(board: Board, spaces: dict[int, Space]) -> dict[str, Any]:
+    """V66: a board for a note, and nothing more."""
+    return {
+        "id": board.id,
+        "title": board.title,
+        "space": _place(spaces.get(board.space_id)),
+        "updated": board.updated_at.isoformat(),
+        "picture": f"/api/v1/board-cards/{board.id}/picture",
+        "open": f"/b/{board.id}",
+    }
+
+
+@router.get("/board-cards", summary="Boards for another nex app: by words, by id, or the ones changed last")
+def board_cards(
+    account: Connected,
+    q: Annotated[str, Query(max_length=200)] = "",
+    board_id: Annotated[list[BoardId] | None, Query(alias="id")] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_BOARD_CARDS)] = 20,
+) -> dict[str, Any]:
+    """V66 (verbinden 0.4.0): what nexnotes needs for "Einfügen › Board". With ``id`` (repeated, at most 50) these
+    boards in that order, leaving out any that is gone or in a space not given; with ``q`` the boards whose name or
+    visible words hold the words; else the ones changed last. Only the spaces the connection was given."""
+    with SessionLocal() as db:
+        ids = rights.readable_ids(db, account)
+        spaces = {row.id: row for row in db.scalars(select(Space).where(Space.id.in_(ids)))} if ids else {}
+        if not spaces:
+            return {"boards": [], "more": False}
+        live_boards = select(Board).where(Board.space_id.in_(spaces), Board.deleted_at.is_(None))
+        if board_id is not None:
+            wanted = list(dict.fromkeys(board_id))
+            if len(wanted) > MAX_BOARD_CARDS:
+                raise error("invalid_input", f"At most {MAX_BOARD_CARDS} boards at once.", 422)
+            found = {row.id: row for row in db.scalars(live_boards.where(Board.id.in_(wanted)))}
+            return {"boards": [_board_card(found[key], spaces) for key in wanted if key in found], "more": False}
+        words = " ".join(q.split()).casefold()
+        query = live_boards.order_by(Board.updated_at.desc())
+        if words:
+            pattern = "%" + words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            query = query.where(func.nx_fold(Board.title).like(pattern, escape="\\")
+                                | Board.words.like(pattern, escape="\\"))
+        rows = list(db.scalars(query.limit(limit + 1)))
+        return {"boards": [_board_card(row, spaces) for row in rows[:limit]], "more": len(rows) > limit}
+
+
+@router.get("/board-cards/{board_id}/picture", summary="The picture of a board for another nex app, as JSON")
+def board_card_picture(
+    board_id: BoardId,
+    account: Connected,
+    look: Literal["dark", "light"] = "light",
+    width: Annotated[int, Query(ge=120, le=1600)] = 480,
+) -> dict[str, Any]:
+    """V66: the board as a small SVG in a JSON answer (the module reads JSON only), hidden frames hidden as for readers
+    whatever right the account has (rule N5: cards on it are drawn as their words, never a picture in a picture)."""
+    with SessionLocal() as db:
+        board = _found_for(db, account, board_id)
+        shown = hiding.visible(live.picture(board.id) or boards.snapshot_of(boards.load(db, board)))
+        title, updated = board.title, board.updated_at.isoformat()
+    return {"type": "image/svg+xml", "svg": picture.svg(shown, title, look, width), "updated": updated}
+
+
+def _found_for(db: Any, account: Account, board_id: str) -> Board:
+    try:
+        return rights.board_for(db, account, board_id, READ)
+    except rights.RightsError as exc:
+        raise error(exc.code, exc.text, exc.status) from exc

@@ -290,6 +290,15 @@ def _item_view(item: dict[str, Any], frames: list[dict[str, Any]], media: dict[s
         out["type"] = item.get("ext", "")
         if item.get("pages"):
             out["pages"] = int(_num(item.get("pages")))
+    elif kind == "contact":
+        out["name"] = item.get("name", "")
+        out["from"] = "nexfolk"
+    elif kind == "notecard":
+        out["title"] = item.get("title", "")
+        out["text"], cut = _text(item.get("body"))
+        if cut:
+            out["text_truncated"] = True
+        out["from"] = "nexnotes"
     elif kind == "timer":
         out["title"] = item.get("title", "")
         out["duration"] = int(_num(item.get("duration")))
