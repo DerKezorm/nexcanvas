@@ -376,6 +376,10 @@
     "uploading_one": "Eine Datei wird hochgeladen …",
     "uploading_other": "{{count}} Dateien werden hochgeladen …"
   },
+  "immich": {
+    "subtitle": "Fotos und Videos aus deinem Immich aufs Board legen.",
+    "how": "Du verbindest dein Immich-Konto mit einem eigenen API-Schlüssel, den du in Immich anlegst. Danach legst du Fotos und Videos aus Immich aufs Board wie hochgeladene."
+  },
   "context": {
     "fill": "Füllung",
     "color": "Farbe",

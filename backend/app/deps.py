@@ -156,19 +156,26 @@ def require_account(request: Request) -> AccountRow:
     return account
 
 
+def in_operator_network(request: Request) -> bool:
+    """Whether the request comes from where the operator's settings are open (``NEXCANVAS_OPERATOR_NETWORKS``; every
+    sender while none is named)."""
+    networks = _trusted_networks(get_settings().operator_networks)
+    if not networks:
+        return True
+    try:
+        sender = ipaddress.ip_address(client_ip(request).split("/")[0])
+    except ValueError:
+        return False
+    # An IPv6 sender stands as its /64 here: its network's first address is inside the operator's networks exactly
+    # when the /64 is (they are not smaller than /64 in a home network).
+    return any(sender in network for network in networks)
+
+
 def require_operator(request: Request, account: Annotated[AccountRow, Depends(require_account)]) -> AccountRow:
     if account.role != OPERATOR:
         raise error("operator_only", "Only the operator may do this.", 403)
-    networks = _trusted_networks(get_settings().operator_networks)
-    if networks:
-        try:
-            sender = ipaddress.ip_address(client_ip(request).split("/")[0])
-        except ValueError:
-            sender = None
-        # An IPv6 sender stands as its /64 here: its network's first address is inside the operator's networks
-        # exactly when the /64 is (they are not smaller than /64 in a home network).
-        if sender is None or not any(sender in network for network in networks):
-            raise error("operator_network", "The operator's settings are open only from the home network.", 403)
+    if not in_operator_network(request):
+        raise error("operator_network", "The operator's settings are open only from the home network.", 403)
     return account
 
 

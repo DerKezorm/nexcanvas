@@ -42,12 +42,13 @@ import { Stage, useStageKeys, useWholeScreen, wholeScreen } from '../board/canva
 import { emptyDrag, onlyLocked, pastedByMiddle, stayed, unlocked, wheelZoom } from '../board/gestures'
 import { arrange } from '../board/arrange'
 import { spreadPdf } from '../board/spread'
+import { fitIn } from '../board/grid'
 import { snapResize } from '../board/snap'
 import type { SpanLook } from '../board/rich'
 import { NOTE_COLORS, paint } from '../board/palette'
 import { toBoard as boardFromInfo, useBoards } from '../board/store'
 import type { Board, Doc, End, InkItem, Item, LineItem, TextLook, View } from '../board/types'
-import { ApiError, authApi, boardsApi, mediaApi, type Me } from '../api/client'
+import { ApiError, authApi, boardsApi, mediaApi, type MediaInfo, type Me } from '../api/client'
 import { errorText, problemText } from '../lib/errors'
 import { useTitle } from '../lib/title'
 import { NotFound } from '../components/NotFound'
@@ -61,6 +62,19 @@ import { SaveTemplateDialog } from '../components/Templates'
 import { copyText } from '../lib/copy'
 import { LinkButton } from '../components/KitExtras'
 import { Button } from '../vendor/nexui'
+import { immichRequest, loadImmich, useImmich } from '../immich/api'
+import { takeAll } from '../immich/take'
+import {
+  ImmichPicker,
+  lostConnection,
+  makeImmichApi,
+  problemCode,
+  problemText as immichProblemText,
+  useImmichTexts,
+  type ImmichAsset,
+  type ImmichForm,
+  type ImmichTexts,
+} from '../vendor/neximmich'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -104,6 +118,19 @@ function emptySlots(items: Item[], at: Point): Item[] {
   if (!first) return []
   const far = (i: Item) => Math.hypot(center(i).x - center(first).x, center(i).y - center(first).y)
   return [first, ...empty.filter((i) => i !== first).sort((a, b) => far(a) - far(b))]
+}
+
+/** Whether the server kept a photo the board shows as a picture (with its size), not a file to open. */
+function isPicture(stored: MediaInfo): boolean {
+  return ['jpeg', 'png', 'gif', 'webp', 'avif', 'bmp'].includes(stored.kind) && stored.width > 0
+}
+
+/** The sentence for what went wrong taking a file from Immich: the module's for its own codes, nexcanvas' for an
+ * upload's (no right to change the board, larger than allowed, too many pixels). */
+function immichProblem(error: unknown, texts: ImmichTexts, code: string): string {
+  const found = problemCode(error) ?? ''
+  if (found.startsWith('immich_')) return immichProblemText(texts, error, code)
+  return errorText(error instanceof ApiError ? error.code : 'internal_error', error instanceof ApiError ? error.values : {})
 }
 
 /** Gives copied items new group ids, so a copy of a group is a group of its own and not part of the first. */
@@ -193,7 +220,7 @@ export function BoardPage() {
 }
 
 function Editor({ board }: { board: Board }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const boards = useBoards()
   const { me } = useAuth()
@@ -221,6 +248,11 @@ function Editor({ board }: { board: Board }) {
   )
   const [notice, setNotice] = useState<string | null>(null)
   const [uploads, setUploads] = useState(0)
+  /** "Aus Immich" is open, to put what is chosen around this point; offered only while the own Immich is connected. */
+  const [immichAt, setImmichAt] = useState<Point | null>(null)
+  const immich = useImmich()
+  const immichOn = immich?.state === 'connected'
+  const { texts: immichWords, code: immichCode } = useImmichTexts(i18n.language)
   const root = useRef<HTMLDivElement>(null)
   const world = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 1200, h: 800 })
@@ -613,6 +645,35 @@ function Editor({ board }: { board: Board }) {
     [doc],
   )
 
+  /** A photo or file the server keeps (an upload, or one taken from Immich) as an item on the board: into an empty
+   * outline (`slot`, a mood board's), into the middle of a cell of a grid (`cell`, several at once), or around `spot`. */
+  const placeStored = useCallback(
+    (stored: MediaInfo, where: { slot?: Item; cell?: Rect; spot: Point }) => {
+      const { slot, cell, spot } = where
+      if (isPicture(stored)) {
+        const scale = Math.min(1, 420 / Math.max(stored.width, stored.height))
+        const w = Math.max(60, stored.width * scale)
+        const h = Math.max(60, stored.height * scale)
+        const preview = stored.width > 1600 || stored.height > 1600
+        const box = cell ? fitIn(cell, w, h) : { x: spot.x - w / 2, y: spot.y - h / 2, w, h }
+        if (slot) add({ id: uid(), kind: 'image', x: slot.x + 6, y: slot.y + 6, w: slot.w - 12, h: slot.h - 12, media: stored.id, preview, ...(slot.rot ? { rot: slot.rot } : {}) })
+        else add({ id: uid(), kind: 'image', ...box, media: stored.id, preview })
+      } else {
+        const ext = stored.kind === 'file' ? (stored.name.split('.').pop() ?? 'file').toLowerCase().slice(0, 5) : stored.kind
+        const kb = stored.size / 1024
+        const sizeLabel = kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`
+        const pdf = stored.kind === 'pdf'
+        const w = pdf ? 300 : 190
+        const h = pdf ? 400 : 230
+        const box = cell ? fitIn(cell, w, h) : { x: spot.x - 95, y: spot.y - 115, w, h }
+        add({ id: uid(), kind: 'file', ...box, media: stored.id, name: stored.name, ext, sizeLabel, pages: stored.pages || undefined, page: pdf ? 1 : undefined })
+      }
+      if (stored.removed.includes('location') || stored.removed.includes('device')) setNotice(t('media.cleaned'))
+      if (stored.removed.includes('unchecked')) setNotice(t('media.unchecked'))
+    },
+    [add, t],
+  )
+
   /** Photos and files go to the server first; the board gets an item that names them by id. */
   const addFiles = useCallback(
     (files: File[], at: Point) => {
@@ -627,23 +688,7 @@ function Editor({ board }: { board: Board }) {
         setUploads((count) => count + 1)
         try {
           const stored = await mediaApi.upload(board.space, file, file.name || 'file')
-          const isPicture = ['jpeg', 'png', 'gif', 'webp', 'avif', 'bmp'].includes(stored.kind) && stored.width > 0
-          if (isPicture) {
-            const scale = Math.min(1, 420 / Math.max(stored.width, stored.height))
-            const w = Math.max(60, stored.width * scale)
-            const h = Math.max(60, stored.height * scale)
-            const preview = stored.width > 1600 || stored.height > 1600
-            if (slot) add({ id: uid(), kind: 'image', x: slot.x + 6, y: slot.y + 6, w: slot.w - 12, h: slot.h - 12, media: stored.id, preview, ...(slot.rot ? { rot: slot.rot } : {}) })
-            else add({ id: uid(), kind: 'image', x: spot.x - w / 2, y: spot.y - h / 2, w, h, media: stored.id, preview })
-          } else {
-            const ext = stored.kind === 'file' ? (stored.name.split('.').pop() ?? 'file').toLowerCase().slice(0, 5) : stored.kind
-            const kb = stored.size / 1024
-            const sizeLabel = kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`
-            const pdf = stored.kind === 'pdf'
-            add({ id: uid(), kind: 'file', x: spot.x - 95, y: spot.y - 115, w: pdf ? 300 : 190, h: pdf ? 400 : 230, media: stored.id, name: stored.name, ext, sizeLabel, pages: stored.pages || undefined, page: pdf ? 1 : undefined })
-          }
-          if (stored.removed.includes('location') || stored.removed.includes('device')) setNotice(t('media.cleaned'))
-          if (stored.removed.includes('unchecked')) setNotice(t('media.unchecked'))
+          placeStored(stored, { slot: isPicture(stored) ? slot : undefined, spot })
         } catch (error) {
           const code = error instanceof ApiError ? error.code : 'internal_error'
           setNotice(errorText(code, error instanceof ApiError ? error.values : {}))
@@ -652,7 +697,37 @@ function Editor({ board }: { board: Board }) {
         }
       })
     },
-    [add, board.space, t, doc.ref],
+    [board.space, doc.ref, placeStored],
+  )
+
+  /** What was chosen in "Aus Immich", taken one after the other (the server fetches each and keeps it as an upload)
+   * and put on the board as an upload is: one alone as a dropped photo (into an empty outline under `at`, too),
+   * several in a grid around `at`. When nothing came, the dialog stays and says why; when some did, it closes and the
+   * board says what went wrong with the rest. */
+  const takeFromImmich = useCallback(
+    async (assets: ImmichAsset[], form: ImmichForm, at: Point) => {
+      const slot = emptySlots(doc.ref.current.items, at)[0]
+      const taking = makeImmichApi(immichRequest)
+      const { placed, failed } = await takeAll(
+        assets,
+        at,
+        async (asset) => {
+          setUploads((count) => count + 1)
+          try {
+            return await taking.take<MediaInfo>(asset.id, form, { board_id: board.id })
+          } finally {
+            setUploads((count) => count - 1)
+          }
+        },
+        (stored, where) => placeStored(stored, { ...where, slot: where.slot && isPicture(stored) ? slot : undefined }),
+        slot !== undefined,
+      )
+      if (failed === null) return
+      if (lostConnection(failed)) void loadImmich(true)
+      if (!placed) throw failed
+      setNotice(immichProblem(failed, immichWords, immichCode))
+    },
+    [board.id, doc.ref, placeStored, immichWords, immichCode],
   )
 
   /** A JSON Canvas from nexlore, Obsidian or another nexcanvas, onto the middle of what is in view. */
@@ -1334,7 +1409,7 @@ function Editor({ board }: { board: Board }) {
   useEffect(() => {
     const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
     const down = (e: KeyboardEvent) => {
-      if (typing(e.target) || share || keys || asking || exporting || versions || choosingBackground || presenting !== null) return
+      if (typing(e.target) || share || keys || asking || exporting || versions || choosingBackground || immichAt || presenting !== null) return
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
       if (e.key === ' ' && !e.repeat) {
@@ -1443,7 +1518,7 @@ function Editor({ board }: { board: Board }) {
       if (e.key === ' ') setSpaceHeld(false)
     }
     const paste = (e: ClipboardEvent) => {
-      if (typing(e.target) || readOnly || share || asking || exporting || presenting !== null) return
+      if (typing(e.target) || readOnly || share || asking || exporting || immichAt || presenting !== null) return
       // A paste right after the middle button is the button's own (Linux), not one somebody asked for.
       if (pastedByMiddle(e.timeStamp, middlePress.current)) {
         e.preventDefault()
@@ -1500,7 +1575,7 @@ function Editor({ board }: { board: Board }) {
       window.removeEventListener('keyup', up)
       window.removeEventListener('paste', paste)
     }
-  }, [selected, byId, doc, duplicate, removeIds, setTool, zoomAt, size, fit, readOnly, share, keys, asking, middle, addFiles, addLink, add, tools.note, group, ungroup, presenting, exporting, versions, waiting, grow, choosingBackground])
+  }, [selected, byId, doc, duplicate, removeIds, setTool, zoomAt, size, fit, readOnly, share, keys, asking, middle, addFiles, addLink, add, tools.note, group, ungroup, presenting, exporting, versions, waiting, grow, choosingBackground, immichAt])
 
   // ---------- context actions ----------
 
@@ -2010,6 +2085,7 @@ function Editor({ board }: { board: Board }) {
               onLink={() => setAsking('link')}
               onTimer={addTimer}
               onCamera={() => cameraInput.current?.click()}
+              onImmich={() => setImmichAt(middle())}
               recent={recentShapes}
               activeShape={activeShape}
               onPickShape={pickShape}
@@ -2113,6 +2189,9 @@ function Editor({ board }: { board: Board }) {
                 <button type="button" className="nc-menu-item" disabled={readOnly} onClick={() => { setMenu(null); add({ id: uid(), kind: 'note', x: menu.at.x - 90, y: menu.at.y - 90, w: 180, h: 180, color: tools.note, text: '' }, true) }}>{t('menu.noteHere')}</button>
                 <button type="button" className="nc-menu-item" disabled={readOnly} onClick={() => { setMenu(null); add({ id: uid(), kind: 'text', x: menu.at.x, y: menu.at.y - 14, w: 280, h: 30, text: '', size: 'm', color: 'auto' }, true) }}>{t('menu.textHere')}</button>
                 <button type="button" className="nc-menu-item" disabled={readOnly} onClick={() => { setMenu(null); fileInput.current?.click() }}>{t('media.upload')}</button>
+                {immichOn && (
+                  <button type="button" className="nc-menu-item" disabled={readOnly} data-testid="menu-immich" onClick={() => { setMenu(null); setImmichAt(menu.at) }}>{immichWords.picker.title}</button>
+                )}
                 <div className="my-1 h-px bg-ink-700" />
                 <button type="button" className="nc-menu-item" onClick={() => { setMenu(null); setSelected([...items.map((i) => i.id), ...lines.map((l) => l.id)]) }}>{t('menu.selectAll')}</button>
                 <button type="button" className="nc-menu-item" onClick={() => { setMenu(null); fit() }}>{t('canvas.fit')}</button>
@@ -2160,6 +2239,16 @@ function Editor({ board }: { board: Board }) {
         </div>
       )}
       {share && <GuestLinkDialog board={board} onClose={() => setShare(false)} />}
+      {immichAt && immich?.picker && (
+        <ImmichPicker
+          request={immichRequest}
+          language={i18n.language}
+          info={immich.picker}
+          app="nexcanvas"
+          onPick={(assets, form) => takeFromImmich(assets, form, immichAt)}
+          onClose={() => setImmichAt(null)}
+        />
+      )}
       {versions && <VersionsDialog boardId={board.id} readOnly={readOnly} onClose={() => setVersions(false)} />}
       {keys && <ShortcutsDialog onClose={() => setKeys(false)} />}
       {savingTemplate && (

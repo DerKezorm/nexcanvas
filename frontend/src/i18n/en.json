@@ -376,6 +376,10 @@
     "uploading_one": "Uploading one file …",
     "uploading_other": "Uploading {{count}} files …"
   },
+  "immich": {
+    "subtitle": "Put photos and videos from your Immich on a board.",
+    "how": "You connect your Immich account with an API key of your own that you create in Immich. Then you put photos and videos from Immich on a board like uploaded ones."
+  },
   "context": {
     "fill": "Fill",
     "color": "Colour",

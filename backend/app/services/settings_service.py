@@ -58,6 +58,10 @@ DEFAULTS: dict[str, Any] = {
     "mcp_programs": None,
     "mcp_max_level": None,
     "mcp_blocked_tools": None,
+    #: "Aus Immich" (module immich): off on a new server, and the one address of the Immich every account connects to
+    #: ("" while none is named).
+    "immich_allowed": False,
+    "immich_address": "",
     #: Ask GitHub once a day whether a newer nexcanvas is out (services/updates). Only the question goes out, so on.
     "update_check": True,
     #: Invitation mail: without a host nothing is sent, the link to copy is enough.

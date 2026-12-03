@@ -20,6 +20,7 @@ import { initReactI18next } from 'react-i18next'
 import { kontenVariables } from '../vendor/nexkonten/konten'
 import { ownLanguages, type LanguageOption } from '../vendor/nexsprachen/languages'
 import { languageForModules, SPRACHEN_TEXTS, withModules } from '../vendor/nexsprachen/sprachen'
+import { IMMICH_TEXTS } from '../vendor/neximmich/immich'
 import { LOG_TEXTS } from '../vendor/nexlog/log'
 import { MCP_TEXTS } from '../vendor/nexmcp/mcp'
 import { POST_TEXTS } from '../vendor/nexpost/mailserver'
@@ -75,6 +76,7 @@ export const TEMPLATE_TEXTS = en
 export function moduleTables(): Record<string, unknown> {
   return {
     ui: NEXUI_TEXTS.en,
+    immich: IMMICH_TEXTS.en,
     log: LOG_TEXTS.en,
     mcp: MCP_TEXTS.en,
     post: POST_TEXTS.en,

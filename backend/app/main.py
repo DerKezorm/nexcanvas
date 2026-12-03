@@ -44,6 +44,7 @@ from .routers import (
 )
 from .routers import avatars as avatars_router
 from .routers import backups as backups_router
+from .routers import immich as immich_router
 from .routers import logs as logs_router
 from .routers import mcp as mcp_router
 from .routers import settings as settings_router
@@ -54,6 +55,7 @@ from .security import HashingBusy, purge_sessions
 from .services import (
     backups,
     cleanup,
+    immich_store,
     locales,
     logs,
     oidc_store,
@@ -286,6 +288,11 @@ app.include_router(wasneu_api.router(viewer=whats_new_viewer))
 # The shared module teilen (0.1.1, nexcanvas 0.11.0): the dialog "Share" of a space under ``/api/sharing``.
 teilen_store.configure()
 app.include_router(sharing_router.router())
+
+# The shared module immich: "Aus Immich" beside uploading onto a board, the cards under My account › Connections and
+# Server › Connections. Only the browser's mount: nexcanvas has no iPhone app.
+immich_store.configure()
+app.include_router(immich_router.router())
 
 # The shared sign-in module learns who it runs in before the first request (vendor/nexoidc).
 oidc_store.configure()

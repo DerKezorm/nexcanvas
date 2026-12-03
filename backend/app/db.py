@@ -18,7 +18,11 @@ from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
-from . import models_accounts, models_mcp  # noqa: F401  (their tables belong to the schema of every start)
+from . import (  # noqa: F401  (their tables belong to the schema of every start)
+    models_accounts,
+    models_immich,
+    models_mcp,
+)
 from .config import get_settings
 from .models import Base
 
