@@ -8,7 +8,7 @@ import {
   AlignStartVertical,
   AlignVerticalDistributeCenter,
   AlignCenter, AlignLeft, AlignRight,
-  ArrowDownToLine, ArrowLeftRight, ArrowRight, ArrowUpToLine, Bold, Copy, Eye, EyeOff, Group, ImageDown, Italic, LayoutGrid, Lock, LockOpen, Minus, Spline, SquareDashed, Strikethrough, Trash2, Type, Underline, Ungroup, Waypoints,
+  ArrowDownToLine, ArrowLeftRight, ArrowRight, ArrowUpToLine, Bold, Copy, ExternalLink, Eye, EyeOff, Group, ImageDown, Italic, LayoutGrid, Lock, LockOpen, Minus, RefreshCw, Spline, SquareDashed, Strikethrough, Trash2, Type, Underline, Ungroup, Unlink, Waypoints,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,7 +18,8 @@ import type { Arrange } from '../arrange'
 import { canSpread } from '../spread'
 import type { SpanLook } from '../rich'
 import { alignOf, chosenSize, hasWords, lookOn, textSizeOf } from '../textLook'
-import { OUTLINE_WEIGHTS, outlineOf, type FrameItem, type Item, type LineItem, type NoteColor, type TextAlign } from '../types'
+import { isPartnerItem } from '../partnerCards'
+import { OUTLINE_WEIGHTS, outlineOf, type FrameItem, type Item, type LineItem, type NoteColor, type Origin, type TextAlign } from '../types'
 import { LookIcon } from '../library/LookIcon'
 import { useLibrary } from '../library/registry'
 import { LOOKS as SHAPE_LOOKS, lookOf } from '../library/looks'
@@ -50,6 +51,13 @@ export interface ContextActions {
   size: (size: number | null) => void
   /** The colour of the selected texts, for all their words: parts lose a colour of their own. */
   textColor: (color: string) => void
+  /** Cards from nexfolk or nexnotes (module verbinden): read the selected ones again, over this person's own connection
+   * (F1, N2). */
+  refreshCards: () => void
+  /** Whether this person has a connection with the partner, so "Auffrischen" shows (F1). */
+  mayRefresh: (partner: Origin['partner']) => boolean
+  /** N3: the selected card from nexnotes becomes a note of the board, without origin. */
+  loosen: () => void
 }
 
 const ALIGN: { align: TextAlign; Icon: typeof AlignLeft }[] = [
@@ -152,6 +160,10 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
       return x
     })
   const pickColor = (c: string) => (only === 'text' ? actions.textColor(c) : setFill(c))
+  // Cards of one partner app and nothing else: the way there, "Auffrischen", and for one note "Lösen".
+  const cards = items.length > 0 && lines.length === 0 && items.every(isPartnerItem) ? items.filter(isPartnerItem) : []
+  const partner = cards.length && cards.every((card) => card.origin.partner === cards[0].origin.partner) ? cards[0].origin.partner : null
+  const single = cards.length === 1 ? cards[0] : null
 
   return (
     <div
@@ -212,6 +224,29 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
         {only === 'frame' && items.length === 1 && first?.kind === 'frame' && (!first.hidden || actions.mayReveal(first)) && (
           <Btn label={first.hidden ? t('hide.show') : t('hide.hide')} pressed={!!first.hidden} onClick={() => actions.hide(!first.hidden)}>
             {first.hidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+          </Btn>
+        )}
+        {single?.origin.open && (
+          <a
+            href={single.origin.open}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="nc-tool grid h-8 w-8 place-items-center"
+            data-testid="card-open"
+            aria-label={t(single.kind === 'notecard' ? 'partners.edit' : 'partners.open', { partner: single.origin.partner })}
+            title={t(single.kind === 'notecard' ? 'partners.edit' : 'partners.open', { partner: single.origin.partner })}
+          >
+            <ExternalLink className="h-4 w-4" />
+          </a>
+        )}
+        {partner && actions.mayRefresh(partner) && (
+          <Btn label={t('partners.refresh')} onClick={actions.refreshCards}>
+            <RefreshCw className="h-4 w-4" />
+          </Btn>
+        )}
+        {single?.kind === 'notecard' && (
+          <Btn label={`${t('partners.loosen')}: ${t('partners.loosenHint')}`} onClick={actions.loosen}>
+            <Unlink className="h-4 w-4" />
           </Btn>
         )}
         {items.length === 1 && first && canSpread(first) && (

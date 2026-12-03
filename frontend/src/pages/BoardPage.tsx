@@ -63,6 +63,9 @@ import { copyText } from '../lib/copy'
 import { LinkButton } from '../components/KitExtras'
 import { Button } from '../vendor/nexui'
 import { immichRequest, loadImmich, useImmich } from '../immich/api'
+import { loadPartners, partnersApi, usePartners, type ContactField, type FoundCard, type FoundNote, type Partner } from '../connect/partners'
+import { ContactPicker, NotesPicker } from '../board/canvas/PartnerPickers'
+import { contactItem, isPartnerItem, loosen, noteItems, outOfReach, refreshed } from '../board/partnerCards'
 import { takeAll } from '../immich/take'
 import {
   ImmichPicker,
@@ -250,6 +253,9 @@ function Editor({ board }: { board: Board }) {
   const [uploads, setUploads] = useState(0)
   /** "Aus Immich" is open, to put what is chosen around this point; offered only while the own Immich is connected. */
   const [immichAt, setImmichAt] = useState<Point | null>(null)
+  /** "Kontakt …" or "Aus nexnotes" is open, to put what is chosen around this point (module verbinden). */
+  const [partnerAt, setPartnerAt] = useState<{ partner: Partner; at: Point } | null>(null)
+  const partners = usePartners()
   const immich = useImmich()
   const immichOn = immich?.state === 'connected'
   const { texts: immichWords, code: immichCode } = useImmichTexts(i18n.language)
@@ -728,6 +734,59 @@ function Editor({ board }: { board: Board }) {
       setNotice(immichProblem(failed, immichWords, immichCode))
     },
     [board.id, doc.ref, placeStored, immichWords, immichCode],
+  )
+
+  /** A contact from nexfolk with the fields chosen, as a card around `at` (its photo a file of the space). */
+  const takeContact = useCallback(
+    async (card: FoundCard, fields: ContactField[], at: Point) => {
+      const taken = await partnersApi.takeCard(card.id, board.id, fields)
+      add(contactItem(taken, at, uid(), Date.now()))
+    },
+    [board.id, add],
+  )
+
+  /** Notes from nexnotes, as they are now, side by side around `at`, and all of them selected. */
+  const takeNotes = useCallback(
+    async (notes: FoundNote[], at: Point) => {
+      const taken = await partnersApi.takeNotes(notes.map((note) => note.id), board.id)
+      // In the order chosen; one gone in between is left out.
+      const order = new Map(notes.map((note, n) => [note.id, n]))
+      const made = noteItems([...taken.notes].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)), at, uid, Date.now())
+      if (!made.length) return
+      doc.commit((d) => ({ ...d, items: [...d.items, ...made] }))
+      setSelected(made.map((item) => item.id))
+    },
+    [board.id, doc],
+  )
+
+  /** F1, N2: the selected cards of one partner read again over this person's connection; a card gone there or a
+   * partner out of reach keeps what it showed and says so. */
+  const refreshCards = useCallback(
+    async (ids: string[]) => {
+      const cards = doc.ref.current.items.filter((item) => ids.includes(item.id)).filter(isPartnerItem)
+      const partner = cards[0]?.origin.partner
+      if (!partner || cards.some((card) => card.origin.partner !== partner)) return
+      const theirs = [...new Set(cards.map((card) => card.origin.id))]
+      const now = Date.now()
+      try {
+        const found: Record<string, unknown> =
+          partner === 'nexfolk'
+            ? (await partnersApi.refreshCards(board.id, cards.flatMap((card) => (card.kind === 'contact' ? [{ id: card.origin.id, fields: card.fields, tag: card.origin.tag ?? null }] : [])))).found
+            : (await partnersApi.refreshNotes(board.id, theirs)).found
+        doc.commit((d) => ({
+          ...d,
+          items: d.items.map((item) => (ids.includes(item.id) && isPartnerItem(item) ? refreshed(item, (found[item.origin.id] ?? null) as never, now) : item)),
+        }))
+        setNotice(t('partners.refreshed'))
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'partner_unreachable') {
+          doc.commit((d) => ({ ...d, items: d.items.map((item) => (ids.includes(item.id) && isPartnerItem(item) ? outOfReach(item) : item)) }))
+        }
+        if (error instanceof ApiError && error.code === 'partner_not_connected') void loadPartners(true)
+        setNotice(error instanceof ApiError ? errorText(error.code, error.values) : errorText('internal_error'))
+      }
+    },
+    [board.id, doc, t],
   )
 
   /** A JSON Canvas from nexlore, Obsidian or another nexcanvas, onto the middle of what is in view. */
@@ -1353,6 +1412,12 @@ function Editor({ board }: { board: Board }) {
       window.open(item.url, '_blank', 'noopener')
       return
     }
+    if (item?.kind === 'notecard') {
+      // N3: a card from nexnotes is not written here; the bar offers "In nexnotes bearbeiten" and "Lösen".
+      setSelected([item.id])
+      setNotice(t('partners.notWritable'))
+      return
+    }
     if (!item && tools.tool === 'select') {
       const p = toBoard(local(e), viewRef.current)
       add({ id: uid(), kind: 'text', x: p.x, y: p.y - 14, w: 280, h: 30, text: '', size: 'm', color: 'auto' }, true)
@@ -1409,7 +1474,7 @@ function Editor({ board }: { board: Board }) {
   useEffect(() => {
     const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
     const down = (e: KeyboardEvent) => {
-      if (typing(e.target) || share || keys || asking || exporting || versions || choosingBackground || immichAt || presenting !== null) return
+      if (typing(e.target) || share || keys || asking || exporting || versions || choosingBackground || immichAt || partnerAt || presenting !== null) return
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
       if (e.key === ' ' && !e.repeat) {
@@ -1518,7 +1583,7 @@ function Editor({ board }: { board: Board }) {
       if (e.key === ' ') setSpaceHeld(false)
     }
     const paste = (e: ClipboardEvent) => {
-      if (typing(e.target) || readOnly || share || asking || exporting || immichAt || presenting !== null) return
+      if (typing(e.target) || readOnly || share || asking || exporting || immichAt || partnerAt || presenting !== null) return
       // A paste right after the middle button is the button's own (Linux), not one somebody asked for.
       if (pastedByMiddle(e.timeStamp, middlePress.current)) {
         e.preventDefault()
@@ -1575,7 +1640,7 @@ function Editor({ board }: { board: Board }) {
       window.removeEventListener('keyup', up)
       window.removeEventListener('paste', paste)
     }
-  }, [selected, byId, doc, duplicate, removeIds, setTool, zoomAt, size, fit, readOnly, share, keys, asking, middle, addFiles, addLink, add, tools.note, group, ungroup, presenting, exporting, versions, waiting, grow, choosingBackground, immichAt])
+  }, [selected, byId, doc, duplicate, removeIds, setTool, zoomAt, size, fit, readOnly, share, keys, asking, middle, addFiles, addLink, add, tools.note, group, ungroup, presenting, exporting, versions, waiting, grow, choosingBackground, immichAt, partnerAt])
 
   // ---------- context actions ----------
 
@@ -1634,6 +1699,9 @@ function Editor({ board }: { board: Board }) {
       const next = id ? spreadPdf(doc.ref.current.items, id, uid) : null
       if (next) doc.commit((d) => ({ ...d, items: next }))
     },
+    refreshCards: () => void refreshCards(selected),
+    mayRefresh: (partner) => partners[partner],
+    loosen: () => doc.commit((d) => ({ ...d, items: d.items.map((i) => (selectedSet.has(i.id) && i.kind === 'notecard' ? loosen(i) : i)) })),
   }
 
   // ---------- frames: the list, and presenting them one after the other ----------
@@ -2086,6 +2154,7 @@ function Editor({ board }: { board: Board }) {
               onTimer={addTimer}
               onCamera={() => cameraInput.current?.click()}
               onImmich={() => setImmichAt(middle())}
+              onPartner={(partner) => setPartnerAt({ partner, at: middle() })}
               recent={recentShapes}
               activeShape={activeShape}
               onPickShape={pickShape}
@@ -2192,6 +2261,12 @@ function Editor({ board }: { board: Board }) {
                 {immichOn && (
                   <button type="button" className="nc-menu-item" disabled={readOnly} data-testid="menu-immich" onClick={() => { setMenu(null); setImmichAt(menu.at) }}>{immichWords.picker.title}</button>
                 )}
+                {partners.nexfolk && (
+                  <button type="button" className="nc-menu-item" disabled={readOnly} data-testid="menu-contact" onClick={() => { setMenu(null); setPartnerAt({ partner: 'nexfolk', at: menu.at }) }}>{t('partners.contact')}</button>
+                )}
+                {partners.nexnotes && (
+                  <button type="button" className="nc-menu-item" disabled={readOnly} data-testid="menu-nexnotes" onClick={() => { setMenu(null); setPartnerAt({ partner: 'nexnotes', at: menu.at }) }}>{t('partners.fromNotes')}</button>
+                )}
                 <div className="my-1 h-px bg-ink-700" />
                 <button type="button" className="nc-menu-item" onClick={() => { setMenu(null); setSelected([...items.map((i) => i.id), ...lines.map((l) => l.id)]) }}>{t('menu.selectAll')}</button>
                 <button type="button" className="nc-menu-item" onClick={() => { setMenu(null); fit() }}>{t('canvas.fit')}</button>
@@ -2249,6 +2324,10 @@ function Editor({ board }: { board: Board }) {
           onClose={() => setImmichAt(null)}
         />
       )}
+      {partnerAt?.partner === 'nexfolk' && (
+        <ContactPicker onTake={(card, fields) => takeContact(card, fields, partnerAt.at)} onClose={() => setPartnerAt(null)} />
+      )}
+      {partnerAt?.partner === 'nexnotes' && <NotesPicker onTake={(notes) => takeNotes(notes, partnerAt.at)} onClose={() => setPartnerAt(null)} />}
       {versions && <VersionsDialog boardId={board.id} readOnly={readOnly} onClose={() => setVersions(false)} />}
       {keys && <ShortcutsDialog onClose={() => setKeys(false)} />}
       {savingTemplate && (

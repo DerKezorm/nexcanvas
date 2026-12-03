@@ -161,7 +161,62 @@ export interface TimerItem extends Box {
   sound?: boolean
 }
 
-export type Item = NoteItem | ShapeItem | TextItem | InkItem | ImageItem | FileItem | LinkItem | FrameItem | TimerItem
+/**
+ * Where a card from another nex app came from (module verbinden 0.4.0; plan "Entwurf nexcanvas und nexnotes verbinden",
+ * rules N1 to N3): a copy, read when it was put on the board and at each "Auffrischen", never written back.
+ */
+export interface Origin {
+  partner: 'nexfolk' | 'nexnotes'
+  /** Its id in the partner. */
+  id: string
+  /** The address that opens it in the partner; never on a page for guests (F4). */
+  open?: string | null
+  /** When it was read last, in milliseconds. */
+  read: number
+  /** What the last "Auffrischen" found: gone in the partner, or the partner out of reach; unset: as read (N2). */
+  state?: 'gone' | 'unreachable'
+  /** nexfolk's tag of the photo read (a new one there means a new photo). */
+  tag?: string | null
+}
+
+export type ContactField = 'photo' | 'name' | 'company' | 'phones' | 'emails'
+
+/** A contact from nexfolk as a card: only the fields chosen when it was put on the board, the photo a file of the space. */
+export interface ContactItem extends Box {
+  kind: 'contact'
+  origin: Origin
+  fields: ContactField[]
+  name: string
+  company?: string
+  phones?: string[]
+  emails?: string[]
+  /** The photo, kept as a file of the board's space (``/api/media/<id>``). */
+  media?: string
+}
+
+export interface NoteCheck {
+  text: string
+  checked: boolean
+}
+
+/** A note from nexnotes as a card: not written on the board (N3); "Lösen" makes it a note of the board. */
+export interface NoteCardItem extends Box {
+  kind: 'notecard'
+  origin: Origin
+  title: string
+  /** Its text as plain text. */
+  body: string
+  /** Shown only; ticked in nexnotes. */
+  checklist?: NoteCheck[]
+  folder?: { name: string; symbol: string; color: string } | null
+  /** When it changed in nexnotes, in milliseconds. */
+  updated?: number | null
+}
+
+/** A card from another nex app. */
+export type PartnerItem = ContactItem | NoteCardItem
+
+export type Item = NoteItem | ShapeItem | TextItem | InkItem | ImageItem | FileItem | LinkItem | FrameItem | TimerItem | ContactItem | NoteCardItem
 
 /** One end of a line: fixed to an item (then it sits on its edge) or free on the board. */
 export interface End {

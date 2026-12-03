@@ -380,6 +380,40 @@
     "subtitle": "Put photos and videos from your Immich on a board.",
     "how": "You connect your Immich account with an API key of your own that you create in Immich. Then you put photos and videos from Immich on a board like uploaded ones."
   },
+  "partners": {
+    "contact": "Contact …",
+    "contactTitle": "Contact on the board",
+    "fromNotes": "From nexnotes",
+    "open": "Open in {{partner}}",
+    "edit": "Edit in {{partner}}",
+    "refresh": "Refresh",
+    "refreshed": "Refreshed.",
+    "loosen": "Detach",
+    "loosenHint": "Becomes a note of this board that you edit here. It is never refreshed from nexnotes after that.",
+    "notWritable": "This card comes from nexnotes. Edit it there, or \"Detach\" makes it a note of this board.",
+    "updated": "Updated {{when}}",
+    "gone": "No longer in {{partner}}",
+    "unreachable": "{{partner}} could not be reached",
+    "searchContacts": "Name, company, number or mail",
+    "searchNotes": "Title or text",
+    "typeToSearch": "Type to search your contacts.",
+    "nothing": "Nothing found.",
+    "more": "There are more matches. Say more precisely what you are looking for.",
+    "fieldsTitle": "What goes on the board",
+    "fieldsHint": "The board is shared and may have a link for guests: telephone and mail only if everyone may see them.",
+    "fields": {
+      "photo": "Photo",
+      "name": "Name",
+      "company": "Company",
+      "phones": "Telephone",
+      "emails": "Mail"
+    },
+    "back": "Back",
+    "put": "Put on the board",
+    "putCount_one": "Put {{count}} note on the board",
+    "putCount_other": "Put {{count}} notes on the board",
+    "checklist": "Checklist: {{done}} of {{count}} done"
+  },
   "context": {
     "fill": "Fill",
     "color": "Colour",
@@ -654,7 +688,13 @@
     "fresh_sign_in_required": "For this, sign in once more first: this needs a sign-in from the last {{minutes}} minutes. You come back here afterwards.",
     "use_logout": "Sign out of this browser with Sign out.",
     "use_reset_link": "The operator no longer sets passwords. Create a link for a new password under Manage.",
-    "share_password_gone": "Links for guests have no password any more."
+    "share_password_gone": "Links for guests have no password any more.",
+    "partner_not_connected": "{{partner}} is not connected. Connect it under My account › Connections.",
+    "partner_unreachable": "{{partner}} cannot be reached right now.",
+    "partner_refused": "{{partner}} does not take the connection any more. Connect again under My account › Connections.",
+    "partner_purpose_missing": "{{partner}} does not let nexcanvas read this. Connect again under My account › Connections.",
+    "partner_gone": "This is no longer in {{partner}}.",
+    "partner_slow_down": "Too many searches at once. Wait a moment."
   },
   "auth": {
     "login": {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useMediaUrl } from './media'
 import { ItemActions, PdfPage } from './PdfPage'
+import { ContactCard, NoteCard } from './PartnerCard'
 import { Photo } from './Photo'
 import { bindWords, plainerPaste, Quill, toggleLook } from './quill'
 import { TimerCard } from './TimerCard'
@@ -345,6 +346,10 @@ function Body({ item, editing, onDone, onMeasure }: Props) {
       return <Frame item={item} editing={editing} onDone={onDone} />
     case 'timer':
       return <TimerCard item={item} editing={editing} onDone={onDone} />
+    case 'contact':
+      return <ContactCard item={item} />
+    case 'notecard':
+      return <NoteCard item={item} />
     case 'link':
       return (
         <div className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-ink-600 bg-ink-850 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)]">

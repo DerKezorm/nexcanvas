@@ -64,21 +64,22 @@ DEFAULT_CONTACT_FIELDS = ("photo", "name", "company")
 
 
 class PartnerError(Exception):
-    def __init__(self, code: str, message: str, status: int) -> None:
+    def __init__(self, code: str, message: str, status: int, partner: str | None = None) -> None:
         super().__init__(message)
-        self.code, self.message, self.status = code, message, status
+        self.code, self.message, self.status, self.partner = code, message, status, partner
 
     def http(self) -> Exception:
-        return error(self.code, self.message, self.status)
+        # The page names the app in its sentence (``errors.partner_…``).
+        return error(self.code, self.message, self.status, **({"partner": self.partner} if self.partner else {}))
 
 
 def _refused(partner: str, code: str) -> PartnerError:
     """What a refusal of the module means for the person in the page."""
     if code == "not_connected":
-        return PartnerError("partner_not_connected", f"{partner} is not connected.", 409)
+        return PartnerError("partner_not_connected", f"{partner} is not connected.", 409, partner)
     if code == "unreachable":
-        return PartnerError("partner_unreachable", f"{partner} cannot be reached right now.", 502)
-    return PartnerError("partner_refused", f"{partner} does not take the connection any more.", 409)
+        return PartnerError("partner_unreachable", f"{partner} cannot be reached right now.", 502, partner)
+    return PartnerError("partner_refused", f"{partner} does not take the connection any more.", 409, partner)
 
 
 def _get(account_id: int, partner: str, path: str, params: dict[str, Any] | None = None) -> Any:
@@ -99,9 +100,9 @@ def _get(account_id: int, partner: str, path: str, params: dict[str, Any] | None
         return None
     if answer.status == 403:
         # A connection made without the purpose (a partner that does not grant it yet, or the areas taken away).
-        raise PartnerError("partner_purpose_missing", f"{partner} does not let nexcanvas read this.", 409)
+        raise PartnerError("partner_purpose_missing", f"{partner} does not let nexcanvas read this.", 409, partner)
     if answer.status != 200 or not isinstance(answer.data, dict):
-        raise PartnerError("partner_unreachable", f"{partner} cannot be reached right now.", 502)
+        raise PartnerError("partner_unreachable", f"{partner} cannot be reached right now.", 502, partner)
     return answer.data
 
 
@@ -242,7 +243,7 @@ def _base(db: Session, account: Account, partner: str) -> str:
 def _searching(db: Session, account: Account, partner: str) -> str:
     base = _base(db, account, partner)
     if not _search_allowed(account.id, time.monotonic()):
-        raise PartnerError("slow_down", "Too many searches; wait a moment.", 429)
+        raise PartnerError("partner_slow_down", "Too many searches; wait a moment.", 429)
     return base
 
 
@@ -355,7 +356,7 @@ def take_card(db: Session, account: Account, board_id: str, contact_id: str,
     chosen = _chosen(fields)
     card = _by_ids(account, NEXFOLK, base, [contact_id]).get(contact_id)
     if card is None:
-        raise PartnerError("partner_gone", "nexfolk has no such contact for nexcanvas.", 404)
+        raise PartnerError("partner_gone", "nexfolk has no such contact for nexcanvas.", 404, NEXFOLK)
     photo = _photo(db, account, board, card) if "photo" in chosen and card["photo"] else None
     logger.info("A contact from nexfolk went onto a board fields=%s", ",".join(chosen))
     return {**_shown(card, chosen), "photo": photo}

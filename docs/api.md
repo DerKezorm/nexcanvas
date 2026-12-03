@@ -97,6 +97,37 @@ Numbers for a dashboard card:
 
 "Today" is the server's day.
 
+## For other nex apps
+
+nexnotes (and only nexnotes) reads boards over a connection made with a click under My account › Connections (the
+purpose "Boards sehen"), never with an API token. These two routes take only the token of such a connection, and only
+see the spaces the account gave it.
+
+### `GET /api/v1/board-cards`
+
+| Parameter | Default | |
+|---|---|---|
+| `q` | | Words in the board's name or on it. Without words: the boards changed last. |
+| `id` | | One or more board ids (repeated, at most 50): these boards in that order, any gone left out. |
+| `limit` | 20 | 1 to 50. |
+
+```json
+{
+  "boards": [
+    {"id": "…", "title": "Garden plan", "space": {"name": "Home", "symbol": "house", "color": "#ff8a70"},
+     "updated": "2026-12-03T10:00:00+00:00", "picture": "/api/v1/board-cards/…/picture", "open": "/b/…"}
+  ],
+  "more": false
+}
+```
+
+A board names nothing else: never what lies on it.
+
+### `GET /api/v1/board-cards/{id}/picture`
+
+The picture of a board as JSON, `{"type": "image/svg+xml", "svg": "<svg …>", "updated": "…"}`, with `look` and
+`width` as for `picture.svg`. What lies in a hidden frame is always left out, whatever right the account has.
+
 ## A dashboard card
 
 A card that shows the boards changed last asks `/api/v1/dashboard` now and then (a minute is plenty) and shows the

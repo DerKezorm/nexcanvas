@@ -26,7 +26,7 @@ FRONTEND = ROOT / "frontend" / "src"
 BUILT: set[str] = set()
 
 #: Typed errors that carry an error code to the page.
-TYPED = "Account|Avatar|Backup|Board|Canvas|Locale|Mail|Media|Notice|Oidc|Pack|Rights|Space|Token"
+TYPED = "Account|Avatar|Backup|Board|Canvas|Locale|Mail|Media|Notice|Oidc|Pack|Partner|Rights|Space|Token"
 RAISED = re.compile(
     rf"""(?:\berror|(?:{TYPED})Error|\brefuse\w*|_to_login|_to_account|_refuse\(\d+,)\(?\s*(?:db,\s*\w+,\s*)?"""
     r'''"([a-z][a-z0-9_]+)"'''

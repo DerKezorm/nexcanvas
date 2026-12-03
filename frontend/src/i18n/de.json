@@ -380,6 +380,40 @@
     "subtitle": "Fotos und Videos aus deinem Immich aufs Board legen.",
     "how": "Du verbindest dein Immich-Konto mit einem eigenen API-Schlüssel, den du in Immich anlegst. Danach legst du Fotos und Videos aus Immich aufs Board wie hochgeladene."
   },
+  "partners": {
+    "contact": "Kontakt …",
+    "contactTitle": "Kontakt aufs Board",
+    "fromNotes": "Aus nexnotes",
+    "open": "In {{partner}} öffnen",
+    "edit": "In {{partner}} bearbeiten",
+    "refresh": "Auffrischen",
+    "refreshed": "Aufgefrischt.",
+    "loosen": "Lösen",
+    "loosenHint": "Wird eine Notiz dieses Boards, die du hier bearbeitest. Sie wird danach nie mehr aus nexnotes aufgefrischt.",
+    "notWritable": "Diese Karte kommt aus nexnotes. Bearbeite sie dort, oder „Lösen“ macht sie zu einer Notiz dieses Boards.",
+    "updated": "Aktualisiert {{when}}",
+    "gone": "Gibt es in {{partner}} nicht mehr",
+    "unreachable": "{{partner}} war nicht erreichbar",
+    "searchContacts": "Name, Firma, Nummer oder Mail",
+    "searchNotes": "Titel oder Text",
+    "typeToSearch": "Tippe, um in deinen Kontakten zu suchen.",
+    "nothing": "Nichts gefunden.",
+    "more": "Es gibt mehr Treffer. Schreib genauer, was du suchst.",
+    "fieldsTitle": "Was aufs Board kommt",
+    "fieldsHint": "Das Board ist geteilt und hat vielleicht einen Link für Gäste: Telefon und Mail nur, wenn alle sie sehen dürfen.",
+    "fields": {
+      "photo": "Foto",
+      "name": "Name",
+      "company": "Firma",
+      "phones": "Telefon",
+      "emails": "Mail"
+    },
+    "back": "Zurück",
+    "put": "Aufs Board legen",
+    "putCount_one": "{{count}} Notiz aufs Board legen",
+    "putCount_other": "{{count}} Notizen aufs Board legen",
+    "checklist": "Checkliste: {{done}} von {{count}} erledigt"
+  },
   "context": {
     "fill": "Füllung",
     "color": "Farbe",
@@ -654,7 +688,13 @@
     "fresh_sign_in_required": "Melde dich dafür zuerst noch einmal an: Das braucht eine Anmeldung aus den letzten {{minutes}} Minuten. Danach kommst du hierher zurück.",
     "use_logout": "Diesen Browser meldest du mit „Abmelden“ ab.",
     "use_reset_link": "Passwörter setzt der Betreiber nicht mehr selbst. Erstelle unter „Verwalten“ einen Link für ein neues Passwort.",
-    "share_password_gone": "Links für Gäste haben kein Passwort mehr."
+    "share_password_gone": "Links für Gäste haben kein Passwort mehr.",
+    "partner_not_connected": "{{partner}} ist nicht verbunden. Verbinden geht unter Mein Konto › Verbindungen.",
+    "partner_unreachable": "{{partner}} ist gerade nicht erreichbar.",
+    "partner_refused": "{{partner}} nimmt die Verbindung nicht mehr an. Verbinde unter Mein Konto › Verbindungen neu.",
+    "partner_purpose_missing": "{{partner}} lässt nexcanvas das nicht lesen. Verbinde unter Mein Konto › Verbindungen neu.",
+    "partner_gone": "Das gibt es in {{partner}} nicht mehr.",
+    "partner_slow_down": "Zu viele Suchen auf einmal. Warte einen Moment."
   },
   "auth": {
     "login": {

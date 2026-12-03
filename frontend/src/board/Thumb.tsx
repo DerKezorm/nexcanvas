@@ -76,6 +76,8 @@ function ThumbItem({ item, lookup }: { item: Item; lookup: Lookup }) {
     case 'file':
     case 'link':
     case 'timer':
+    case 'contact':
+    case 'notecard':
       return <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={10} fill="var(--color-ink-800)" stroke="var(--color-ink-600)" strokeWidth={2} />
     case 'ink':
       return (

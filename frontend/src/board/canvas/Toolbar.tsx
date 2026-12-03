@@ -30,8 +30,10 @@ import { useTranslation } from 'react-i18next'
 import { ShapeTile } from '../library/LibShape'
 import { named, type ShapeDef } from '../library/types'
 import { NOTE_COLORS, PALETTE_ROWS, paint } from '../palette'
+import { usePartners, type Partner } from '../../connect/partners'
 import { useImmichConnected } from '../../immich/api'
 import { ImmichMark, useImmichTexts } from '../../vendor/neximmich'
+import { PartnerMark } from './PartnerCard'
 import type { NoteColor, ShapeKind } from '../types'
 
 export type Tool = 'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'marker' | 'eraser' | 'line' | 'frame'
@@ -91,6 +93,7 @@ export function Toolbar({
   onLink,
   onCamera,
   onImmich,
+  onPartner,
   onTimer,
   onLibrary,
   libraryOpen = false,
@@ -106,6 +109,8 @@ export function Toolbar({
   onCamera: () => void
   /** Opens "Aus Immich"; offered only while the account's own Immich is connected. */
   onImmich?: () => void
+  /** Opens "Kontakt …" (nexfolk) or "Aus nexnotes"; each offered only while the account is connected with it. */
+  onPartner?: (partner: Partner) => void
   /** Puts a timer in the middle of the board. */
   onTimer: () => void
   /** Opens the whole shape library. */
@@ -121,6 +126,7 @@ export function Toolbar({
   const { t, i18n } = useTranslation()
   const immichTitle = useImmichTexts(i18n.language).texts.picker.title
   const immichOn = useImmichConnected(onImmich !== undefined)
+  const partners = usePartners()
   const [open, setOpen] = useState<'shape' | 'pen' | 'media' | 'note' | null>(null)
   const close = () => setOpen(null)
   const ShapeIcon = SHAPES.find((s) => s.kind === state.shape)?.Icon ?? Square
@@ -297,6 +303,18 @@ export function Toolbar({
               <button type="button" className="nc-menu-item" data-testid="tool-immich" onClick={() => { close(); onImmich() }}>
                 <ImmichMark size={16} />
                 {immichTitle}
+              </button>
+            )}
+            {onPartner && partners.nexfolk && (
+              <button type="button" className="nc-menu-item" data-testid="tool-contact" onClick={() => { close(); onPartner('nexfolk') }}>
+                <PartnerMark partner="nexfolk" />
+                {t('partners.contact')}
+              </button>
+            )}
+            {onPartner && partners.nexnotes && (
+              <button type="button" className="nc-menu-item" data-testid="tool-nexnotes" onClick={() => { close(); onPartner('nexnotes') }}>
+                <PartnerMark partner="nexnotes" />
+                {t('partners.fromNotes')}
               </button>
             )}
             <button type="button" className="nc-menu-item" onClick={() => { close(); onTimer() }}>

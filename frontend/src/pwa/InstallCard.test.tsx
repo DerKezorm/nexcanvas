@@ -16,6 +16,7 @@ vi.mock('../tokens/KeysCards', () => ({
 // The card of Immich between them asks the server and the account: here only the order of these two counts
 // (`immich/places.test.tsx` holds the order with Immich).
 vi.mock('../immich/Cards', () => ({ ImmichAccountCard: () => null, ImmichServerCard: () => null }))
+vi.mock('../connect/AppsArea', () => ({ AppsArea: () => null, AppsOperator: () => null }))
 
 const { InstallCard, installWay } = await import('./InstallCard')
 const { UpdateBanner } = await import('./register')
