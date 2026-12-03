@@ -21,6 +21,8 @@ export function PartnerMark({ partner, size = 16 }: { partner: Origin['partner']
 function Mark({ origin }: { origin: Origin }) {
   const { t, i18n } = useTranslation()
   const partner = origin.partner
+  // Gone there: the way into the partner would lead nowhere (N2), so the card keeps only what it showed.
+  const open = origin.state === 'gone' ? null : origin.open
   return (
     <div className="flex min-w-0 items-center gap-1.5 border-t border-ink-700 px-3 py-1.5 text-[11px] text-mist-500">
       <PartnerMark partner={partner} size={14} />
@@ -31,9 +33,9 @@ function Mark({ origin }: { origin: Origin }) {
             ? t('partners.unreachable', { partner })
             : partner}
       </span>
-      {origin.open && (
+      {open && (
         <a
-          href={origin.open}
+          href={open}
           target="_blank"
           rel="noopener noreferrer"
           data-testid="partner-open"
@@ -45,7 +47,7 @@ function Mark({ origin }: { origin: Origin }) {
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
       )}
-      {!origin.open && <span className="ml-auto shrink-0">{ago(origin.read, i18n.language)}</span>}
+      {!open && <span className="ml-auto shrink-0">{ago(origin.read, i18n.language)}</span>}
     </div>
   )
 }

@@ -226,7 +226,7 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
             {first.hidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
           </Btn>
         )}
-        {single?.origin.open && (
+        {single?.origin.open && single.origin.state !== 'gone' && (
           <a
             href={single.origin.open}
             target="_blank"

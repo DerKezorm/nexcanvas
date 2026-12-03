@@ -101,6 +101,9 @@ describe('reading a card again (N2)', () => {
     const gone = refreshed(card, null, 2000)
     expect(gone).toMatchObject({ title: 'Shopping', body: 'Milk\nBread', origin: { state: 'gone', read: 1000 } })
     expect(html(gone)).toContain('No longer in nexnotes')
+    // Gone there: no way into nexnotes any more, it would lead nowhere.
+    expect(html({ ...gone, origin: { ...gone.origin, open: '/n/1' } })).not.toContain('data-testid="partner-open"')
+    expect(html({ ...gone, origin: { ...gone.origin, open: '/n/1', state: 'unreachable' } })).toContain('data-testid="partner-open"')
     expect(outOfReach(card).origin.state).toBe('unreachable')
     const now = refreshed(gone, { ...note, title: 'Shopping list', checklist: [] }, 3000)
     expect(now).toMatchObject({ title: 'Shopping list', origin: { read: 3000 } })
