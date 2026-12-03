@@ -10,6 +10,7 @@ import { BLUE, circle, ellipse, gearPath, LIGHT, line, lines, mark, outline, pat
 import { house } from './house'
 import { signs } from './signs'
 import * as moreBasic from './packs/more-basic'
+import * as moreFlow from './packs/more-flow'
 import * as moreRoom from './packs/more-room'
 import * as moreProject from './packs/more-project'
 import * as moreNetwork from './packs/more-network'
@@ -374,7 +375,7 @@ const net: ShapeDef[] = [
 /** The packages in the first page's code; the 17 of 0.13 come with the first board (`extra.ts`, `EXTRA_PACKAGES`). */
 export const BUILTIN: ShapePackage[] = [
   { ...META, id: 'basic', name: { de: 'Grundformen', en: 'Basic shapes' }, shapes: [...basic, ...moreBasic.SHAPES] },
-  { ...META, id: 'flow', name: { de: 'Ablaufdiagramm', en: 'Flowchart' }, shapes: flow },
+  { ...META, id: 'flow', name: { de: 'Ablaufdiagramm', en: 'Flowchart' }, shapes: [...flow, ...moreFlow.SHAPES] },
   { ...META, id: 'room', name: { de: 'Raumplan', en: 'Floor plan' }, shapes: [...room, ...moreRoom.SHAPES] },
   { ...META, id: 'project', name: { de: 'Projektmanagement', en: 'Project management' }, shapes: [...project, ...moreProject.SHAPES] },
   { ...META, id: 'network', name: { de: 'Netzwerk', en: 'Network' }, shapes: [...net, ...moreNetwork.SHAPES] },

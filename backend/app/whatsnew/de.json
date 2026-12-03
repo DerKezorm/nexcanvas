@@ -1,6 +1,6 @@
 {
   "0.13.0": {
-    "lead": "nexcanvas sieht jetzt aus und bedient sich wie die anderen nex-Apps: Seitenleiste, Menüs, Symbole und Farben. Die Formenbibliothek ist viel größer, rund 1.230 Formen in 26 Paketen, jede glatt, als Skizze oder als Linienzeichnung. Dazu drei Wünsche aus dem Unterricht: kräftige Farben, kein Schloss über allem Gesperrten und Einrasten beim Ändern der Größe.",
+    "lead": "nexcanvas sieht jetzt aus und bedient sich wie die anderen nex-Apps: Seitenleiste, Menüs, Symbole und Farben. Die Formenbibliothek ist viel größer, rund 1.270 Formen in 26 Paketen, jede glatt, als Skizze oder als Linienzeichnung. Dazu drei Wünsche aus dem Unterricht: kräftige Farben, kein Schloss über allem Gesperrten und Einrasten beim Ändern der Größe.",
     "sections": [
       {
         "title": "Kräftige Farben",
@@ -45,7 +45,7 @@
       {
         "title": "17 neue Formpakete",
         "where": "Board › Formen",
-        "body": "Neu sind Menschen und Rollen, Gesichter und Gefühle, Tiere, Natur und Wetter, Essen und Trinken, Verkehr und Reisen, Gebäude und Orte, Schule und Wissenschaft, Sport und Freizeit, Gesundheit, Büro und Geld, Technik und Geräte, Werkzeug und Handwerk, Musik und Kunst, Feiern, Bildschirm-Entwurf und Infografik. Auch die bisherigen Pakete sind gewachsen, etwa die Grundformen, der Raumplan um einen Garten und die Symbole und Pfeile."
+        "body": "Neu sind Menschen und Rollen, Gesichter und Gefühle, Tiere, Natur und Wetter, Essen und Trinken, Verkehr und Reisen, Gebäude und Orte, Schule und Wissenschaft, Sport und Freizeit, Gesundheit, Büro und Geld, Technik und Geräte, Werkzeug und Handwerk, Musik und Kunst, Feiern, Bildschirm-Entwurf und Infografik. Auch die bisherigen Pakete sind gewachsen, etwa die Grundformen, das Ablaufdiagramm um Bahnen, Phasen, Schritte mit Zeichen, Nachrichten, Notizen und Dateien, der Raumplan um einen Garten und die Symbole und Pfeile."
       },
       {
         "title": "Glatt, Skizze oder Linie",

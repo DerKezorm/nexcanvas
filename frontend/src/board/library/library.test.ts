@@ -53,7 +53,7 @@ describe('the shipped packages', () => {
       }
     }
     expect([...packages]).toEqual(['basic', 'flow', 'room', 'project', 'network', 'uml', 'bpmn', 'house', 'signs', 'people', 'faces', 'animals', 'nature', 'food', 'travel', 'places', 'school', 'sport', 'health', 'office', 'tech', 'tools', 'arts', 'party', 'ui', 'infographic'])
-    // More is better than less: every package holds a good handful, together well over a thousand (0.13: 1234).
+    // More is better than less: every package holds a good handful, together well over a thousand (0.13: 1268).
     for (const pkg of [...BUILTIN, ...EXTRA]) expect(pkg.shapes.length, pkg.id).toBeGreaterThanOrEqual(25)
     expect([...BUILTIN, ...EXTRA].reduce((n, pkg) => n + pkg.shapes.length, 0)).toBeGreaterThanOrEqual(1200)
   })

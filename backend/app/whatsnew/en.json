@@ -1,6 +1,6 @@
 {
   "0.13.0": {
-    "lead": "nexcanvas now looks and works like the other nex apps: sidebar, menus, symbols and colours. The shape library is much larger, about 1,230 shapes in 26 packages, each smooth, as a sketch or as a line drawing. And three wishes from the classroom: strong colours, no lock over everything locked and snapping while changing the size.",
+    "lead": "nexcanvas now looks and works like the other nex apps: sidebar, menus, symbols and colours. The shape library is much larger, about 1,270 shapes in 26 packages, each smooth, as a sketch or as a line drawing. And three wishes from the classroom: strong colours, no lock over everything locked and snapping while changing the size.",
     "sections": [
       {
         "title": "Strong colours",
@@ -45,7 +45,7 @@
       {
         "title": "17 new shape packages",
         "where": "Board › Shapes",
-        "body": "New are People and roles, Faces and feelings, Animals, Nature and weather, Food and drink, Transport and travel, Buildings and places, School and science, Sports and leisure, Health, Office and money, Tech and devices, Tools and crafts, Music and arts, Celebrations, Wireframe and Infographic. The packages you know have grown too, among them the basic shapes, the floor plan with a garden, and signs and arrows."
+        "body": "New are People and roles, Faces and feelings, Animals, Nature and weather, Food and drink, Transport and travel, Buildings and places, School and science, Sports and leisure, Health, Office and money, Tech and devices, Tools and crafts, Music and arts, Celebrations, Wireframe and Infographic. The packages you know have grown too, among them the basic shapes, the flowchart with lanes, phases, steps with a sign, messages, notes and files, the floor plan with a garden, and signs and arrows."
       },
       {
         "title": "Smooth, sketch or line",
