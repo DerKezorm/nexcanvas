@@ -1,13 +1,18 @@
-"""A board as a small picture (SVG), for programs: a dashboard card shows the boards changed last.
+"""A board as a small picture (SVG), for programs: a dashboard card shows the boards changed last, nexnotes shows a
+board put into a note.
 
-The picture is what the overview in the app shows, simplified the same way: shapes, notes, frames and drawings as
-they are; words, photos, files and links as plain boxes; lines straight from item to item. It is drawn in the dark or
-the light look of the app, on the board's own background colour.
+The picture looks like the board: shapes, notes, frames and drawings as they are, with their words (the first lines
+that fit, in a size after the item's and the picture's); cards from nexfolk and nexnotes as their words (rule N5: never
+a picture in a picture); photos, files and links as plain boxes; lines straight from item to item. It is drawn in the
+dark or the light look of the app (the board's background too, unless the board has a colour of its own).
 
 Nothing of a board reaches the picture as it is: every number is read as a number, every colour must be a colour, a
 shape is one of the board's own kinds or a drawing of a package (shipped with nexcanvas, or carried by the board and
-checked when the picture is made, ``boards.clean_defs``). So whatever a browser wrote into a board, the SVG holds no
-script, no link and no text but the board's name, escaped.
+checked when the picture is made, ``boards.clean_defs``). Words are plain text, escaped, cut short, and only so many of
+them (``MAX_WORDS`` per item, ``MAX_WORDED`` items, ``MAX_TEXT`` characters and ``MAX_LINES`` lines in all), so the
+SVG stays small (nexnotes takes 2 MB at most). So
+whatever a browser wrote into a board, the SVG holds no script and no link. What lies in a hidden frame shows no words,
+whoever asks.
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
-from app.services import looks
+from app.services import hiding, looks
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "shipped_shapes.json"
 
@@ -29,10 +34,12 @@ HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 OWN_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 PATH = re.compile(r"^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]+$")
 
-#: The app's two looks: the board, its ink, the boxes for photos and files.
+#: The app's two looks: the board, its ink, the boxes for photos, files and cards, the words on them.
 LOOKS = {
-    "dark": {"board": "#111117", "ink": "#f2f2f5", "box": "#1d1d26", "edge": "#3a3a46", "words": "#9a9aa8"},
-    "light": {"board": "#fbfbfc", "ink": "#14141a", "box": "#ececf2", "edge": "#b4b4c2", "words": "#61616f"},
+    "dark": {"board": "#111117", "ink": "#f2f2f5", "box": "#1d1d26", "edge": "#3a3a46", "words": "#9a9aa8",
+             "body": "#c9c9d3"},
+    "light": {"board": "#fbfbfc", "ink": "#14141a", "box": "#ececf2", "edge": "#b4b4c2", "words": "#61616f",
+              "body": "#3a3a46"},
 }
 #: Board colours by name (``board/background.ts``); ``auto`` is the look's own.
 NAMED = {"paper": "#ffffff", "cream": "#f6f0e1", "chalk": "#1f3b30", "blueprint": "#1e3a6b"}
@@ -47,6 +54,20 @@ NOTES = {
     "gray": "#e4e4e7",
 }
 MAX_ITEMS = 2000
+#: Words of one item at most, items with words at most, characters of words in all: a picture, not a copy of the board.
+MAX_WORDS = 200
+MAX_WORDED = 300
+MAX_TEXT = 200_000
+MAX_LINES = 6_000
+#: Words smaller than this in the picture (pixels at its width) are left out: nobody reads them, they only weigh.
+MIN_READABLE = 2.0
+FONT = "system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
+#: The steps of a text (``TEXT_SIZES`` in ``board/textLook.ts``) and the size range of a chosen one (``rich.ts``).
+TEXT_SIZES = {"s": 15, "m": 20, "l": 28, "xl": 44}
+FONT_MIN, FONT_MAX = 8, 200
+#: Dark words on the light paper of a note and on light fills (``textOn`` in ``board/palette.ts``).
+ON_LIGHT, ON_DARK = "#1c1917", "#fafafa"
+CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffe\uffff]")
 
 
 @lru_cache(maxsize=1)
@@ -110,6 +131,225 @@ def _colour(value: Any, ink: str) -> str | None:
     if isinstance(value, str) and HEX.match(value):
         return value.lower()
     return None
+
+
+class _Budget:
+    """How many items may still bring words, how many characters and lines (``MAX_WORDED``, ``MAX_TEXT``,
+    ``MAX_LINES``)."""
+
+    def __init__(self) -> None:
+        self.items = MAX_WORDED
+        self.chars = MAX_TEXT
+        self.lines = MAX_LINES
+
+    def take(self, lines: list[str]) -> bool:
+        size = sum(len(line) for line in lines)
+        if self.items <= 0 or size > self.chars or len(lines) > self.lines:
+            return False
+        self.items -= 1
+        self.chars -= size
+        self.lines -= len(lines)
+        return True
+
+
+def _plain(value: Any) -> str:
+    """Words as plain text: a string, without what XML cannot hold, at most ``MAX_WORDS`` words (then "…")."""
+    if not isinstance(value, str):
+        return ""
+    text = CONTROL.sub("", value.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " "))
+    for count, match in enumerate(re.finditer(r"\S+", text), start=1):
+        if count > MAX_WORDS:
+            return text[: match.start()].rstrip() + " …"
+    return text.strip("\n")
+
+
+def _wrap(text: str, per_line: int, most: int) -> list[str]:
+    """``text`` in lines of about ``per_line`` characters (a long word broken), at most ``most`` lines; what does not
+    fit ends the last line with "…"."""
+    per_line = max(1, per_line)
+    out: list[str] = []
+    for paragraph in text.split("\n"):
+        line = ""
+        for word in paragraph.split():
+            while len(word) > per_line:
+                if line:
+                    out.append(line)
+                    line = ""
+                out.append(word[:per_line])
+                word = word[per_line:]
+            if not line:
+                line = word
+            elif len(line) + 1 + len(word) <= per_line:
+                line += " " + word
+            else:
+                out.append(line)
+                line = word
+        out.append(line)
+        if len(out) > most:
+            break
+    while out and not out[-1]:
+        out.pop()
+    if len(out) > most:
+        out = out[: max(0, most)]
+        if out:
+            out[-1] = out[-1][: per_line - 1].rstrip() + "…"
+    return out
+
+
+def _fits(width: float, height: float, size: float, line_height: float, bold: bool = False) -> tuple[int, int]:
+    """About how many characters fit on a line of ``width`` and how many lines in ``height``."""
+    per_line = int(width / (size * (0.6 if bold else 0.54)))
+    return max(1, per_line), max(0, int(height / (size * line_height) + 0.15))
+
+
+def _text(
+    lines: list[str],
+    x: float,
+    y: float,
+    size: float,
+    colour: str,
+    *,
+    anchor: str = "start",
+    bold: bool = False,
+    italic: bool = False,
+    line_height: float = 1.25,
+) -> str:
+    """Lines of words from ``y`` down, each placed on its own (an empty line keeps its room)."""
+    step = size * line_height
+    first = y + (step - size) / 2 + size * 0.8
+    look = ' font-weight="700"' if bold else ""
+    look += ' font-style="italic"' if italic else ""
+    anchored = f' text-anchor="{anchor}"' if anchor != "start" else ""
+    spans = "".join(
+        f'<tspan x="{_f(x)}" y="{_f(first + n * step)}">{escape(line)}</tspan>' for n, line in enumerate(lines) if line
+    )
+    return (
+        f'<text font-family="{FONT}" font-size="{_f(size)}" fill="{colour}"{look}{anchored} '
+        f'xml:space="preserve">{spans}</text>'
+    )
+
+
+def _block(
+    text: str,
+    box: tuple[float, float, float, float],
+    size: float,
+    colour: str,
+    budget: _Budget,
+    *,
+    align: str = "left",
+    middle: bool = False,
+    bold: bool = False,
+    italic: bool = False,
+    line_height: float = 1.25,
+) -> str | None:
+    """Words in ``box`` as the board places them: from the top (a note, a text) or around the middle (a shape), on the
+    left, in the middle or on the right."""
+    x, y, w, h = box
+    per_line, most = _fits(w, h, size, line_height, bold)
+    lines = _wrap(text, per_line, max(1, most))
+    if not lines or not budget.take(lines):
+        return None
+    if middle:
+        y += max(0.0, (h - len(lines) * size * line_height) / 2)
+    at, anchor = {"center": (x + w / 2, "middle"), "right": (x + w, "end")}.get(align, (x, "start"))
+    return _text(lines, at, y, size, colour, anchor=anchor, bold=bold, italic=italic, line_height=line_height)
+
+
+def _size(item: dict[str, Any]) -> float | None:
+    """The size chosen for all of an item's words (``chosenSize``), or None when the kind decides."""
+    size = _num(item.get("fontSize"), -1)
+    return float(round(size)) if FONT_MIN <= size <= FONT_MAX else None
+
+
+def _note_font(text: str, w: float) -> float:
+    """Notes shrink their words as they grow (``noteFont`` in ``canvas/ItemView.tsx``)."""
+    base = max(12.0, min(26.0, w / 8))
+    n = len(text)
+    return base if n < 30 else base * 0.82 if n < 80 else base * 0.68 if n < 160 else base * 0.56
+
+
+def _bold(item: dict[str, Any]) -> bool:
+    """``boldOf``: chosen, else a text of size L or XL is bold."""
+    if isinstance(item.get("bold"), bool):
+        return bool(item["bold"])
+    return item.get("kind") == "text" and item.get("size") in ("l", "xl")
+
+
+def _align(item: dict[str, Any]) -> str:
+    align = item.get("align")
+    if align in ("left", "center", "right"):
+        return str(align)
+    return "center" if item.get("kind") == "shape" else "left"
+
+
+def _on(fill: str | None, ink: str) -> str:
+    """Words on a fill (``textOn``): dark on a light one, light on a dark one, the board's ink on none."""
+    return (ON_LIGHT if _light(fill) else ON_DARK) if fill else ink
+
+
+def _text_box(kind: str, w: float, h: float) -> tuple[float, float, float, float]:
+    """Where the words of one of the board's own shapes sit (``shapeTextBox`` in ``board/geometry.ts``)."""
+    boxes = {
+        "triangle": (0.22, 0.45, 0.56, 0.5),
+        "diamond": (0.2, 0.2, 0.6, 0.6),
+        "star": (0.3, 0.35, 0.4, 0.35),
+        "arrow": (0, 0.3, 0.8, 0.4),
+        "speech": (0, 0, 1, 0.78),
+        "ellipse": (0.12, 0.12, 0.76, 0.76),
+    }
+    bx, by, bw, bh = boxes.get(kind, (0, 0, 1, 1))
+    return bx * w, by * h, bw * w, bh * h
+
+
+def _card(
+    item: dict[str, Any], x: float, y: float, w: float, h: float, colours: dict[str, str], budget: _Budget
+) -> list[str]:
+    """A card from nexnotes (title, its words, its checklist) or nexfolk (name and company) as the board shows it:
+    words only, never the contact's photo (N5)."""
+    out = []
+    pad = 12.0
+    foot = 28.0
+    partner = item.get("origin", {}).get("partner") if isinstance(item.get("origin"), dict) else None
+    inner = w - 2 * pad
+    if item.get("kind") == "contact":
+        fields = item.get("fields") if isinstance(item.get("fields"), list) else []
+        left = x + pad
+        if "photo" in fields and h - foot >= 56 + pad:
+            out.append(f'<circle cx="{_f(x + pad + 28)}" cy="{_f(y + pad + 28)}" r="28" fill="{colours["edge"]}"/>')
+            left += 56 + pad
+        width = x + w - pad - left
+        name = _block(_plain(item.get("name")), (left, y + pad, width, 20), 14, colours["ink"], budget, bold=True,
+                      line_height=1.43)
+        if name:
+            out.append(name)
+        company = _block(_plain(item.get("company")), (left, y + pad + 20, width, max(0, h - foot - pad - 20)), 12,
+                         colours["words"], budget, line_height=1.67)
+        if company:
+            out.append(company)
+    else:
+        title = _plain(item.get("title"))
+        top = y + 10
+        if title:
+            shown = _block(title, (x + pad, top, inner, 2 * 14 * 1.375), 14, colours["ink"], budget, bold=True,
+                           line_height=1.375)
+            if shown:
+                out.append(shown)
+                lines = min(2, len(_wrap(title, _fits(inner, 100, 14, 1.375, True)[0], 2)))
+                top += lines * 14 * 1.375 + 4
+        words = [_plain(item.get("body"))] if _plain(item.get("body")) else []
+        checks = item.get("checklist") if isinstance(item.get("checklist"), list) else []
+        for check in checks[:MAX_WORDS]:
+            if isinstance(check, dict):
+                words.append(("\u2611 " if check.get("checked") is True else "\u2610 ") + _plain(check.get("text")))
+        body = _block("\n".join(words), (x + pad, top, inner, max(0, y + h - foot - top)), 12, colours["body"], budget,
+                      line_height=1.67)
+        if body:
+            out.append(body)
+    out.append(f'<line x1="{_f(x)}" y1="{_f(y + h - foot)}" x2="{_f(x + w)}" y2="{_f(y + h - foot)}" '
+               f'stroke="{colours["edge"]}" stroke-width="1"/>')
+    if partner in ("nexnotes", "nexfolk"):
+        out.append(_text([str(partner)], x + pad, y + h - foot + 7, 11, colours["words"], line_height=1.3))
+    return out
 
 
 def shape_path(kind: str, w: float, h: float) -> str:
@@ -299,8 +539,12 @@ def svg(picture: dict[str, Any], title: str, look: str = "dark", width: int = 48
             head + f'viewBox="0 0 {width} {height}"><title>{escape(title)}</title>'
             f'<rect width="{width}" height="{height}" fill="{board}"/></svg>'
         )
+    # Frame names sit above their frames (as in the export, ``ExportDialog.tsx``): room for them.
+    named_frames = [
+        box for item, box in zip(items, boxes, strict=True) if item.get("kind") == "frame" and _plain(item.get("title"))
+    ]
     left = min(b[0] for b in boxes)
-    top = min(b[1] for b in boxes)
+    top = min([b[1] for b in boxes] + [b[1] - 28 for b in named_frames])
     right = max(b[0] + b[2] for b in boxes)
     bottom = max(b[1] + b[3] for b in boxes)
     pad = max(right - left, bottom - top) * 0.06 + 20
@@ -317,6 +561,13 @@ def svg(picture: dict[str, Any], title: str, look: str = "dark", width: int = 48
         head + f'viewBox="{_f(vx)} {_f(vy)} {_f(vw)} {_f(vh)}"><title>{escape(title)}</title>',
         f'<rect x="{_f(vx)}" y="{_f(vy)}" width="{_f(vw)}" height="{_f(vh)}" fill="{board}"/>',
     ]
+
+    budget = _Budget()
+    # What lies in a hidden frame shows no words, whoever asks (a writer's page covers it too).
+    quiet = hiding.hidden_ids(items)
+
+    def readable(size: float) -> bool:
+        return size / scale >= MIN_READABLE
 
     middles = {str(item.get("id")): (x + w / 2, y + h / 2) for item, (x, y, w, h) in zip(items, boxes, strict=True)}
     for line in lines:
@@ -342,9 +593,20 @@ def svg(picture: dict[str, Any], title: str, look: str = "dark", width: int = 48
         turn = _num(item.get("rot"))
         if turn:
             out.append(f'<g transform="rotate({_f(turn)} {_f(x + w / 2)} {_f(y + h / 2)})">')
+        worded = str(item.get("id")) not in quiet
         if kind == "note":
             paper = NOTES.get(str(item.get("color")), NOTES["yellow"])
             out.append(f'<rect x="{_f(x)}" y="{_f(y)}" width="{_f(w)}" height="{_f(h)}" rx="6" fill="{paper}"/>')
+            text = _plain(item.get("text"))
+            size = _size(item) or _note_font(text, w)
+            if worded and text and readable(size):
+                # As on the board: the paper keeps 7 % of its width free all round, the words dark on it.
+                pad = w * 0.07
+                shown = _block(text, (x + pad, y + pad, w - 2 * pad, h - 2 * pad), size, ON_LIGHT, budget,
+                               align=_align(item), bold=_bold(item), italic=item.get("italic") is True,
+                               line_height=1.375)
+                if shown:
+                    out.append(shown)
         elif kind == "shape":
             fill = _colour(item.get("fill"), ink)
             line = _colour(item.get("stroke"), ink)
@@ -362,6 +624,7 @@ def svg(picture: dict[str, Any], title: str, look: str = "dark", width: int = 48
             if drawing is None and look != "smooth":
                 kind_of = str(item.get("shape"))
                 drawing = _native_in(kind_of, max(1, round(w)), max(1, round(h)), look)
+            text = _plain(item.get("text"))
             if drawing is not None:
                 out.extend(_drawing(drawing, fill, line, ink, board, x, y, w, h, _weight(item) / OUTLINE))
             else:
@@ -372,15 +635,47 @@ def svg(picture: dict[str, Any], title: str, look: str = "dark", width: int = 48
                     f'<path transform="translate({_f(x)} {_f(y)})" d="{shape_path(kind_of, w, h)}" '
                     f'fill="{fill or "none"}"{stroke}/>'
                 )
+            if worded and text:
+                # The words in the shape's own box, around its middle; a package's shape in its whole box, as it may
+                # carry one of its own.
+                own = drawing.get("text") if isinstance(lib, str) and isinstance(drawing, dict) else None
+                if isinstance(own, dict):
+                    bx, by = _num(own.get("x")) * w, _num(own.get("y")) * h
+                    bw, bh = _num(own.get("w"), 1) * w, _num(own.get("h"), 1) * h
+                elif isinstance(lib, str):
+                    bx, by, bw, bh = 0.0, 0.0, w, h
+                else:
+                    bx, by, bw, bh = _text_box(str(item.get("shape")), w, h)
+                size = _size(item) or (
+                    max(10.0, min(18.0, bh / 2.6, bw / (max(4, *(len(word) for word in text.split())) * 0.62)))
+                    if isinstance(lib, str) else max(12.0, min(22.0, min(w, h) / 4.5))
+                )
+                if readable(size):
+                    shown = _block(text, (x + bx + 4, y + by, max(1.0, bw - 8), bh), size, _on(fill, ink), budget,
+                                   align=_align(item), middle=True, bold=item.get("bold") is True,
+                                   italic=item.get("italic") is True, line_height=1.2)
+                    if shown:
+                        out.append(shown)
         elif kind == "text":
-            words = len(str(item.get("text", "")))
-            bar = min(w, words * (22 if item.get("size") == "xl" else 12)) or min(w, 60)
-            # The words sit where their alignment puts them: on the left unless chosen otherwise.
-            shift = {"center": (w - bar) / 2, "right": w - bar}.get(str(item.get("align")), 0.0)
-            out.append(
-                f'<rect x="{_f(x + shift)}" y="{_f(y + h * 0.3)}" width="{_f(bar)}" height="{_f(h * 0.4)}" rx="4" '
-                f'fill="{colours["words"]}" fill-opacity="0.6"/>'
-            )
+            text = _plain(item.get("text"))
+            size = _size(item) or float(TEXT_SIZES.get(str(item.get("size")), TEXT_SIZES["m"]))
+            shown = None
+            if worded and text and readable(size):
+                colour = _colour(item.get("color"), ink) or ink
+                # A text is as high as its words: at least one line, however short the height it was measured at.
+                shown = _block(text, (x, y, w, max(h, size * 1.25)), size, colour, budget, align=_align(item),
+                               bold=_bold(item), italic=item.get("italic") is True)
+            if shown:
+                out.append(shown)
+            else:
+                words = len(str(item.get("text", "")))
+                bar = min(w, words * (22 if item.get("size") == "xl" else 12)) or min(w, 60)
+                # The words sit where their alignment puts them: on the left unless chosen otherwise.
+                shift = {"center": (w - bar) / 2, "right": w - bar}.get(str(item.get("align")), 0.0)
+                out.append(
+                    f'<rect x="{_f(x + shift)}" y="{_f(y + h * 0.3)}" width="{_f(bar)}" height="{_f(h * 0.4)}" '
+                    f'rx="4" fill="{colours["words"]}" fill-opacity="0.6"/>'
+                )
         elif kind == "frame":
             edge = _colour(item.get("color"), ink) or colours["edge"]
             # A frame without fill shows only its edge, as on the board.
@@ -389,6 +684,13 @@ def svg(picture: dict[str, Any], title: str, look: str = "dark", width: int = 48
                 f'<rect x="{_f(x)}" y="{_f(y)}" width="{_f(w)}" height="{_f(h)}" rx="14" fill="{fill}" '
                 f'fill-opacity="0.6" stroke="{edge}" stroke-width="{_f(3 * max(scale, 1))}"/>'
             )
+            # Its name above it, one line, in its colour (a hidden frame's name stays visible, as on the board).
+            name = _plain(item.get("title"))
+            if name and readable(13):
+                per_line = _fits(max(1.0, w - 10), 13, 13, 1.25, True)[0]
+                lines = _wrap(" ".join(name.split()), per_line, 1)
+                if lines and budget.take(lines):
+                    out.append(_text(lines, x + 10, y - 22, 13, edge, bold=True))
         elif kind == "ink":
             points = item.get("points") if isinstance(item.get("points"), list) else []
             ow, oh = max(1.0, _num(item.get("ow"), w)), max(1.0, _num(item.get("oh"), h))
@@ -405,16 +707,19 @@ def svg(picture: dict[str, Any], title: str, look: str = "dark", width: int = 48
                     f'stroke-linejoin="round"/>'
                 )
         elif kind in ("contact", "notecard"):
-            # A card from nexfolk or nexnotes: a box with a bar for its words, never a picture in a picture (rule N5 of
-            # the plan "Entwurf nexcanvas und nexnotes verbinden").
+            # A card from nexfolk or nexnotes: a box with its words, never a picture in a picture (rule N5 of the plan
+            # "Entwurf nexcanvas und nexnotes verbinden").
             out.append(
-                f'<rect x="{_f(x)}" y="{_f(y)}" width="{_f(w)}" height="{_f(h)}" rx="10" fill="{colours["box"]}" '
-                f'stroke="{colours["edge"]}" stroke-width="{_f(2 * max(scale, 1))}"/>'
+                f'<rect x="{_f(x)}" y="{_f(y)}" width="{_f(w)}" height="{_f(h)}" rx="12" fill="{colours["box"]}" '
+                f'stroke="{colours["edge"]}" stroke-width="{_f(max(1.0, scale))}"/>'
             )
-            out.append(
-                f'<rect x="{_f(x + w * 0.1)}" y="{_f(y + h * 0.14)}" width="{_f(w * 0.6)}" height="{_f(h * 0.12)}" '
-                f'rx="3" fill="{colours["words"]}" fill-opacity="0.6"/>'
-            )
+            if worded and readable(12):
+                out.extend(_card(item, x, y, w, h, colours, budget))
+            else:
+                out.append(
+                    f'<rect x="{_f(x + w * 0.1)}" y="{_f(y + h * 0.14)}" width="{_f(w * 0.6)}" '
+                    f'height="{_f(h * 0.12)}" rx="3" fill="{colours["words"]}" fill-opacity="0.6"/>'
+                )
         else:
             # Photos, files, links: a box where they lie (a picture for programs carries no files).
             out.append(
