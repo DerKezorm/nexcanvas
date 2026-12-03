@@ -21,6 +21,12 @@ describe('the areas of the settings', () => {
     expect(resolveArea('teams', 'member', '')).toEqual({ redirect: '/settings/spaces' })
   })
 
+  it('lead "Einrichten" of another nex app (Server › General #nex-apps) to Server › Connections', () => {
+    expect(resolveArea('general', 'operator', '', '#nex-apps')).toEqual({ redirect: '/settings/server-connections#nex-apps' })
+    expect(resolveArea('general', 'operator', '', '')).toEqual({ area: 'general' })
+    expect(resolveArea('general', 'member', '', '#nex-apps')).toEqual({ redirect: '/settings' })
+  })
+
   it('lead every tab of /settings of 0.10.0 to its area, with what else the address carried', () => {
     const cases: [string, string][] = [
       ['', '/settings'],

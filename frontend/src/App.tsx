@@ -14,6 +14,7 @@ import { TemplatesPage } from './pages/TemplatesPage'
 import { useAuth } from './state/auth'
 import { NotFoundPage } from './components/NotFound'
 import { Consent, Request } from './mcp/Pages'
+import { Consent as ConnectConsent, Return as ConnectReturn } from './connect/AppsArea'
 
 /** Everything behind the sign-in: without an account the page goes to the sign-in, and comes back after. An account
  * that still has to set up its second factor (the operator requires one) reaches its own account page only; before,
@@ -63,6 +64,10 @@ export default function App() {
       <Route path="forgot" element={<ForgotPage />} />
       <Route path="email/:token" element={<EmailPage />} />
       <Route path="s/:token" element={<PublicPage />} />
+      {/* Another nex app asks to reach nexcanvas, and the way back after a connection started here (module verbinden):
+       * the module's pages bring their own frame. */}
+      <Route path="connect/app" element={<SignedIn><ConnectConsent /></SignedIn>} />
+      <Route path="connect/return" element={<SignedIn><ConnectReturn /></SignedIn>} />
       <Route
         element={
           <SignedIn>

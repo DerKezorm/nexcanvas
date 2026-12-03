@@ -127,8 +127,15 @@ export function formerAddress(path: '/account' | '/settings' | '/about', search:
  * area the account may not open, which goes to the settings' start). `/settings` alone shows the profile (and on a
  * phone the list). The answer of a provider after linking (`?linked=`, `?error=`) belongs to Security.
  */
-export function resolveArea(asked: string | undefined, role: Role | undefined, search: string): { area: AreaSlug } | { redirect: string } {
+/** Cards that stood under Server › General in the other nex apps before E67: a link of their "Einrichten" (verbinden's
+ * `PARTNER_OPERATOR_PAGE`, `/settings/general#nex-apps`) lands at Server › Connections. */
+const MOVED_FROM_GENERAL = new Set(['#nex-apps', '#interfaces'])
+
+export function resolveArea(asked: string | undefined, role: Role | undefined, search: string, hash = ''): { area: AreaSlug } | { redirect: string } {
   const allowed = areasFor(role)
+  if (asked === 'general' && MOVED_FROM_GENERAL.has(hash) && allowed.some((area) => area.slug === 'server-connections')) {
+    return { redirect: areaPath('server-connections') + search + hash }
+  }
   if (asked === undefined) {
     const params = new URLSearchParams(search)
     if (params.has('tab')) return { redirect: formerAddress('/settings', search, role) }

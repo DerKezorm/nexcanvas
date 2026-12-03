@@ -5,6 +5,7 @@
  */
 import { useTranslation } from 'react-i18next'
 
+import { AppsArea, AppsOperator } from '../../connect/AppsArea'
 import { ImmichAccountCard, ImmichServerCard } from '../../immich/Cards'
 import { InstallCard } from '../../pwa/InstallCard'
 import { AllKeys, ConnectionKeys, Interfaces } from '../../tokens/KeysCards'
@@ -42,10 +43,11 @@ export function AreaContent({ area }: { area: AreaSlug }) {
       return <NotificationsArea />
     case 'connections':
       // "Auf diesem Gerät installieren" first, where nextime has it (after its devices, which nexcanvas has none of);
-      // then the other nex apps (to come), Immich, the keys: the order of nexnotes.
+      // then the other nex apps (module verbinden), Immich, the keys: the order of nexnotes.
       return (
         <>
           <InstallCard />
+          <AppsArea />
           <ImmichAccountCard />
           <ConnectionKeys />
         </>
@@ -53,9 +55,10 @@ export function AreaContent({ area }: { area: AreaSlug }) {
     case 'general':
       return <GeneralArea />
     case 'server-connections':
-      // Immich before "Schnittstellen", as in nexnotes (where "Andere nex-Apps" stands before both).
+      // "Andere nex-Apps" first, then Immich, then "Schnittstellen", as in nexnotes.
       return (
         <>
+          <AppsOperator />
           <ImmichServerCard />
           <Interfaces />
         </>

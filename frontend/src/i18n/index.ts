@@ -29,6 +29,7 @@ import { SICHERUNG_TEXTS } from '../vendor/nexsicherung/sicherung'
 import { SHARE_TEXTS } from '../vendor/nexteilen/teilen'
 import { NEXUI_TEXTS } from '../vendor/nexui/texts'
 import { UPDATES_TEXTS } from '../vendor/nexupdates/updates'
+import { VERBINDEN_TEXTS } from '../vendor/nexverbinden/verbinden'
 import kontenDe from '../vendor/nexkonten/konten.de.json'
 import kontenEn from '../vendor/nexkonten/konten.en.json'
 import { postVariables } from '../vendor/nexpost/post'
@@ -85,6 +86,7 @@ export function moduleTables(): Record<string, unknown> {
     sprachen: SPRACHEN_TEXTS.en,
     teilen: SHARE_TEXTS.en,
     updates: UPDATES_TEXTS.en,
+    verbinden: VERBINDEN_TEXTS.en,
   }
 }
 
