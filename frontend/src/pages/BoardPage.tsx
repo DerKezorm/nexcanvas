@@ -29,6 +29,7 @@ import { useLiveDoc, type LiveDoc } from '../board/canvas/useLiveDoc'
 import { VersionsDialog } from '../board/canvas/VersionsDialog'
 import { Peers, PeerPointers, personColor } from '../board/canvas/Peers'
 import { branchItem, placeBeside, sideToward, type BranchChoice, type Side } from '../board/branch'
+import { dragBox, noteBox } from '../board/dragBox'
 import { bounds, center, contains, intersects, lineGeometry, normalize, outer, shapePath, toBoard, toScreen, turn, type Point, type Rect } from '../board/geometry'
 import { outline } from '../board/ink'
 import { drawOrder, frameAround, framesInOrder, waitingInk } from '../board/order'
@@ -129,20 +130,6 @@ function wheelOver(target: EventTarget | null, board: HTMLElement, deltaY: numbe
     end = true
   }
   return end ? 'end' : 'board'
-}
-
-/** The box a drag makes: corner to corner, or out of the middle with Alt; Shift (and a note) keeps it square. */
-function dragBox(start: Point, p: Point, square: boolean, fromMiddle: boolean, ratio = 1): Rect {
-  let dx = p.x - start.x
-  let dy = p.y - start.y
-  if (square) {
-    // Equal sides, or the shape's own proportions (`ratio` is width by height).
-    const w = Math.max(Math.abs(dx), Math.abs(dy) * ratio)
-    dx = (dx < 0 ? -1 : 1) * w
-    dy = (dy < 0 ? -1 : 1) * (w / ratio)
-  }
-  if (fromMiddle) return { x: start.x - Math.abs(dx), y: start.y - Math.abs(dy), w: Math.abs(dx) * 2, h: Math.abs(dy) * 2 }
-  return normalize(start, { x: start.x + dx, y: start.y + dy })
 }
 
 const LONG_PRESS_MS = 500
@@ -1088,7 +1075,7 @@ function Editor({ board }: { board: Board }) {
       case 'create': {
         const def = g.tool === 'shape' && tools.lib ? library.lookup(tools.lib) : undefined
         const ratio = def ? (def.w ?? def.vw) / (def.h ?? def.vh) : 1
-        if (g.tool !== 'text') setDraft({ rect: dragBox(g.start, p, e.shiftKey || g.tool === 'note' || !!def?.keep, e.altKey, ratio), as: g.tool })
+        if (g.tool !== 'text') setDraft({ rect: dragBox(g.start, p, e.shiftKey || !!def?.keep, e.altKey, ratio), as: g.tool })
         return
       }
       case 'draw': {
@@ -1164,11 +1151,10 @@ function Editor({ board }: { board: Board }) {
         return
       case 'create': {
         const def = g.tool === 'shape' && tools.lib ? library.lookup(tools.lib) : undefined
-        const drag = dragBox(g.start, p, e.shiftKey || g.tool === 'note' || !!def?.keep, e.altKey, def ? (def.w ?? def.vw) / (def.h ?? def.vh) : 1)
+        const drag = dragBox(g.start, p, e.shiftKey || !!def?.keep, e.altKey, def ? (def.w ?? def.vw) / (def.h ?? def.vh) : 1)
         const dragged = drag.w * viewRef.current.zoom > 8 && drag.h * viewRef.current.zoom > 8
         if (g.tool === 'note') {
-          const r = dragged ? { ...drag, w: Math.max(60, drag.w), h: Math.max(60, drag.h) } : { x: p.x - 90, y: p.y - 90, w: 180, h: 180 }
-          add({ id: uid(), kind: 'note', ...r, color: tools.note, text: '' }, true)
+          add({ id: uid(), kind: 'note', ...noteBox(g.start, p, e.shiftKey, e.altKey, viewRef.current.zoom), color: tools.note, text: '' }, true)
         } else if (g.tool === 'frame') {
           const r = dragged ? drag : { x: p.x - 320, y: p.y - 200, w: 640, h: 400 }
           const number = doc.ref.current.items.filter((i) => i.kind === 'frame').length + 1
