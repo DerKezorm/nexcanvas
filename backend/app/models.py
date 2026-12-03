@@ -193,6 +193,10 @@ class Account(Base):
     theme: Mapped[str] = mapped_column(String(16), default="", server_default="")
     #: The account's own preferences (snapping, dots on the board, start page); only what it chose.
     preferences: Mapped[Any] = mapped_column(JSON, nullable=True)
+    #: The right "Immich erlaubt" (konten 1.3.0, module immich): on until the operator takes it; the operator's switch
+    #: for the whole server (``immich_allowed`` in the settings) stays above it. An account of before gets it on with
+    #: the column (``db._add_missing_columns``).
+    immich_allowed: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     #: What the device cookies of this account are signed with (``security.device_token``): random per account, so
     #: an account made later under the id of a deleted one knows none of its browsers, and drawn anew on a new
     #: password, a block or unblock, "sign out everywhere" and a reset second factor, so no browser from before counts
