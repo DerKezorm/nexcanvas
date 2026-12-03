@@ -14,5 +14,9 @@
   "0.13.0": {
     "de": "sha256-W9tdw+eVV1m5V8pFEmz7ODtlllA1P5mj+FL7sK18Yhc=",
     "en": "sha256-umGx51avsookrWhhM9mNYFXrikSgCgCMyCw8fncOAFU="
+  },
+  "0.14.0": {
+    "de": "sha256-70qVmW4czcRiuoHBllQoBk3U61W6j5HrgJ33i7PDfjQ=",
+    "en": "sha256-T6SoscQl8FCtempjQIsUrxTzftIr+RvFWXXi5qFm8Js="
   }
 }
