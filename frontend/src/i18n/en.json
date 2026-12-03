@@ -337,6 +337,7 @@
     "marker": "Highlighter",
     "eraser": "Eraser",
     "media": "Photo, file or link",
+    "apps": "From other apps",
     "size": "Size {{size}}",
     "frame": "Frame"
   },

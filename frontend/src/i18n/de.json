@@ -337,6 +337,7 @@
     "marker": "Textmarker",
     "eraser": "Radierer",
     "media": "Foto, Datei oder Link",
+    "apps": "Aus anderen Apps",
     "size": "Stärke {{size}}",
     "frame": "Rahmen"
   },

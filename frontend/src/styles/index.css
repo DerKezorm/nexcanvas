@@ -190,6 +190,18 @@
     @apply relative flex h-[34px] w-[34px] items-center justify-center rounded-xl text-mist-400 transition-colors hover:bg-ink-800 hover:text-mist-100 sm:h-9 sm:w-9;
   }
 
+  /* The row of tools at the bottom of a phone with the button "Aus anderen Apps": narrower buttons, so it fits. */
+  @media (width < 40rem) {
+    .nc-tools-tight {
+      gap: 0;
+    }
+
+    .nc-tools-tight > .nc-tool,
+    .nc-tools-tight > div > .nc-tool {
+      width: 30px;
+    }
+  }
+
   .nc-tool[aria-pressed='true'] {
     @apply text-accent-400;
     background: color-mix(in srgb, var(--color-accent-500) 16%, transparent);

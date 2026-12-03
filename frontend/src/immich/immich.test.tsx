@@ -1,5 +1,5 @@
 /**
- * "Aus Immich" on a board: offered in the menu "Foto, Datei oder Link" only while the account's own Immich is
+ * "Aus Immich" on a board: offered under the button "Aus anderen Apps" only while the account's own Immich is
  * connected; what is chosen is taken one after the other and lies like an upload, one alone around the point (into an
  * empty outline, too), several in a grid of up to four in a row.
  */
@@ -66,22 +66,21 @@ afterEach(async () => {
 
 const TOOLS: ToolState = { tool: 'select', shape: 'round', note: 'yellow', pen: 'auto', penSize: 3 }
 
-async function openMediaMenu(onImmich: () => void): Promise<void> {
+async function showTools(onImmich: () => void): Promise<void> {
   await act(async () =>
     root.render(<Toolbar state={TOOLS} set={() => {}} onUpload={() => {}} onLink={() => {}} onCamera={() => {}} onTimer={() => {}} onImmich={onImmich} />),
   )
   for (let n = 0; n < 4; n++) await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-  const media = host.querySelector('button[aria-label="Photo, file or link"]') as HTMLElement | null
-  expect(media).not.toBeNull()
-  await act(async () => media!.click())
 }
 
+const appsButton = () => host.querySelector('[data-testid="tool-apps"]') as HTMLElement | null
 const immichButton = () => host.querySelector('[data-testid="tool-immich"]') as HTMLElement | null
 
-describe('"Aus Immich" in the menu of photos and files', () => {
+describe('"Aus Immich" under "Aus anderen Apps"', () => {
   it('is there while the own Immich is connected and opens the dialog', async () => {
     const opened = vi.fn()
-    await openMediaMenu(opened)
+    await showTools(opened)
+    await act(async () => appsButton()!.click())
     expect(immichButton()?.textContent).toBe('From Immich')
     await act(async () => immichButton()!.click())
     expect(opened).toHaveBeenCalledTimes(1)
@@ -92,9 +91,12 @@ describe('"Aus Immich" in the menu of photos and files', () => {
     ['switched off for the account', { state: 'off', reason: 'account' }],
     ['not reachable', { state: 'unreachable' }],
     ['without an address', { state: 'no_address' }],
-  ] as const)('is missing while Immich is %s', async (_name, change) => {
+  ] as const)('is missing while Immich is %s, and so is the button with nothing else connected', async (_name, change) => {
     answer = change as Partial<ImmichState>
-    await openMediaMenu(() => {})
+    await showTools(() => {})
+    expect(appsButton()).toBeNull()
+    expect(immichButton()).toBeNull()
+    await act(async () => (host.querySelector('button[aria-label="Photo, file or link"]') as HTMLElement).click())
     expect(host.textContent).toContain('Upload photo or file')
     expect(immichButton()).toBeNull()
   })

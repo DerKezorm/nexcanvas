@@ -3,7 +3,9 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
+import { loadPartners } from '../../connect/partners'
 import i18n from '../../i18n'
+import { loadImmich } from '../../immich/api'
 import { BUILTIN } from '../library/builtin'
 import type { ShapeDef } from '../library/types'
 import type { FrameItem, Item, LineItem } from '../types'
@@ -106,5 +108,57 @@ describe('a frame without fill', () => {
   it('is no choice for the line of a drawing, which has a colour too', async () => {
     await bar([{ id: 'i', kind: 'ink', x: 0, y: 0, w: 100, h: 100, color: 'auto', points: [[0, 0], [10, 10]] } as unknown as Item])
     expect(button('No fill')).toBeUndefined()
+  })
+})
+
+describe('"Aus anderen Apps" (Befund Live-Test 2)', () => {
+  /** The server says which apps are connected: Immich by its state, nexfolk and nexnotes by the account's connections. */
+  async function connected(immich: string, partners: { nexfolk: boolean; nexnotes: boolean }) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input)
+        const body = path.startsWith('/api/immich') ? { state: immich } : path.startsWith('/api/partners') ? partners : {}
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    await loadImmich(true)
+    await loadPartners(true)
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  const asked: string[] = []
+  const view = () =>
+    tools({}, { onImmich: () => asked.push('immich'), onPartner: (partner) => asked.push(partner) }).view
+  const apps = () => host.querySelector<HTMLElement>('[data-testid="tool-apps"]')
+  const entries = () => ['tool-immich', 'tool-contact', 'tool-nexnotes'].filter((id) => host.querySelector(`[data-testid="${id}"]`))
+
+  it('is a button of its own with what is connected, and the photo button keeps only its own', async () => {
+    await connected('connected', { nexfolk: false, nexnotes: true })
+    asked.length = 0
+    await act(async () => root.render(view()))
+    expect(apps()?.getAttribute('aria-label')).toBe('From other apps')
+    await click(button('Photo, file or link'))
+    expect(host.textContent).toContain('Upload photo or file')
+    expect(entries()).toEqual([])
+    await click(apps()!)
+    expect(entries()).toEqual(['tool-immich', 'tool-nexnotes'])
+    expect(host.textContent).not.toContain('Upload photo or file')
+    await click(host.querySelector('[data-testid="tool-nexnotes"]')!)
+    expect(asked).toEqual(['nexnotes'])
+    expect(entries()).toEqual([])
+  })
+
+  it('shows with nexfolk alone, and is not there while nothing is connected', async () => {
+    await connected('none', { nexfolk: true, nexnotes: false })
+    await act(async () => root.render(view()))
+    await click(apps()!)
+    expect(entries()).toEqual(['tool-contact'])
+    await act(async () => root.render(<></>))
+
+    await connected('none', { nexfolk: false, nexnotes: false })
+    await act(async () => root.render(view()))
+    expect(apps()).toBeNull()
+    expect(button('Photo, file or link')).toBeTruthy()
   })
 })

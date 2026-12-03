@@ -1,4 +1,5 @@
 import {
+  Blocks,
   Circle,
   Diamond,
   Eraser,
@@ -127,7 +128,12 @@ export function Toolbar({
   const immichTitle = useImmichTexts(i18n.language).texts.picker.title
   const immichOn = useImmichConnected(onImmich !== undefined)
   const partners = usePartners()
-  const [open, setOpen] = useState<'shape' | 'pen' | 'media' | 'note' | null>(null)
+  const [open, setOpen] = useState<'shape' | 'pen' | 'media' | 'apps' | 'note' | null>(null)
+  // What the other apps bring has a button of its own, there only while one of them is connected: in the menu of
+  // photos it was not found (Befund Live-Test 2).
+  const immichShown = onImmich !== undefined && immichOn
+  const folkShown = onPartner !== undefined && partners.nexfolk
+  const notesShown = onPartner !== undefined && partners.nexnotes
   const close = () => setOpen(null)
   const ShapeIcon = SHAPES.find((s) => s.kind === state.shape)?.Icon ?? Square
 
@@ -149,7 +155,8 @@ export function Toolbar({
   )
 
   return (
-    <div className="nc-float pointer-events-auto relative flex items-center gap-0.5 p-1 sm:flex-col" role="toolbar" aria-orientation="vertical" aria-label={t('canvas.tools')}>
+    // One more button on a phone: the row narrows its buttons so it still fits a phone of 360 pixels.
+    <div className={'nc-float pointer-events-auto relative flex items-center gap-0.5 p-1 sm:flex-col' + (immichShown || folkShown || notesShown ? ' nc-tools-tight' : '')} role="toolbar" aria-orientation="vertical" aria-label={t('canvas.tools')}>
       {/* Selecting also moves the board, dragged where nothing is; H keeps the hand for a board full to the edges. */}
       {state.tool === 'hand' ? tool('select', t('tools.hand'), Hand, 'H', undefined, true) : tool('select', t('tools.select'), MousePointer2, 'V')}
       <span className="mx-1 hidden h-6 w-px bg-ink-700 sm:mx-auto sm:my-1 sm:block sm:h-px sm:w-6" />
@@ -299,24 +306,6 @@ export function Toolbar({
               <Camera className="h-4 w-4 text-mist-500" />
               {t('media.camera')}
             </button>
-            {onImmich && immichOn && (
-              <button type="button" className="nc-menu-item" data-testid="tool-immich" onClick={() => { close(); onImmich() }}>
-                <ImmichMark size={16} />
-                {immichTitle}
-              </button>
-            )}
-            {onPartner && partners.nexfolk && (
-              <button type="button" className="nc-menu-item" data-testid="tool-contact" onClick={() => { close(); onPartner('nexfolk') }}>
-                <PartnerMark partner="nexfolk" />
-                {t('partners.contact')}
-              </button>
-            )}
-            {onPartner && partners.nexnotes && (
-              <button type="button" className="nc-menu-item" data-testid="tool-nexnotes" onClick={() => { close(); onPartner('nexnotes') }}>
-                <PartnerMark partner="nexnotes" />
-                {t('partners.fromNotes')}
-              </button>
-            )}
             <button type="button" className="nc-menu-item" onClick={() => { close(); onTimer() }}>
               <Timer className="h-4 w-4 text-mist-500" />
               {t('timer.add')}
@@ -325,6 +314,35 @@ export function Toolbar({
           </div>
         </Flyout>
       </div>
+      {(immichShown || folkShown || notesShown) && (
+        <div className="sm:relative">
+          <button type="button" className="nc-tool" data-testid="tool-apps" aria-label={t('tools.apps')} title={t('tools.apps')} aria-expanded={open === 'apps'} onClick={() => setOpen(open === 'apps' ? null : 'apps')}>
+            <Blocks className="h-[18px] w-[18px]" strokeWidth={1.8} />
+          </button>
+          <Flyout open={open === 'apps'} onClose={close}>
+            <div className="w-60">
+              {immichShown && (
+                <button type="button" className="nc-menu-item" data-testid="tool-immich" onClick={() => { close(); onImmich?.() }}>
+                  <ImmichMark size={16} />
+                  {immichTitle}
+                </button>
+              )}
+              {folkShown && (
+                <button type="button" className="nc-menu-item" data-testid="tool-contact" onClick={() => { close(); onPartner?.('nexfolk') }}>
+                  <PartnerMark partner="nexfolk" />
+                  {t('partners.contact')}
+                </button>
+              )}
+              {notesShown && (
+                <button type="button" className="nc-menu-item" data-testid="tool-nexnotes" onClick={() => { close(); onPartner?.('nexnotes') }}>
+                  <PartnerMark partner="nexnotes" />
+                  {t('partners.fromNotes')}
+                </button>
+              )}
+            </div>
+          </Flyout>
+        </div>
+      )}
     </div>
   )
 }
