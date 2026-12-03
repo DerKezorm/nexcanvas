@@ -13,7 +13,7 @@ import i18n from '../i18n'
 import { ContextBar, type ContextActions } from './canvas/ContextBar'
 import { ItemView } from './canvas/ItemView'
 import { ContactPicker } from './canvas/PartnerPickers'
-import { wheelOver } from './gestures'
+import { rollCard, wheelOver, wheelPixels } from './gestures'
 import { contactItem, loosen, noteItems, outOfReach, refreshed } from './partnerCards'
 import type { ContactItem, Item, NoteCardItem } from './types'
 
@@ -114,26 +114,42 @@ describe('a long card (Befund Live-Test 1)', () => {
     return { board, words, more: () => board.querySelector('[data-card-more]') !== null, done: () => act(async () => inside.unmount()) }
   }
 
-  it('rolls its words and its checklist, never its title, and the wheel rolls them before the board', async () => {
+  it('rolls its words and its checklist, never its title, and over the card the wheel never moves the board', async () => {
     const view = await shown(long, 800, 200)
     expect(view.words.textContent).toContain('Line 40')
     expect(view.words.textContent).toContain('Tea')
     expect(view.words.textContent).not.toContain('Shopping')
     expect(view.words.style.overflowY).toBe('auto')
+    expect(view.words.style.overscrollBehavior).toBe('contain')
     const line = view.words.firstElementChild!
     expect(wheelOver(line, view.board, 100)).toBe('scroll')
-    expect(wheelOver(line, view.board, -100)).toBe('board')
-    // Sideways the board moves, whatever the words could do.
-    expect(wheelOver(line, view.board, 0)).toBe('board')
+    // At the top, upwards: nothing moves, the board neither.
+    expect(wheelOver(line, view.board, -100)).toBe('end')
+    // Sideways neither (Befund Live-Test 2: note and board rolled together).
+    expect(wheelOver(line, view.board, 0)).toBe('end')
     await view.done()
   })
 
-  it('gives the wheel to the board at the end of its words, where a list would stop it', async () => {
+  it('keeps the wheel at the end of its words, and over its title rolls the words', async () => {
     const view = await shown(long, 800, 200, 600)
-    expect(wheelOver(view.words.firstElementChild, view.board, 100)).toBe('board')
-    expect(wheelOver(view.words.firstElementChild, view.board, -100)).toBe('scroll')
-    view.words.removeAttribute('data-card-scroll')
     expect(wheelOver(view.words.firstElementChild, view.board, 100)).toBe('end')
+    expect(wheelOver(view.words.firstElementChild, view.board, -100)).toBe('scroll')
+    const title = view.board.querySelector('[data-partner-card]')!.firstElementChild!
+    expect(view.words.contains(title)).toBe(false)
+    expect(wheelOver(title, view.board, -100)).toBe('end')
+    rollCard(title, view.board, -100)
+    expect(view.words.scrollTop).toBe(500)
+    // Over the words themselves the browser rolls them; rollCard leaves them be.
+    rollCard(view.words.firstElementChild, view.board, -100)
+    expect(view.words.scrollTop).toBe(500)
+    await view.done()
+  })
+
+  it('a card whose words all fit lets the board move', async () => {
+    const view = await shown(card, 120, 200)
+    const title = view.board.querySelector('[data-partner-card]')!.firstElementChild!
+    expect(wheelOver(view.words.firstElementChild, view.board, 100)).toBe('board')
+    expect(wheelOver(title, view.board, 100)).toBe('board')
     await view.done()
   })
 
@@ -156,6 +172,14 @@ describe('a long card (Befund Live-Test 1)', () => {
     expect(view.more()).toBe(true)
     expect(wheelOver(view.words.firstElementChild, view.board, 100)).toBe('scroll')
     await view.done()
+  })
+})
+
+describe('wheelPixels', () => {
+  it('counts lines and pages in pixels', () => {
+    expect(wheelPixels({ deltaY: 3, deltaMode: 0 }, 500)).toBe(3)
+    expect(wheelPixels({ deltaY: 3, deltaMode: 1 }, 500)).toBe(48)
+    expect(wheelPixels({ deltaY: 1, deltaMode: 2 }, 500)).toBe(500)
   })
 })
 

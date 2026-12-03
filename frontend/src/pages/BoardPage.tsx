@@ -39,7 +39,7 @@ import { covered, hidingFrames, mayShow } from '../board/hiding'
 import { HiddenCover } from '../board/canvas/HiddenCover'
 import { TIMER_SIZE } from '../board/timer'
 import { Stage, useStageKeys, useWholeScreen, wholeScreen } from '../board/canvas/Stage'
-import { emptyDrag, onlyLocked, pastedByMiddle, stayed, unlocked, wheelOver, wheelZoom } from '../board/gestures'
+import { emptyDrag, onlyLocked, pastedByMiddle, stayed, unlocked, rollCard, wheelOver, wheelPixels, wheelZoom } from '../board/gestures'
 import { arrange } from '../board/arrange'
 import { spreadPdf } from '../board/spread'
 import { fitIn } from '../board/grid'
@@ -461,7 +461,11 @@ function Editor({ board }: { board: Board }) {
       const over = e.ctrlKey || e.metaKey ? 'board' : wheelOver(e.target, el, e.deltaY)
       if (over === 'scroll') return
       e.preventDefault()
-      if (over === 'end') return
+      if (over === 'end') {
+        // Over the title or foot of a long card the wheel rolls its words, never the board.
+        rollCard(e.target, el, wheelPixels(e, el.clientHeight))
+        return
+      }
       if (e.ctrlKey || e.metaKey) zoomAt(local(e), wheelZoom(e.deltaY))
       else setView((v) => ({ ...v, x: v.x - (e.shiftKey ? e.deltaY : e.deltaX), y: v.y - (e.shiftKey ? 0 : e.deltaY) }))
     }

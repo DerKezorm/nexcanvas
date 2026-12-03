@@ -51,24 +51,50 @@ export function pastedByMiddle(pasteAt: number, middleAt: number): boolean {
   return pasteAt - middleAt < MIDDLE_PASTE_MS
 }
 
+/** Whether `el` can still roll that way. */
+function canRoll(el: HTMLElement, deltaY: number): boolean {
+  return deltaY < 0 ? el.scrollTop > 0 : deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1
+}
+
+/**
+ * The words of the card from another app under `target` (`data-partner-card`), when they are longer than the card;
+ * else null. A card whose words all fit is no list.
+ */
+export function longCard(target: EventTarget | null, board: HTMLElement): HTMLElement | null {
+  const card = target instanceof Element ? target.closest<HTMLElement>('[data-partner-card]') : null
+  if (!card || !board.contains(card)) return null
+  const words = card.querySelector<HTMLElement>('[data-card-scroll]')
+  return words && words.scrollHeight > words.clientHeight + 1 ? words : null
+}
+
 /**
  * What the wheel means over `target`: `scroll` when something between it and the board scrolls and can still move
  * that way, `end` when such a list is at its end (then nothing moves, the board does not take over), else `board`.
- * The words of a card (`data-card-scroll`) are no list: at their end the board takes over, so a card under the pointer
- * never stops the board.
+ * A long card is such a list as a whole (decided 03.12.2026): over it, title and foot too, the wheel only ever rolls
+ * its words, never the board, at their end and sideways too. Over its title or foot it says `end`; `rollCard` then
+ * rolls the words.
  */
 export function wheelOver(target: EventTarget | null, board: HTMLElement, deltaY: number): 'scroll' | 'end' | 'board' {
+  const words = longCard(target, board)
+  if (words) return target instanceof Node && words.contains(target) && canRoll(words, deltaY) ? 'scroll' : 'end'
   let end = false
   for (let el = target instanceof Element ? target : null; el && el !== board; el = el.parentElement) {
     if (!(el instanceof HTMLElement) || el.scrollHeight <= el.clientHeight) continue
     const overflow = getComputedStyle(el).overflowY
     if (overflow !== 'auto' && overflow !== 'scroll') continue
-    const card = el.hasAttribute('data-card-scroll')
-    // Sideways over a card moves the board; its words roll only up and down.
-    if (card && deltaY === 0) continue
-    if (deltaY < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return 'scroll'
-    if (card) continue
+    if (canRoll(el, deltaY)) return 'scroll'
     end = true
   }
   return end ? 'end' : 'board'
+}
+
+/** Rolls the words of a long card under `target` by `deltaY` screen pixels (the wheel over its title or foot). */
+export function rollCard(target: EventTarget | null, board: HTMLElement, deltaY: number): void {
+  const words = longCard(target, board)
+  if (words && !(target instanceof Node && words.contains(target))) words.scrollTop += deltaY
+}
+
+/** A wheel's `deltaY` in pixels: Firefox counts lines (mode 1) or pages (mode 2). */
+export function wheelPixels(e: { deltaY: number; deltaMode: number }, page: number): number {
+  return e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * page : e.deltaY
 }

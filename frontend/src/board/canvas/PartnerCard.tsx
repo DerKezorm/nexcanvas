@@ -54,9 +54,9 @@ function Mark({ origin }: { origin: Origin }) {
 }
 
 /**
- * What a card holds, rolling when it is longer than the card: the wheel over it rolls the words first and the board only
- * at their end (`wheelOver` asks for `overflow-y: auto`, set inline so it holds without the style sheet too). No bar to
- * grab, so a press still moves the card; a soft fade at the bottom says there is more, and goes at the end.
+ * What a card holds, rolling when it is longer than the card: the wheel over such a card rolls only its words, never
+ * the board (`wheelOver`; `overflow-y: auto` and `overscroll-behavior: contain` set inline so they hold without the
+ * style sheet too). No bar to grab, so a press still moves the card; a soft fade at the bottom says there is more.
  */
 export function CardScroll({ className, children }: { className: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -77,7 +77,7 @@ export function CardScroll({ className, children }: { className: string; childre
   }, [look, children])
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={ref} data-card-scroll onScroll={look} className={'nc-noscrollbar min-h-0 flex-1 ' + className} style={{ overflowY: 'auto' }}>
+      <div ref={ref} data-card-scroll onScroll={look} className={'nc-noscrollbar min-h-0 flex-1 ' + className} style={{ overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {children}
       </div>
       {more && <div aria-hidden data-card-more className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-ink-850 to-transparent" />}

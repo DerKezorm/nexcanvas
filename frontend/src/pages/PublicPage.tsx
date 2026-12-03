@@ -19,7 +19,7 @@ import { MediaBase } from '../board/canvas/media'
 import { backgroundStyle, effectiveBackground, inkVariables } from '../board/background'
 import { LibraryContext, makeLookup, useExtraPackages, usesExtra } from '../board/library/registry'
 import { bounds, type Rect } from '../board/geometry'
-import { wheelOver, wheelZoom } from '../board/gestures'
+import { rollCard, wheelOver, wheelPixels, wheelZoom } from '../board/gestures'
 import type { Background, Doc, Item, LineItem, View } from '../board/types'
 import { Logo } from '../components/Logo'
 import { ThemeSwitcher } from '../components/ThemeSwitcher'
@@ -79,11 +79,15 @@ export function PublicPage() {
     const el = root.current
     if (!el) return
     const wheel = (e: WheelEvent) => {
-      // The words of a long card roll for guests too, and at their end the board moves on.
+      // The words of a long card roll for guests too; over the card the board never moves.
       const over = e.ctrlKey || e.metaKey ? 'board' : wheelOver(e.target, el, e.deltaY)
       if (over === 'scroll') return
       e.preventDefault()
-      if (over === 'end') return
+      if (over === 'end') {
+        // Over the title or foot of a long card the wheel rolls its words, never the board.
+        rollCard(e.target, el, wheelPixels(e, el.clientHeight))
+        return
+      }
       const r = el.getBoundingClientRect()
       const p = { x: e.clientX - r.left, y: e.clientY - r.top }
       if (e.ctrlKey || e.metaKey) {
