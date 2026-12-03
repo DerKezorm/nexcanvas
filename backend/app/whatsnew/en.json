@@ -1,4 +1,46 @@
 {
+  "0.14.0": {
+    "lead": "nexcanvas now connects with the other nex apps: photos from Immich, contacts from nexfolk and notes from nexnotes reach a board with a click, and nexnotes shows boards with their picture in notes.",
+    "sections": [
+      {
+        "title": "From other apps",
+        "where": "Board › From other apps",
+        "body": "A button of its own under the photo button brings photos and videos from Immich, contacts from nexfolk and notes from nexnotes onto the board. It shows once one of these connections stands; the right-click menu has the same entries."
+      },
+      {
+        "title": "Photos from Immich",
+        "where": "Board › From other apps › From Immich",
+        "body": "Timeline, albums, search and people as in the other nex apps. Several photos lie side by side in a grid, such as a whole album as a mood board. Place and device are taken out as when uploading."
+      },
+      {
+        "title": "Contacts as cards",
+        "where": "Board › From other apps › Contact",
+        "body": "A contact from nexfolk comes onto the board as a card with its picture. Before it lands you choose what the card shows: photo, name and company by default, telephone and mail only when you tick them, because a board is shared."
+      },
+      {
+        "title": "Notes as cards",
+        "where": "Board › From other apps › From nexnotes",
+        "body": "Notes from nexnotes lie on the board as cards with title, text and checklist, several side by side. They stay at home in nexnotes: “Edit in nexnotes” opens them there, “Refresh” fetches the new state, “Detach” makes a note of the board of its own. Long notes roll with the mouse wheel. When a note is gone, the card says so and keeps what it showed."
+      },
+      {
+        "title": "Boards in nexnotes",
+        "where": "nexnotes › Insert › Board",
+        "body": "In nexnotes, “Insert › Board” puts a board into a note as a picture with a link. The picture now shows the words on the board, those of notes, shapes and cards too."
+      },
+      {
+        "title": "Setting up the connections",
+        "where": "Server › Connections",
+        "operator": true,
+        "body": "Under “Other nex apps” you enter the addresses of nexfolk and nexnotes, under “Immich” you allow Immich and give its address. Then everybody connects under My account › Connections with one click, Immich with an API key of their own."
+      }
+    ],
+    "smallTitle": "Also",
+    "small": [
+      "Notes now draw free like shapes; Shift keeps them square, and a click still makes the square sticky note.",
+      "“Immich allowed” stands under the rights of an account in the window “Manage”.",
+      "The pictures of boards for other programs now show their words."
+    ]
+  },
   "0.13.0": {
     "lead": "nexcanvas now looks and works like the other nex apps: sidebar, menus, symbols and colours. The shape library is much larger, about 1,270 shapes in 26 packages, each smooth, as a sketch or as a line drawing. And three wishes from the classroom: strong colours, no lock over everything locked and snapping while changing the size.",
     "sections": [

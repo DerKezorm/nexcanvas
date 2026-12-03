@@ -1,4 +1,46 @@
 {
+  "0.14.0": {
+    "lead": "nexcanvas verbindet sich jetzt mit den anderen nex-Apps: Fotos aus Immich, Kontakte aus nexfolk und Notizen aus nexnotes kommen mit einem Klick aufs Board, und nexnotes zeigt Boards mit Bild in Notizen.",
+    "sections": [
+      {
+        "title": "Aus anderen Apps",
+        "where": "Board › Aus anderen Apps",
+        "body": "Ein eigener Knopf unter dem Foto-Knopf bringt Fotos und Videos aus Immich, Kontakte aus nexfolk und Notizen aus nexnotes aufs Board. Er erscheint, sobald eine dieser Verbindungen steht; dieselben Einträge hat das Rechtsklickmenü."
+      },
+      {
+        "title": "Fotos aus Immich",
+        "where": "Board › Aus anderen Apps › Aus Immich",
+        "body": "Zeitleiste, Alben, Suche und Personen wie in den anderen nex-Apps. Mehrere Fotos legen sich als Raster nebeneinander, etwa ein ganzes Album als Moodboard. Ort und Gerät werden wie beim Hochladen entfernt."
+      },
+      {
+        "title": "Kontakte als Karte",
+        "where": "Board › Aus anderen Apps › Kontakt",
+        "body": "Ein Kontakt aus nexfolk kommt als Karte mit Bild aufs Board. Vor dem Ablegen wählst du, was die Karte zeigt: ab Werk Foto, Name und Firma, Telefon und Mail nur, wenn du sie anhakst, denn ein Board ist geteilt."
+      },
+      {
+        "title": "Notizen als Karte",
+        "where": "Board › Aus anderen Apps › Aus nexnotes",
+        "body": "Notizen aus nexnotes liegen als Karte mit Titel, Text und Checkliste auf dem Board, mehrere nebeneinander. Sie bleiben in nexnotes zu Hause: „In nexnotes bearbeiten“ öffnet sie dort, „Auffrischen“ holt den neuen Stand, „Lösen“ macht daraus eine eigene Notiz des Boards. Lange Notizen rollen mit dem Mausrad. Gibt es eine Notiz nicht mehr, sagt die Karte das und behält, was sie zeigte."
+      },
+      {
+        "title": "Boards in nexnotes",
+        "where": "nexnotes › Einfügen › Board",
+        "body": "In nexnotes fügt „Einfügen › Board“ ein Board als Bild mit Link ein. Das Bild zeigt jetzt die Wörter auf dem Board, auch die von Notizen, Formen und Karten."
+      },
+      {
+        "title": "Verbindungen einrichten",
+        "where": "Server › Verbindungen",
+        "operator": true,
+        "body": "Unter „Andere nex-Apps“ trägst du die Adressen von nexfolk und nexnotes ein, unter „Immich“ schaltest du Immich frei und nennst seine Adresse. Danach verbindet sich jede Person unter Mein Konto › Verbindungen mit einem Klick, bei Immich mit einem eigenen API-Schlüssel."
+      }
+    ],
+    "smallTitle": "Außerdem",
+    "small": [
+      "Notizen ziehst du jetzt frei auf wie Formen; mit Umschalt bleiben sie quadratisch, ein Klick legt wie bisher den quadratischen Zettel.",
+      "„Immich erlaubt“ steht unter den Rechten eines Kontos im Fenster „Verwalten“.",
+      "Die Bilder der Boards für andere Programme zeigen jetzt ihre Wörter."
+    ]
+  },
   "0.13.0": {
     "lead": "nexcanvas sieht jetzt aus und bedient sich wie die anderen nex-Apps: Seitenleiste, Menüs, Symbole und Farben. Die Formenbibliothek ist viel größer, rund 1.270 Formen in 26 Paketen, jede glatt, als Skizze oder als Linienzeichnung. Dazu drei Wünsche aus dem Unterricht: kräftige Farben, kein Schloss über allem Gesperrten und Einrasten beim Ändern der Größe.",
     "sections": [

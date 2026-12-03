@@ -76,6 +76,11 @@ your own: save a board as a template, with its content or only the skeleton.*
 - **Turn, group, line up.** Turn anything around its middle, group things so they move as one, line several up or
   spread them evenly.
 - **Export.** The board, the selection or every frame as a picture (PNG) or a PDF, one page per frame.
+- **With the other nex apps.** Photos and videos from [Immich](https://immich.app) come onto a board, several as a grid.
+  Connected with one click, contacts from [nexfolk](https://github.com/DerKezorm/nexfolk) lie on the board as cards
+  showing only the fields you choose, and notes from [nexnotes](https://github.com/DerKezorm/nexnotes) as cards that
+  stay at home there: refreshed on request, never written back. nexnotes puts boards into notes as a picture with a
+  link.
 - **JSON Canvas.** A board saves as a `.canvas` file the way Obsidian writes it, with its photos and files in a ZIP
   archive, and a canvas from Obsidian or nexlore comes in, into an open board or as a new one. What only nexcanvas
   knows (shapes, drawings, turned things, the background) travels along unseen and comes back whole, so a board
