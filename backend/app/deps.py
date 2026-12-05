@@ -125,9 +125,12 @@ def client_ip(request: Request) -> str:
     return normal_address(hops[0] if hops else peer)
 
 
-#: What an account that must set up its second factor may still reach: itself, the way out, and the setup.
+#: What an account that must set up its second factor may still reach: itself, the way out, and the setup: the
+#: authenticator app, or a passkey (konten 1.4.0: the page that asks for the factor shows the box "Passkeys"; for an
+#: account without a password it is the only way).
 SETUP_ONLY_PATHS = {
     "/api/auth/me", "/api/auth/logout", "/api/auth/totp/begin", "/api/auth/totp/setup", "/api/auth/totp/confirm",
+    "/api/auth/passkeys", "/api/auth/passkeys/begin", "/api/auth/passkeys/finish",
 }
 #: And below these: the own API keys (plan E33, module schluessel). Making one stays possible; it rests until the
 #: second factor is there (``apitokens.authenticate``), and the card says so (``keys_wait``).

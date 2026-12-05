@@ -565,6 +565,10 @@ def me(account: Account, db: DbSession, request: Request) -> dict[str, Any]:
         "passkeys_can_add": passkeys_can_add(request, db),
         "shares_allowed": bool(settings_service.get(db, "shares_allowed")),
         "mail": mailer.configured(db),
+        # As this sign-in sees it: where the provider checks the second factor, none is required here ("Off" and
+        # ``account.factorAtProvider``); an account without a password at a provider that does not is pointed to a
+        # passkey (``required``, ``account.factorPasskeyHere``, konten 1.4.0).
+        "factor_state": nexkonten.factor.state(KontenStore(db), account.id, provider_checked=account.provider_checked),
         "second_factor_setup_required": totp.setup_required(db, account),
         "upload_max_mb": settings_service.upload_max_mb(db),
         "min_password": MIN_PASSWORD,
