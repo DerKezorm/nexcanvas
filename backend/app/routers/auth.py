@@ -17,7 +17,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from .. import __version__
 from ..config import get_settings
@@ -241,7 +241,14 @@ def pending_email(db: Session | None, account: AccountRow) -> str:
     return db.scalar(select(EmailChange.address).where(EmailChange.account_id == account.id)) or ""
 
 
+def _passkey_count(account: AccountRow, db: Session | None) -> int:
+    """How many passkeys the account has; with the session of the row where the caller gave none."""
+    where = db if db is not None else object_session(account)
+    return len(KontenStore(where).passkeys_of(account.id)) if where is not None else 0
+
+
 def account_view(account: AccountRow, db: Session | None = None) -> dict[str, Any]:
+    passkey_count = _passkey_count(account, db)
     return {
         "id": account.id,
         # When the profile picture was set (``routers/avatars.py``), the version in its address; none without one.
@@ -282,7 +289,11 @@ def account_view(account: AccountRow, db: Session | None = None) -> dict[str, An
         # NEXCANVAS_SECOND_FACTOR_OFF: the emergency hammer holds, no second factor is asked of anybody (the page says
         # so plainly, ``account.secondFactorOff``).
         "second_factor_off": nexkonten.factor.switched_off(),
-        "two_factor_recovery_left": len(totp.load_recovery(account.totp_recovery)) if account.totp_secret_enc else 0,
+        # Every second factor has recovery codes, a passkey alone too (konten 1.4.0, the same in every app).
+        "two_factor_recovery_left": len(totp.load_recovery(account.totp_recovery))
+        if account.totp_secret_enc or passkey_count else 0,
+        # How many passkeys (``SecurityAccount.passkeys``: the box of the recovery codes shows for a passkey alone).
+        "passkeys": passkey_count,
         "password_changed_at": account.password_changed_at.isoformat() if account.password_changed_at else None,
         # The password was set through the operator's reset link; the page says so until it is put away.
         "password_reset_notice": bool(account.password_reset_notice),
@@ -452,14 +463,15 @@ def login(payload: LoginIn, request: Request, response: Response, db: DbSession)
             path="/api/auth",
         )
         logger.info("Password accepted, second factor waiting name=%s", account.name)
-        # The answer of 0.10.0 stays as it was; ``code: false`` is the module's ``next`` = ``passkey`` (the dialog
-        # "Session expired" reads it the same way, ``sessionExpiredParts``).
+        # The answer of 0.10.0 stays as it was; ``code: false`` (no field for a code) only where the passkey is the
+        # second step and no recovery code is left (the dialog "Session expired" reads it the same way,
+        # ``sessionExpiredParts``). With codes left the code step takes one (konten 1.4.0, the same in every app).
         answer: dict[str, Any] = {"second_factor": True}
         if store.passkeys_of(account.id):
             # The code step offers "Use a passkey" (only then: the answer of 0.10.0 stays as it was).
             answer["passkey"] = True
-        if step == nexkonten.NEXT_PASSKEY:
-            # No authenticator: the passkey is the second step, there is no code to ask.
+        if step == nexkonten.NEXT_PASSKEY and not store.recovery_hashes(account.id):
+            # No authenticator and no recovery code: the passkey is the second step, there is no code to ask.
             answer["code"] = False
         return answer
     konten_login.succeeded(store, account.id)

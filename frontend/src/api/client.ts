@@ -151,7 +151,10 @@ export type Me = {
   /** Whether "Add a passkey" can work here (konten 1.1.0, E49: a public https address, or the page on localhost). */
   passkeys_can_add?: boolean
   two_factor: boolean
+  /** Recovery codes left; with any second factor, a passkey alone too (konten 1.4.0). */
   two_factor_recovery_left: number
+  /** How many passkeys the account has (`SecurityAccount.passkeys`, konten 1.4.0). */
+  passkeys?: number
   /** The module's state of the second factor (`factor.state`): none, required, active, passkey. */
   factor_state?: string
   /** NEXCANVAS_SECOND_FACTOR_OFF holds: no second factor is asked of anybody. */
@@ -462,7 +465,8 @@ export const passkeysApi = {
   beginAdd: (password: string) =>
     api<{ token: string; options: Record<string, unknown> }>('/api/auth/passkeys/begin', { method: 'POST', body: { password } }),
   finishAdd: (token: string, credential: unknown, name: string) =>
-    api<PasskeyEntry>('/api/auth/passkeys/finish', { method: 'POST', body: { token, credential, name } }),
+    // ``recovery_codes``: the codes of a first second factor (shown once), else none (konten 1.4.0).
+    api<PasskeyEntry & { recovery_codes?: string[] | null }>('/api/auth/passkeys/finish', { method: 'POST', body: { token, credential, name } }),
   remove: (uid: string, password: string) =>
     api<Me>(`/api/auth/passkeys/${encodeURIComponent(uid)}`, { method: 'DELETE', body: { password } }),
   beginSignIn: () => api<{ token: string; options: Record<string, unknown> }>('/api/auth/passkey/begin', { method: 'POST' }),

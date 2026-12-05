@@ -19,7 +19,7 @@ from ..models import Account as AccountRow
 from ..services import settings_service, totp
 from ..services.konten_store import KontenStore
 from ..vendor import nexkonten
-from ..vendor.nexkonten import passkeys
+from ..vendor.nexkonten import factor, passkeys
 from .auth import PENDING_COOKIE, _confirmed_without_password, account_view, fail, passkey_base, sign_in
 
 logger = logging.getLogger("nexcanvas.auth")
@@ -71,13 +71,20 @@ def begin_add(payload: BeginAddIn, request: Request, account: Account, db: DbSes
 
 @router.post("/auth/passkeys/finish", summary="Finish adding a passkey with the browser's answer")
 def finish_add(payload: FinishIn, request: Request, account: Account, db: DbSession) -> dict[str, Any]:
+    """The passkey, and ``recovery_codes`` (shown once) where the account had none left: the first second factor
+    brings its codes, a passkey too (konten 1.4.0, the same in every app); else ``None``, the old ones stay."""
+    store = KontenStore(db)
     try:
-        made = passkeys.finish_register(KontenStore(db), account.id, payload.token, payload.credential,
+        made = passkeys.finish_register(store, account.id, payload.token, payload.credential,
                                         _party(request, db), name=payload.name)
     except nexkonten.AccountError as exc:
         raise fail(exc) from exc
+    codes = None
+    if not store.recovery_hashes(account.id):
+        # Confirmed already: ``begin`` asked the password (or a fresh sign-in at the provider).
+        codes = factor.new_codes(store, account.id, actor_confirmed=True)
     logger.info("Passkey added name=%s", account.name)
-    return passkeys.view(made)
+    return {**passkeys.view(made), "recovery_codes": codes}
 
 
 @router.delete("/auth/passkeys/{uid}", summary="Remove a passkey; needs the password")

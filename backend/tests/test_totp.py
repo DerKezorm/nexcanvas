@@ -449,3 +449,148 @@ def test_turning_it_off_goes_through_the_module_with_its_brake(client: TestClien
     sign_out(client)
     answer = client.post("/api/auth/login", json={"name": "tester", "password": PASSWORD})
     assert answer.status_code == 200 and "second_factor" not in answer.json()
+
+
+# --- Every second factor alike (konten 1.4.0, the same in every app) -------------------------------------------------
+
+#: Passkeys need the page on localhost without a public address (``passkeys.can_add``).
+PAGE = "http://localhost:5173"
+
+
+def add_passkey(client: TestClient, password: str = PASSWORD) -> dict:
+    """Adds a passkey in software to the signed-in account; returns the answer of ``finish``."""
+    from .nexkonten.webauthn_device import Device
+
+    begun = client.post("/api/auth/passkeys/begin", json={"password": password}, headers={"origin": PAGE})
+    assert begun.status_code == 200, begun.text
+    credential = Device(PAGE, "localhost").create(begun.json()["options"])
+    finished = client.post("/api/auth/passkeys/finish", headers={"origin": PAGE},
+                           json={"token": begun.json()["token"], "credential": credential, "name": "Phone"})
+    assert finished.status_code == 200, finished.text
+    return finished.json()
+
+
+def provider_account(
+    name: str = "idp-user", *, with_app: bool = False, signed_in_ago: int = 0
+) -> tuple[TestClient, str]:
+    """An account without a password (only at its provider), signed in ``signed_in_ago`` minutes ago; with an
+    authenticator from before where asked. Returns its browser and the seed."""
+    from datetime import timedelta
+
+    from app.models import AuthSession
+    from app.security import hash_token
+    from app.services.konten_store import KontenStore
+    from app.vendor.nexkonten.common import utcnow
+
+    seed = factor.new_seed()
+    with SessionLocal() as db:
+        row = Account(name=name, role="member", sign_in=SIGN_IN_OIDC, email=f"{name}@example.com")
+        db.add(row)
+        db.commit()
+        if with_app:
+            KontenStore(db).set_totp(row.id, seed)
+            db.commit()
+        token = start_session(db, row, "127.0.0.1", "tests")
+        if signed_in_ago:
+            session = db.scalar(select(AuthSession).where(AuthSession.token_hash == hash_token(token)))
+            session.created_at = utcnow() - timedelta(minutes=signed_in_ago)
+            db.commit()
+    other = TestClient(app, base_url="http://testserver", headers={"X-Nexcanvas-Client": f"tab-{name:0<8}"})
+    other.cookies.set(SESSION_COOKIE, token)
+    return other, seed
+
+
+def test_an_account_without_a_password_sets_up_no_app_but_turns_off_one_from_before(
+    client: TestClient, operator: Account
+) -> None:
+    other, _seed = provider_account(with_app=True)
+    for path, body in (("/api/auth/totp/begin", None), ("/api/auth/totp/confirm", {"code": "123456", "password": ""})):
+        refused = other.post(path, json=body)
+        assert refused.status_code == 409 and refused.json()["detail"]["code"] == "oidc_account", path
+    # Confirmed by the fresh sign-in at the provider (the module sends an empty password).
+    off = other.post("/api/auth/totp/disable", json={"password": ""})
+    assert off.status_code == 200, off.text
+    assert off.json()["two_factor"] is False
+
+
+def test_turning_off_an_app_from_before_needs_a_fresh_sign_in_at_the_provider(
+    client: TestClient, operator: Account
+) -> None:
+    other, _seed = provider_account(with_app=True, signed_in_ago=24 * 60)
+    stale = other.post("/api/auth/totp/disable", json={"password": ""})
+    assert stale.status_code == 403 and stale.json()["detail"]["code"] == "fresh_sign_in_required"
+    assert other.get("/api/auth/me").json()["two_factor"] is True
+
+
+def test_the_first_passkey_brings_recovery_codes_the_second_none(client: TestClient, operator: Account) -> None:
+    first = add_passkey(client)
+    assert len(first["recovery_codes"]) == factor.RECOVERY_CODES and first["uid"]
+    me = client.get("/api/auth/me").json()
+    assert me["passkeys"] == 1 and me["two_factor"] is False
+    assert me["two_factor_recovery_left"] == factor.RECOVERY_CODES
+    second = add_passkey(client)
+    assert second["recovery_codes"] is None
+    assert client.get("/api/auth/me").json()["passkeys"] == 2
+
+
+def test_an_authenticator_keeps_the_codes_a_passkey_brought(client: TestClient, operator: Account) -> None:
+    """The codes came with the passkey; a passkey added after the app brings no new ones."""
+    _secret, codes = enrol(client)
+    assert add_passkey(client)["recovery_codes"] is None
+    assert client.get("/api/auth/me").json()["two_factor_recovery_left"] == len(codes)
+
+
+def test_new_codes_with_a_passkey_alone_confirmed_with_the_password(client: TestClient, operator: Account) -> None:
+    old = add_passkey(client)["recovery_codes"]
+    wrong = client.post("/api/auth/totp/recovery", json={"password": "not the password at all"})
+    assert wrong.status_code == 401 and wrong.json()["detail"]["code"] == "wrong_password"
+    renewed = client.post("/api/auth/totp/recovery", json={"password": PASSWORD})
+    assert renewed.status_code == 200, renewed.text
+    new = renewed.json()["recovery_codes"]
+    assert len(new) == factor.RECOVERY_CODES and not set(new) & set(old)
+    assert renewed.json()["account"]["two_factor_recovery_left"] == factor.RECOVERY_CODES
+
+
+def test_new_codes_need_a_second_factor(client: TestClient, operator: Account) -> None:
+    refused = client.post("/api/auth/totp/recovery", json={"password": PASSWORD})
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "factor_missing"
+    assert client.get("/api/auth/me").json()["passkeys"] == 0
+
+
+def test_an_account_without_a_password_gets_new_codes_with_a_fresh_sign_in(
+    client: TestClient, operator: Account
+) -> None:
+    other, _seed = provider_account(with_app=True)
+    renewed = other.post("/api/auth/totp/recovery", json={"password": ""})
+    assert renewed.status_code == 200 and len(renewed.json()["recovery_codes"]) == factor.RECOVERY_CODES
+    stale, _seed = provider_account("idp-late", with_app=True, signed_in_ago=24 * 60)
+    refused = stale.post("/api/auth/totp/recovery", json={"password": ""})
+    assert refused.status_code == 403 and refused.json()["detail"]["code"] == "fresh_sign_in_required"
+
+
+def test_an_account_whose_second_step_is_a_passkey_signs_in_with_a_recovery_code(
+    client: TestClient, operator: Account
+) -> None:
+    codes = add_passkey(client)["recovery_codes"]
+    assert client.put("/api/settings", json={"two_factor_required": True}).status_code == 200
+    sign_out(client)
+    answer = client.post("/api/auth/login", json={"name": "tester", "password": PASSWORD})
+    # Codes left: the code field, and "Use a passkey" beside it.
+    assert answer.status_code == 200 and answer.json() == {"second_factor": True, "passkey": True}
+    used = code_step(client, codes[0])
+    assert used.status_code == 200, used.text
+    assert used.json()["two_factor_recovery_left"] == factor.RECOVERY_CODES - 1
+
+
+def test_no_code_field_once_no_recovery_code_is_left(client: TestClient, operator: Account) -> None:
+    add_passkey(client)
+    assert client.put("/api/settings", json={"two_factor_required": True}).status_code == 200
+    with SessionLocal() as db:
+        row = db.get(Account, operator.id)
+        row.totp_recovery = ""
+        db.commit()
+    sign_out(client)
+    answer = client.post("/api/auth/login", json={"name": "tester", "password": PASSWORD})
+    assert answer.json() == {"second_factor": True, "passkey": True, "code": False}
+    refused = code_step(client, "ABCD-EFGH")
+    assert refused.status_code == 401 and refused.json()["detail"]["code"] == "second_factor_expired"

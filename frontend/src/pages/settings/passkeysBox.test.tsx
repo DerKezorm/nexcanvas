@@ -19,7 +19,7 @@ vi.mock('../../api/client', async (original) => {
 })
 vi.mock('../../state/auth', () => ({ useAuth: () => ({ refresh: async () => undefined }) }))
 
-const { PasskeysBox } = await import('./SecurityBoxes')
+const { PasskeysBox, SecondFactor, securityAccount } = await import('./SecurityBoxes')
 type Me = import('../../api/client').Me
 
 let root: Root
@@ -68,5 +68,24 @@ describe('the box Passkeys (E49)', () => {
     await show(false, false)
     expect(box.querySelector('[data-testid="passkey-needs-address"]')?.textContent).toContain('Der Betreiber muss sie zuerst eintragen.')
     expect(box.querySelector('[data-testid="passkey-needs-address"] a')).toBeNull()
+  })
+})
+
+describe('the account handed to the module (konten 1.4.0, every second factor alike)', () => {
+  const me = { name: 'kim', sign_in: 'password', two_factor: false, two_factor_recovery_left: 7, passkeys: 2, role: 'member' } as Me
+
+  it('counts the passkeys from the account; a server without the field counts none', () => {
+    expect(securityAccount(me).passkeys).toBe(2)
+    expect(securityAccount({ ...me, passkeys: undefined }).passkeys).toBe(0)
+    expect(securityAccount({ ...me, sign_in: 'oidc' }).withPassword).toBe(false)
+  })
+
+  it('shows the recovery codes of an account with a passkey alone', async () => {
+    await act(async () => root.render(<SecondFactor me={me} />))
+    await act(async () => undefined)
+    expect(box.querySelector('[data-testid="recovery-part"]')).not.toBeNull()
+    await act(async () => root.render(<SecondFactor me={{ ...me, passkeys: 0, two_factor_recovery_left: 0 }} />))
+    await act(async () => undefined)
+    expect(box.querySelector('[data-testid="recovery-part"]')).toBeNull()
   })
 })
