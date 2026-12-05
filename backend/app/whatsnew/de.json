@@ -1,4 +1,40 @@
 {
+  "0.15.0": {
+    "lead": "Anmeldung und Sicherheit sind jetzt in allen nex-Apps gleich: ein Abschnitt Sicherheit, Passkeys als zweiter Faktor auch für Konten ohne Passwort und Wiederherstellungscodes für jeden zweiten Faktor.",
+    "sections": [
+      {
+        "title": "Ein Abschnitt Sicherheit",
+        "where": "Mein Konto › Sicherheit",
+        "body": "Passwort, zweiter Faktor, Passkeys, Wiederherstellungscodes und deine angemeldeten Geräte stehen beisammen, aufgebaut wie in den anderen nex-Apps. Einen Passkey fügst du in einem Fenster hinzu, sein Name kommt vom Gerät. Neue Codes siehst du genau einmal, zum Kopieren oder als Datei."
+      },
+      {
+        "title": "Passkey als zweiter Faktor",
+        "where": "Mein Konto › Sicherheit › Passkeys",
+        "body": "Verlangt der Betreiber einen zweiten Faktor, zählt ein Passkey dafür, auch bei Konten, die sich nur über einen Anbieter anmelden und kein eigenes Passwort haben. Für sie ist der Passkey der Weg; die Seite, die nach dem zweiten Faktor fragt, bietet ihn gleich an."
+      },
+      {
+        "title": "Passkey nach dem Anbieter",
+        "where": "Anmeldeseite",
+        "body": "Prüft ein Anbieter den zweiten Faktor nicht selbst, fragt nexcanvas nach der Anmeldung dort nach deinem Code oder Passkey, wie nach dem Passwort. Wer über einen Anbieter kommt, der ihn selbst prüft, ist sofort drin."
+      },
+      {
+        "title": "Wiederherstellungscodes für jeden Faktor",
+        "where": "Mein Konto › Sicherheit › Wiederherstellungscodes",
+        "body": "Auch wer nur Passkeys hat, bekommt mit dem ersten Passkey zehn Wiederherstellungscodes. Neue Codes gibt es mit dem Passwort oder, ohne Passwort, nach einer frischen Anmeldung beim Anbieter."
+      },
+      {
+        "title": "Zweiter Faktor für alle",
+        "where": "Server › Anmeldung",
+        "operator": true,
+        "body": "Ist „Zweiten Faktor für alle verlangen“ an, braucht jetzt auch ein Konto ohne Passwort einen Passkey; bis dahin warten seine API-Schlüssel und Verbindungen. Ausgenommen sind Konten, die nur mit Anbietern verknüpft sind, die den zweiten Faktor selbst prüfen, und Server ohne Passkeys oder ohne öffentliche https-Adresse."
+      }
+    ],
+    "smallTitle": "Außerdem",
+    "small": [
+      "„Überall sonst abmelden“ fragt vorher nach und nennt die Geräte, die ihren Zugang behalten.",
+      "Wiederherstellungscodes lassen sich jetzt auch kopieren, wenn nexcanvas über http läuft."
+    ]
+  },
   "0.14.0": {
     "lead": "nexcanvas verbindet sich jetzt mit den anderen nex-Apps: Fotos aus Immich, Kontakte aus nexfolk und Notizen aus nexnotes kommen mit einem Klick aufs Board, und nexnotes zeigt Boards mit Bild in Notizen.",
     "sections": [

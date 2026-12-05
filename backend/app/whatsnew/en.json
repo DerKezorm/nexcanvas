@@ -1,4 +1,40 @@
 {
+  "0.15.0": {
+    "lead": "Sign-in and security are now the same in every nex app: one section Security, passkeys as the second factor for accounts without a password too, and recovery codes for every second factor.",
+    "sections": [
+      {
+        "title": "One section Security",
+        "where": "My account › Security",
+        "body": "Password, second factor, passkeys, recovery codes and your signed-in devices stand together, laid out as in the other nex apps. You add a passkey in one window, its name comes from the device. New codes show exactly once, to copy or as a file."
+      },
+      {
+        "title": "A passkey as the second factor",
+        "where": "My account › Security › Passkeys",
+        "body": "Where the operator requires a second factor, a passkey counts, also for accounts that sign in only through a provider and have no password of their own. For them the passkey is the way; the page that asks for the second factor offers it right there."
+      },
+      {
+        "title": "A passkey after the provider",
+        "where": "Sign-in page",
+        "body": "When a provider does not check the second factor itself, nexcanvas asks for your code or passkey after signing in there, as after the password. Coming through a provider that checks it, you are in at once."
+      },
+      {
+        "title": "Recovery codes for every factor",
+        "where": "My account › Security › Recovery codes",
+        "body": "Passkeys alone bring ten recovery codes too, with the first passkey. New codes come with the password or, without one, after a fresh sign-in at the provider."
+      },
+      {
+        "title": "Second factor for everybody",
+        "where": "Server › Sign-in",
+        "operator": true,
+        "body": "With “Require a second factor of everybody” on, an account without a password now needs a passkey too; until then its API keys and connections wait. Spared are accounts linked only to providers that check the second factor themselves, and servers without passkeys or without a public https address."
+      }
+    ],
+    "smallTitle": "Also",
+    "small": [
+      "“Sign out everywhere else” asks first and names the devices that keep their access.",
+      "Recovery codes now copy also when nexcanvas runs over http."
+    ]
+  },
   "0.14.0": {
     "lead": "nexcanvas now connects with the other nex apps: photos from Immich, contacts from nexfolk and notes from nexnotes reach a board with a click, and nexnotes shows boards with their picture in notes.",
     "sections": [
