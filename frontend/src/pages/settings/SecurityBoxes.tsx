@@ -58,10 +58,11 @@ export function SessionsBox({ onEverywhere, busy = false }: { onEverywhere: () =
   return <ModuleSessionsBox t={t} problem={problemText} language={i18n.language} calls={securityCalls} onEverywhere={onEverywhere} busy={busy} />
 }
 
-/** After a password set through a link: what still has access, "Disconnect all", or put the list away. */
-export function RemainingAccess({ onDone }: { onDone: () => void }) {
+/** After a password set through a link: what still has access, "Disconnect all", or put the list away. With nothing
+ * left, the line that the operator made the link only where it is so (`byOperator`); else nothing. */
+export function RemainingAccess({ onDone, byOperator = false }: { onDone: () => void; byOperator?: boolean }) {
   const { t } = useTranslation()
-  return <ModuleRemainingAccess t={t} problem={problemText} calls={securityCalls} onDone={onDone} />
+  return <ModuleRemainingAccess t={t} problem={problemText} calls={securityCalls} onDone={onDone} byOperator={byOperator} />
 }
 
 /** The emergency switch is down (``NEXCANVAS_SECOND_FACTOR_OFF``): said plainly, as long as the server says so. */
