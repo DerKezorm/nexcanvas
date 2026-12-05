@@ -637,8 +637,20 @@ def test_required_second_factor_does_not_force_a_sign_in_through_a_provider_that
 def test_required_second_factor_still_forces_a_provider_that_does_not_check_it(
     client: TestClient, operator: Account, provider: FakeProvider
 ) -> None:
-    _required_with_linked_password_account(client, provider, trusts=False)
+    anna, _ = _required_with_linked_password_account(client, provider, trusts=False)
     browser = fresh_browser()
     assert location(sign_in_via_oidc(browser, provider, sub="anna-1", preferred_username="anna")) == "/"
     assert _setup_asked(browser) is True
+    assert browser.get("/api/spaces").status_code == 403
+    # An account that signs in only at the provider owes a passkey like every other (konten 1.4.0, E70), where one can
+    # be added here; without a public https address it is spared, so that nobody is shut out without a way in.
+    with SessionLocal() as db:
+        row = db.get(Account, anna.id)
+        assert row is not None
+        row.sign_in, row.password_hash = "oidc", ""
+        db.commit()
+    assert _setup_asked(browser) is False, "no public https address: no passkey possible here"
+    with SessionLocal() as db:
+        settings_service.save(db, {"public_url": "https://canvas.example.com"})
+    assert _setup_asked(browser) is True, "its sign-in at the provider that is not trusted with it"
     assert browser.get("/api/spaces").status_code == 403

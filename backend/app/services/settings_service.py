@@ -29,8 +29,9 @@ DEFAULTS: dict[str, Any] = {
     "public_url": "",
     #: Members may sign in with a password. The operator always may: the emergency exit when OIDC fails.
     "password_login": True,
-    #: Every account that signs in with a password needs a second factor; until it has one, it reaches only its
-    #: account page. Accounts from OIDC bring their provider's.
+    #: Every account needs a second factor; until it has one, it reaches only its account page. An account without a
+    #: password adds a passkey; spared are a sign-in at a provider trusted with the second factor and an account
+    #: without a password where no passkey can be added here (konten 1.4.0, ``common.factor_spared``).
     "two_factor_required": False,
     #: The single OIDC provider before the provider list (``oidc_providers``): read once by the migration
     #: (``services/oidc_store.migrate_settings``) and left for one version as the way back, then gone.

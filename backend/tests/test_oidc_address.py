@@ -318,9 +318,14 @@ def test_no_hint_where_a_token_works(client: TestClient, operator: Account, prov
     assert client.get("/api/api-tokens").json()["second_factor_pending"] is False
 
 
-def test_an_account_from_a_provider_has_no_hint_its_providers_check_is_its_second_factor(
+def test_an_account_from_a_provider_has_the_hint_only_where_it_owes_a_passkey(
     client: TestClient, operator: Account, provider: FakeProvider
 ) -> None:
+    """konten 1.4.0 (E70): an account without a password owes a passkey where one can be added here (a public https
+    address); without one it is spared and its keys work. Owing it, its keys wait even in a sign-in at a trusted
+    provider (that spares the sign-in, not the keys)."""
+    from app.security import start_session
+
     _tokens_on()
     with SessionLocal() as db:
         settings_service.save(db, {"two_factor_required": True})
@@ -333,3 +338,11 @@ def test_an_account_from_a_provider_has_no_hint_its_providers_check_is_its_secon
     browser = fresh_browser()
     sign_in(browser, made)
     assert browser.get("/api/api-tokens").json()["second_factor_pending"] is False
+    with SessionLocal() as db:
+        settings_service.save(db, {"public_url": "https://canvas.example.com"})
+        row = db.get(Account, made.id)
+        assert row is not None
+        token = start_session(db, row, "127.0.0.1", "tests", provider_checked=True)
+    trusted = fresh_browser()
+    trusted.cookies.set(SESSION_COOKIE, token)
+    assert trusted.get("/api/api-tokens").json()["second_factor_pending"] is True

@@ -32,12 +32,10 @@ from dataclasses import dataclass, field
 from urllib.parse import quote
 
 import segno
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import SIGN_IN_PASSWORD, Account
+from ..models import Account
 from ..security import decrypt_secret, encrypt_secret
-from . import settings_service
 
 ISSUER = "nexcanvas"
 STEP_SECONDS = 30
@@ -158,29 +156,27 @@ def use_recovery(stored: str, code: str) -> str | None:
 
 
 def factor_missing(db: Session, account: Account) -> bool:
-    """The operator requires a second factor, and this password account has none of its own yet (no authenticator,
-    no passkey), whatever session it is in. A session sheltered by a provider (``setup_required``) does not need it;
-    an API token never has a session, so it waits until the account has one."""
-    if not (
-        bool(settings_service.get(db, "two_factor_required"))
-        and account.sign_in == SIGN_IN_PASSWORD
-        and not account.totp_secret_enc
-    ):
-        return False
-    from ..models_accounts import Passkey
-    from ..vendor.nexkonten import factor
-
-    # The emergency hammer (``NEXCANVAS_SECOND_FACTOR_OFF``) asks nothing; a passkey is a second factor (since 0.3.2).
-    if factor.switched_off():
-        return False
-    return db.scalar(select(Passkey.id).where(Passkey.account_id == account.id).limit(1)) is None
+    """The operator requires a second factor and this account has none of its own yet, whatever session it is in:
+    what its API keys and connections wait for (they never have a session). Since konten 1.4.0 (E70) the module
+    decides, the same in every app: ``factor.state`` answers ``required``. An account without a password owes a
+    passkey like every other; spared is only one where no passkey can be added here (the store's
+    ``provider_checks_factor``, ``common.factor_spared``). The emergency hammer (``NEXCANVAS_SECOND_FACTOR_OFF``) asks
+    nothing."""
+    return _required(db, account, provider_checked=False)
 
 
 def setup_required(db: Session, account: Account) -> bool:
-    """The operator requires a second factor, and this password account has none yet. Such an account reaches its
-    own account page and nothing else until it enrols. Accounts from OIDC bring their provider's, and so does a
-    session of a password account that signed in through a provider which checks the second factor itself."""
-    return factor_missing(db, account) and not account.provider_checked
+    """The operator requires a second factor and this account has none yet: it reaches its own account page and
+    nothing else until it sets one up. The same as ``me.factor_state`` (``factor.state`` with the session's
+    ``provider_checked``): a session that came through a provider which checks the second factor itself is spared."""
+    return _required(db, account, provider_checked=account.provider_checked)
+
+
+def _required(db: Session, account: Account, *, provider_checked: bool) -> bool:
+    from ..vendor.nexkonten import SECOND_FACTOR_REQUIRED, factor
+    from .konten_store import KontenStore
+
+    return factor.state(KontenStore(db), account.id, provider_checked=provider_checked) == SECOND_FACTOR_REQUIRED
 
 
 # --- Seeds at rest ----------------------------------------------------------------------------------------------------

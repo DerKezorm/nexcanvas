@@ -406,7 +406,10 @@ def test_required_mode_lets_an_account_without_a_second_factor_only_enrol(
     assert anna.get("/api/spaces").status_code == 200
 
 
-def test_accounts_from_a_provider_bring_their_own_second_factor(client: TestClient, operator: Account) -> None:
+def test_an_account_from_a_provider_sets_up_no_app_and_without_an_address_is_not_locked_out(
+        client: TestClient, operator: Account) -> None:
+    """No authenticator app for an account through a provider; where no passkey can be added here (no public https
+    address), "second factor for everybody" does not lock it out either (konten 1.4.0, ``common.factor_spared``)."""
     with SessionLocal() as db:
         row = Account(name="idp-user", role="member", sign_in=SIGN_IN_OIDC, email="u@example.com")
         db.add(row)
@@ -416,7 +419,6 @@ def test_accounts_from_a_provider_bring_their_own_second_factor(client: TestClie
     other.cookies.set(SESSION_COOKIE, token)
     refused = other.post("/api/auth/totp/begin")
     assert refused.status_code == 409 and refused.json()["detail"]["code"] == "oidc_account"
-    # Required mode does not lock such an account out either.
     enrol(client)
     assert client.put("/api/settings", json={"two_factor_required": True}).status_code == 200
     assert other.get("/api/spaces").status_code == 200
@@ -599,8 +601,7 @@ def test_no_code_field_once_no_recovery_code_is_left(client: TestClient, operato
 def test_the_required_page_takes_a_passkey_and_frees_the_account(client: TestClient, operator: Account) -> None:
     """Where the operator requires a second factor, a passkey is the way on the page that asks for it (konten 1.4.0):
     an account owing its factor reaches the passkey routes, the first passkey brings its codes and frees it. An account
-    without a password is never locked out here (its provider brings its own), but at a provider that does not check
-    the second factor ``factor_state`` says ``required`` (the box: "add a passkey"), at one that does ``none``."""
+    without a password owes one too where a passkey can be added here (the tests below)."""
     add_passkey(client)
     assert client.put("/api/settings", json={"two_factor_required": True}).status_code == 200
 
@@ -615,17 +616,95 @@ def test_the_required_page_takes_a_passkey_and_frees_the_account(client: TestCli
     assert me["second_factor_setup_required"] is False and me["factor_state"] == "passkey" and me["passkeys"] == 1
     assert anna.get("/api/spaces").status_code == 200
 
-    other, _seed = provider_account()
-    me = other.get("/api/auth/me").json()
-    assert me["second_factor_setup_required"] is False and me["factor_state"] == "required"
-    assert len(add_passkey(other, password="")["recovery_codes"]) == factor.RECOVERY_CODES
-    assert other.get("/api/auth/me").json()["factor_state"] == "passkey"
 
+# --- An account without a password, where the operator requires a factor (konten 1.4.0, E70) --------------------------
+
+PUBLIC_HTTPS = "https://canvas.example.com"
+
+
+def require_factor_for_everybody(client: TestClient, *, public_url: str = PUBLIC_HTTPS, passkeys: bool = True) -> None:
+    """The operator (with a passkey of their own) asks a second factor of everybody; ``public_url``/``passkeys``: whether
+    a passkey can be added here (``passkeys.can_add`` with the address entered, and the switch)."""
+    from app.services import settings_service
+
+    add_passkey(client)
+    assert client.put("/api/settings", json={"two_factor_required": True}).status_code == 200
+    with SessionLocal() as db:
+        settings_service.save(db, {"public_url": public_url, "passkeys_allowed": passkeys})
+
+
+def api_token_of(name: str) -> str:
+    """An API key of the account, made in the database (the way the page makes one)."""
+    from app.services import apitokens
+
+    with SessionLocal() as db:
+        row = db.scalar(select(Account).where(Account.name == name))
+        assert row is not None
+        _, token = apitokens.make(db, row, "Phone", "read")
+    return token
+
+
+def token_works(token: str) -> bool:
+    from app.services import apitokens
+
+    with SessionLocal() as db:
+        return apitokens.authenticate(db, token) is not None
+
+
+def test_an_account_without_a_password_is_locked_until_its_passkey_where_one_can_be_added(
+        client: TestClient, operator: Account) -> None:
+    """(a) Factor for everybody, the provider not trusted with it, a public https address and passkeys allowed: the
+    account without a password lands on the required page like a password account (``me`` and the lock say the same),
+    its API keys rest; the first passkey frees it."""
+    other, _seed = provider_account()
+    token = api_token_of("idp-user")
+    assert token_works(token)
+    require_factor_for_everybody(client)
+    me = other.get("/api/auth/me").json()
+    assert me["second_factor_setup_required"] is True and me["factor_state"] == "required"
+    assert other.get("/api/spaces").json()["detail"]["code"] == "second_factor_setup_required"
+    assert not token_works(token)
+    assert len(add_passkey(other, password="")["recovery_codes"]) == factor.RECOVERY_CODES
+    me = other.get("/api/auth/me").json()
+    assert me["second_factor_setup_required"] is False and me["factor_state"] == "passkey"
+    assert other.get("/api/spaces").status_code == 200
+    assert token_works(token)
+
+
+@pytest.mark.parametrize(("public_url", "passkeys"), [("", True), ("http://canvas.example.com", True),
+                                                      (PUBLIC_HTTPS, False)])
+def test_an_account_without_a_password_is_spared_where_no_passkey_can_be_added(
+        client: TestClient, operator: Account, public_url: str, passkeys: bool) -> None:
+    """(b) Without a public https address, or with passkeys switched off, no passkey can be added here: the account
+    without a password is not locked out (nobody shut out without a way in); ``me`` says ``none`` alike. A password
+    account is asked all the same."""
+    other, _seed = provider_account()
+    token = api_token_of("idp-user")
+    require_factor_for_everybody(client, public_url=public_url, passkeys=passkeys)
+    me = other.get("/api/auth/me").json()
+    assert me["second_factor_setup_required"] is False and me["factor_state"] == "none"
+    assert other.get("/api/spaces").status_code == 200
+    assert token_works(token)
+    anna = person("anna")
+    assert anna.get("/api/auth/me").json()["second_factor_setup_required"] is True
+
+
+def test_a_sign_in_at_a_trusted_provider_is_not_locked(client: TestClient, operator: Account) -> None:
+    """(c) The same account without a password, a passkey possible: its sign-in at a provider the operator trusts with
+    the second factor (``provider_checked``) is not locked and ``me`` says ``none``; a sign-in at one that is not
+    trusted is."""
+    require_factor_for_everybody(client)
     with SessionLocal() as db:
         row = Account(name="idp-trusted", role="member", sign_in=SIGN_IN_OIDC, email="t@example.com")
         db.add(row)
         db.commit()
-        token = start_session(db, row, "127.0.0.1", "tests", provider_checked=True)
+        trusted_token = start_session(db, row, "127.0.0.1", "tests", provider_checked=True)
+        untrusted_token = start_session(db, row, "127.0.0.1", "tests")
     trusted = TestClient(app, base_url="http://testserver", headers={"X-Nexcanvas-Client": "tab-trusted0"})
-    trusted.cookies.set(SESSION_COOKIE, token)
-    assert trusted.get("/api/auth/me").json()["factor_state"] == "none"
+    trusted.cookies.set(SESSION_COOKIE, trusted_token)
+    me = trusted.get("/api/auth/me").json()
+    assert me["second_factor_setup_required"] is False and me["factor_state"] == "none"
+    assert trusted.get("/api/spaces").status_code == 200
+    untrusted = TestClient(app, base_url="http://testserver", headers={"X-Nexcanvas-Client": "tab-untrust0"})
+    untrusted.cookies.set(SESSION_COOKIE, untrusted_token)
+    assert untrusted.get("/api/auth/me").json()["second_factor_setup_required"] is True
