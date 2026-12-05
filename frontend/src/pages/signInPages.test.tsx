@@ -132,6 +132,30 @@ describe('the sign-in page', () => {
     await render(<LoginPage />, '/login?step=code')
     expect(box.textContent).toContain(i18n.t('auth.code.title'))
     expect(box.querySelector('input[autocomplete="one-time-code"]')).not.toBeNull()
+    expect(buttons()).not.toContain(i18n.t('account.passkeySignIn'))
+  })
+
+  // konten 1.4.0: after the provider the server names the second step in the address, as the password step's answer.
+  async function secondStep(at: string) {
+    const { LoginPage } = await import('./AuthPages')
+    // A browser with passkeys (jsdom has none).
+    vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {})
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { credentials: {} }))
+    handler = (_m, path) => (path === '/api/auth/methods' ? { status: 200, body: { password: true, providers } } : undefined)
+    await render(<LoginPage />, at)
+    expect(box.textContent).toContain(i18n.t('auth.code.title'))
+    return {
+      passkey: buttons().includes(i18n.t('account.passkeySignIn')),
+      code: box.querySelector('input[autocomplete="one-time-code"]') !== null,
+    }
+  }
+
+  it('offers the passkey beside the code after a provider where the account has one (&passkey=1)', async () => {
+    expect(await secondStep('/login?step=code&passkey=1')).toEqual({ passkey: true, code: true })
+  })
+
+  it('asks the passkey alone after a provider where no code is left (&code=0)', async () => {
+    expect(await secondStep('/login?step=code&passkey=1&code=0')).toEqual({ passkey: true, code: false })
   })
 })
 

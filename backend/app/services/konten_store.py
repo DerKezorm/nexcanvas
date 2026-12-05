@@ -35,6 +35,8 @@ from ..models import (
     Account,
     ApiToken,
     AuthSession,
+    OidcLink,
+    OidcProvider,
     PasswordReset,
     new_device_key,
     utcnow,
@@ -471,11 +473,22 @@ class KontenStore:
         """The module's rule ``common.factor_spared`` (konten 1.4.0, the same in every app): "second factor for
         everybody" spares only an account without a password where no passkey can be added here: passkeys switched
         off, or no public https address entered (only the address entered counts, never the one a request came
-        to)."""
+        to); or linked only to providers that check the second factor themselves (``_trusted_providers_only``)."""
         row = self._row(account_id)
         if row is None:
             return False
-        return nexkonten.common.factor_spared(self._account(row), passkeys_possible=self.passkeys_possible())
+        return nexkonten.common.factor_spared(self._account(row), passkeys_possible=self.passkeys_possible(),
+                                              trusted_providers_only=self._trusted_providers_only(row.id))
+
+    def _trusted_providers_only(self, account_id: int) -> bool:
+        """At least one link to a provider, and every linked provider is trusted with the second factor: the devices
+        and keys of an account without a password are spared then as its sign-ins are (konten 1.4.0)."""
+        trusts = list(self.db.scalars(
+            select(OidcProvider.trusts_second_factor)
+            .join(OidcLink, OidcLink.provider_id == OidcProvider.id)
+            .where(OidcLink.account_id == account_id)
+        ))
+        return bool(trusts) and all(trusts)
 
     def passkeys_possible(self) -> bool:
         """Whether a passkey can be added here at all, without a request: passkeys allowed and a public https

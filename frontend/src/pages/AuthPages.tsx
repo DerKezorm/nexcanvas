@@ -230,11 +230,13 @@ export function LoginPage() {
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(STAY_SIGNED_IN_DEFAULT)
-  // After a provider that is not trusted with the second factor the server parked the sign-in: the code step.
+  // After a provider that is not trusted with the second factor the server parked the sign-in: the second step, named
+  // in the address as the password step's answer names it (konten 1.4.0): `passkey=1` the account has passkeys,
+  // `code=0` a passkey alone and no code to ask.
   const [step, setStep] = useState<'password' | 'code'>(params.get('step') === 'code' ? 'code' : 'password')
-  const [passkeyStep, setPasskeyStep] = useState(false)
+  const [passkeyStep, setPasskeyStep] = useState(() => params.get('passkey') === '1' && passkeysSupported())
   /** False when a passkey is the only second step (no authenticator: there is no code to ask). */
-  const [codeAsked, setCodeAsked] = useState(true)
+  const [codeAsked, setCodeAsked] = useState(() => params.get('code') !== '0')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<Trouble>(params.get('error') ? { code: params.get('error')! } : null)

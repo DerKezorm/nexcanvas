@@ -159,9 +159,9 @@ def factor_missing(db: Session, account: Account) -> bool:
     """The operator requires a second factor and this account has none of its own yet, whatever session it is in:
     what its API keys and connections wait for (they never have a session). Since konten 1.4.0 (E70) the module
     decides, the same in every app: ``factor.state`` answers ``required``. An account without a password owes a
-    passkey like every other; spared is only one where no passkey can be added here (the store's
-    ``provider_checks_factor``, ``common.factor_spared``). The emergency hammer (``NEXCANVAS_SECOND_FACTOR_OFF``) asks
-    nothing."""
+    passkey like every other; spared is only one where no passkey can be added here, or one linked only to providers
+    that check the second factor themselves (the store's ``provider_checks_factor``, ``common.factor_spared``). The
+    emergency hammer (``NEXCANVAS_SECOND_FACTOR_OFF``) asks nothing."""
     return _required(db, account, provider_checked=False)
 
 
@@ -205,6 +205,9 @@ class PendingSignIn:
     attempts: int = 0
     #: "Stay signed in" as the password step asked it.
     remember: bool = True
+    #: Parked after a provider that is not trusted with the second factor, not after the password (konten 1.4.0):
+    #: "Sign-in with a password is turned off" does not hold it back.
+    by_provider: bool = False
 
 
 @dataclass
@@ -220,8 +223,8 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def start_pending(account_id: int, *, remember: bool = True) -> str:
-    """Parks the password step and returns the token for the cookie."""
+def start_pending(account_id: int, *, remember: bool = True, by_provider: bool = False) -> str:
+    """Parks the password step (``by_provider``: the step of a provider) and returns the token for the cookie."""
     token = secrets.token_urlsafe(32)
     with _store.lock:
         # One pending sign-in per account: a second password step replaces the first.
@@ -229,7 +232,7 @@ def start_pending(account_id: int, *, remember: bool = True) -> str:
             if entry.account_id == account_id:
                 del _store.pending[key]
         _store.pending[_hash(token)] = PendingSignIn(account_id=account_id, expires=time.monotonic() + PENDING_SECONDS,
-                                                     remember=remember)
+                                                     remember=remember, by_provider=by_provider)
     return token
 
 

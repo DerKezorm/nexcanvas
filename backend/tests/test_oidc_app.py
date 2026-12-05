@@ -7,6 +7,8 @@ the log.
 from __future__ import annotations
 
 import logging
+import secrets
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,9 +16,11 @@ from sqlalchemy import delete, func, select
 
 from app.config import get_settings
 from app.db import SessionLocal
+from app.main import app
 from app.models import (
     MANAGE,
     READ,
+    SIGN_IN_OIDC,
     WRITE,
     Account,
     Invite,
@@ -26,11 +30,13 @@ from app.models import (
     Space,
     SpaceNotice,
 )
-from app.security import decrypt_secret, encrypt_secret
+from app.routers.auth import PENDING_COOKIE
+from app.security import SESSION_COOKIE, decrypt_secret, encrypt_secret, hash_password, start_session
 from app.services import accounts, backups, oidc_store, settings_service
 
 from . import oidc_helpers
 from .conftest import PASSWORD, make_account, sign_in
+from .nexkonten.webauthn_device import Device
 from .oidc_helpers import (
     FakeProvider,
     add_provider,
@@ -654,3 +660,164 @@ def test_required_second_factor_still_forces_a_provider_that_does_not_check_it(
         settings_service.save(db, {"public_url": "https://canvas.example.com"})
     assert _setup_asked(browser) is True, "its sign-in at the provider that is not trusted with it"
     assert browser.get("/api/spaces").status_code == 403
+
+
+# --- konten 1.4.0: passkeys after a provider, and accounts through trusted providers only ------------------------------
+
+#: A public https address: a passkey can be added here (``passkeys.can_add``), the ceremonies run on localhost.
+PUBLIC_HTTPS = "https://canvas.example.com"
+PAGE = "http://localhost:5173"
+
+
+def _server(**values: object) -> None:
+    with SessionLocal() as db:
+        settings_service.save(db, values)
+
+
+def _account_at(entries: list[int], name: str, *, password: bool = False) -> int:
+    """An account (without a password unless ``password``) linked as ``<name>-<n>`` to each provider entry."""
+    with SessionLocal() as db:
+        row = Account(name=name, role="member", sign_in="password" if password else SIGN_IN_OIDC,
+                      password_hash=hash_password(PASSWORD) if password else "", email=f"{name}@example.com")
+        db.add(row)
+        db.flush()
+        for number, entry in enumerate(entries):
+            db.add(OidcLink(provider_id=entry, subject=f"{name}-{number}", account_id=row.id, issuer="test"))
+        db.commit()
+        return row.id
+
+
+def _https() -> TestClient:
+    """A browser at the public https address: the attempt cookie of the provider step is ``Secure`` there."""
+    return TestClient(app, base_url=PUBLIC_HTTPS, follow_redirects=False,
+                      headers={"X-Nexcanvas-Client": "tab-" + secrets.token_hex(6)})
+
+
+def _session_of(account_id: int, **how: Any) -> TestClient:
+    with SessionLocal() as db:
+        row = db.get(Account, account_id)
+        assert row is not None
+        token = start_session(db, row, "127.0.0.1", "tests", **how)
+    browser = fresh_browser()
+    browser.cookies.set(SESSION_COOKIE, token)
+    return browser
+
+
+def _passkey_for(account_id: int, *, password: str = "") -> Device:
+    """A passkey added through the account page in a session of just now (the first one brings recovery codes)."""
+    browser = _session_of(account_id)
+    device = Device(PAGE, "localhost")
+    begun = browser.post("/api/auth/passkeys/begin", json={"password": password}, headers={"origin": PAGE})
+    assert begun.status_code == 200, begun.text
+    done = browser.post("/api/auth/passkeys/finish", headers={"origin": PAGE}, json={
+        "token": begun.json()["token"], "name": "Phone", "credential": device.create(begun.json()["options"])})
+    assert done.status_code == 200, done.text
+    return device
+
+
+def _passkey_sign_in(browser: TestClient, device: Device) -> Any:
+    begun = browser.post("/api/auth/passkey/begin", headers={"origin": PAGE})
+    assert begun.status_code == 200, begun.text
+    return browser.post("/api/auth/passkey/finish", headers={"origin": PAGE}, json={
+        "token": begun.json()["token"], "credential": device.get(begun.json()["options"])})
+
+
+def test_after_an_untrusted_provider_an_account_without_a_password_gives_its_passkey(
+    client: TestClient, operator: Account, provider: FakeProvider
+) -> None:
+    """konten 1.4.0: after a provider that is not trusted with the second factor ``common.next_step`` decides as after
+    the password. An account without a password whose factor is a passkey waits for it (the sign-in page's second
+    step, ``passkey=1``; the first passkey brought recovery codes, so the code field stays), and the passkey finishes
+    the sign-in."""
+    entry = configure(client, provider, auto_create=False, trusts_second_factor=False)
+    _server(public_url=PUBLIC_HTTPS, two_factor_required=True)
+    device = _passkey_for(_account_at([entry["id"]], "nora"))
+    browser = _https()
+    assert location(sign_in_via_oidc(browser, provider, sub="nora-0")) == "/login?step=code&passkey=1"
+    assert browser.cookies.get(PENDING_COOKIE) and browser.get("/api/auth/me").status_code == 401
+    done = _passkey_sign_in(browser, device)
+    assert done.status_code == 200, done.text
+    assert browser.get("/api/auth/me").json()["name"] == "nora"
+
+
+def test_after_an_untrusted_provider_a_passkey_alone_without_recovery_codes_asks_no_code(
+    client: TestClient, operator: Account, provider: FakeProvider
+) -> None:
+    """With no recovery code left the passkey is the only second step (``code=0``), as the password step's answer
+    ``code: false``."""
+    entry = configure(client, provider, auto_create=False, trusts_second_factor=False)
+    _server(public_url=PUBLIC_HTTPS, two_factor_required=True)
+    nora = _account_at([entry["id"]], "nora")
+    _passkey_for(nora)
+    with SessionLocal() as db:
+        row = db.get(Account, nora)
+        assert row is not None
+        row.totp_recovery = ""
+        db.commit()
+    browser = _https()
+    assert location(sign_in_via_oidc(browser, provider, sub="nora-0")) == "/login?step=code&passkey=1&code=0"
+
+
+def test_after_a_trusted_provider_the_passkey_is_not_asked(
+    client: TestClient, operator: Account, provider: FakeProvider
+) -> None:
+    """konten 1.4.0: the same account through a provider the entry trusts with the second factor goes straight in
+    (also where it is linked to an untrusted provider as well, so that its keys are not spared)."""
+    entry = configure(client, provider, auto_create=False, trusts_second_factor=True)
+    other = add_provider(client, provider, slug="other", label="Other", trusts_second_factor=False)
+    _server(public_url=PUBLIC_HTTPS, two_factor_required=True)
+    _passkey_for(_account_at([entry["id"], other["id"]], "nora"))
+    browser = _https()
+    assert location(sign_in_via_oidc(browser, provider, sub="nora-0")) == "/"
+    assert browser.get("/api/auth/me").json()["name"] == "nora"
+
+
+def test_after_an_untrusted_provider_a_password_account_with_a_passkey_alone_waits_for_it(
+    client: TestClient, operator: Account, provider: FakeProvider
+) -> None:
+    """konten 1.4.0: a password account whose only second factor is a passkey waits for it after an untrusted
+    provider too, and "Sign-in with a password is turned off" does not hold back a sign-in parked after a provider."""
+    entry = configure(client, provider, auto_create=False, trusts_second_factor=False)
+    _server(public_url=PUBLIC_HTTPS, two_factor_required=True, password_login=False)
+    device = _passkey_for(_account_at([entry["id"]], "paula", password=True), password=PASSWORD)
+    browser = _https()
+    assert location(sign_in_via_oidc(browser, provider, sub="paula-0")) == "/login?step=code&passkey=1"
+    assert browser.get("/api/auth/me").status_code == 401
+    done = _passkey_sign_in(browser, device)
+    assert done.status_code == 200, done.text
+    assert browser.get("/api/auth/me").json()["name"] == "paula"
+
+
+def _keys_wait(account_id: int) -> bool:
+    """What the account's API keys, MCP keys and connections answer (``totp.factor_missing``), checked with a real
+    API key as well."""
+    from app.services import apitokens
+    from app.services.schluessel_store import KeyStore
+
+    with SessionLocal() as db:
+        row = db.get(Account, account_id)
+        assert row is not None
+        _, token = apitokens.make(db, row, "Phone", "read")
+        waits = KeyStore(db).keys_wait(account_id)
+        assert (apitokens.authenticate(db, token) is None) is waits
+        return waits
+
+
+def test_an_account_through_trusted_providers_only_keeps_its_keys(
+    client: TestClient, operator: Account, provider: FakeProvider
+) -> None:
+    """konten 1.4.0 (``trusted_providers_only``): an account without a password linked only to providers the entry
+    trusts with the second factor keeps its keys where a factor is required of everybody and a passkey could be
+    added; ``me`` says ``none``. A link to one more provider that is not trusted: they rest, as before, until the
+    account has a passkey."""
+    trusted = configure(client, provider, auto_create=False, trusts_second_factor=True)
+    untrusted = add_provider(client, provider, slug="other", label="Other", trusts_second_factor=False)
+    _server(public_url=PUBLIC_HTTPS, two_factor_required=True)
+    only = _account_at([trusted["id"]], "tara")
+    me = _session_of(only, provider_checked=True).get("/api/auth/me").json()
+    assert me["factor_state"] == "none" and me["second_factor_setup_required"] is False
+    assert _keys_wait(only) is False
+    both = _account_at([trusted["id"], untrusted["id"]], "tom")
+    assert _keys_wait(both) is True
+    me = _session_of(both).get("/api/auth/me").json()
+    assert me["factor_state"] == "required" and me["second_factor_setup_required"] is True
