@@ -10,16 +10,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import i18n from '../../i18n'
 
-vi.mock('../../api/client', async (original) => ({
-  ...(await original<typeof import('../../api/client')>()),
-  passkeysApi: { list: async () => [{ uid: 'k1', name: 'Laptop', created_at: '2026-11-20T10:00:00Z', last_used_at: null }] },
-}))
-vi.mock('../../lib/passkeys', async (original) => ({
-  ...(await original<typeof import('../../lib/passkeys')>()),
-  passkeysSupported: () => true,
-}))
+vi.mock('../../api/client', async (original) => {
+  const real = await original<typeof import('../../api/client')>()
+  return {
+    ...real,
+    securityCalls: { ...real.securityCalls, passkeys: async () => [{ uid: 'k1', name: 'Laptop', created_at: '2026-11-20T10:00:00Z', last_used_at: null }] },
+  }
+})
+vi.mock('../../state/auth', () => ({ useAuth: () => ({ refresh: async () => undefined }) }))
 
 const { PasskeysBox } = await import('./SecurityBoxes')
+type Me = import('../../api/client').Me
 
 let root: Root
 let box: HTMLDivElement
@@ -30,6 +31,10 @@ beforeEach(async () => {
   box = document.createElement('div')
   document.body.append(box)
   root = createRoot(box)
+  // A browser that can do passkeys (konten 1.4.0 asks the browser itself, vendor/nexkonten/webauthn).
+  Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+  Object.defineProperty(window, 'PublicKeyCredential', { value: function PublicKeyCredential() {}, configurable: true })
+  Object.defineProperty(navigator, 'credentials', { value: { create: vi.fn(), get: vi.fn() }, configurable: true })
 })
 
 afterEach(async () => {
@@ -39,7 +44,7 @@ afterEach(async () => {
 })
 
 async function show(canAdd: boolean, operator: boolean) {
-  await act(async () => root.render(<PasskeysBox signedInByPassword canAdd={canAdd} operator={operator} />))
+  await act(async () => root.render(<PasskeysBox me={{ name: 'kim', sign_in: 'password', two_factor: false, two_factor_recovery_left: 0, passkeys_can_add: canAdd, role: operator ? 'operator' : 'member' } as Me} />))
   await act(async () => undefined)
 }
 
