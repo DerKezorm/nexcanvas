@@ -8,14 +8,14 @@ import {
   AlignStartVertical,
   AlignVerticalDistributeCenter,
   AlignCenter, AlignLeft, AlignRight,
-  ArrowDownToLine, ArrowLeftRight, ArrowRight, ArrowUpToLine, Bold, Copy, ExternalLink, Eye, EyeOff, Group, ImageDown, Italic, LayoutGrid, Lock, LockOpen, Minus, RefreshCw, Spline, SquareDashed, Strikethrough, Trash2, Type, Underline, Ungroup, Unlink, Waypoints,
+  ArrowDownToLine, ArrowLeftRight, ArrowRight, ArrowUpToLine, Bold, Copy, ExternalLink, Eye, EyeOff, Group, ImageDown, Italic, LayoutGrid, Lock, LockOpen, Minus, RefreshCw, Rows3, Spline, SquareDashed, Strikethrough, Trash2, Type, Underline, Ungroup, Unlink, Waypoints,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FILLS, NOTE_COLORS, PALETTE_ROWS, paint } from '../palette'
 import type { Arrange } from '../arrange'
-import { canSpread } from '../spread'
+import { canSpread, type SpreadLayout } from '../spread'
 import type { SpanLook } from '../rich'
 import { alignOf, chosenSize, hasWords, lookOn, textSizeOf } from '../textLook'
 import { isPartnerItem } from '../partnerCards'
@@ -44,7 +44,7 @@ export interface ContextActions {
   mayReveal: (frame: FrameItem) => boolean
   arrange: (how: Arrange) => void
   /** Lays out every page of the selected PDF beside it. */
-  spread: () => void
+  spread: (layout: SpreadLayout) => void
   /** Switches a look for all the words of the selected notes, shapes and texts. */
   look: (look: SpanLook) => void
   /** One size for all the words of the selected notes, shapes and texts (null: their kind's own); parts lose theirs. */
@@ -250,9 +250,14 @@ export function ContextBar({ items, lines, at, actions, docked = false }: {
           </Btn>
         )}
         {items.length === 1 && first && canSpread(first) && (
-          <Btn label={t('pdf.spread')} onClick={actions.spread}>
-            <LayoutGrid className="h-4 w-4" />
-          </Btn>
+          <>
+            <Btn label={t('pdf.spread')} onClick={() => actions.spread('rows')}>
+              <LayoutGrid className="h-4 w-4" />
+            </Btn>
+            <Btn label={t('pdf.spreadColumn')} onClick={() => actions.spread('column')}>
+              <Rows3 className="h-4 w-4" />
+            </Btn>
+          </>
         )}
         {head && (
           <>

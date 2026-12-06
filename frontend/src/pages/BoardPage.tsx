@@ -1682,9 +1682,9 @@ function Editor({ board }: { board: Board }) {
         () => texts.forEach((i) => doc.formatWords(i.id, { color: null })),
       )
     },
-    spread: () => {
+    spread: (layout) => {
       const [id] = selected
-      const next = id ? spreadPdf(doc.ref.current.items, id, uid) : null
+      const next = id ? spreadPdf(doc.ref.current.items, id, uid, layout) : null
       if (next) doc.commit((d) => ({ ...d, items: next }))
     },
     refreshCards: () => void refreshCards(selected),

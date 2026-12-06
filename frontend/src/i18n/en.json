@@ -757,7 +757,8 @@
   "pdf": {
     "previous": "Previous page",
     "next": "Next page",
-    "spread": "Lay out all pages"
+    "spread": "Lay out all pages",
+    "spreadColumn": "Lay out all pages one below the other"
   },
   "textBar": {
     "color": "Text colour",
