@@ -1,4 +1,18 @@
 {
+  "0.16.0": {
+    "lead": "Lange PDFs lassen sich jetzt auch untereinander auslegen, wie beim Durchblättern.",
+    "sections": [
+      {
+        "title": "Seiten untereinander",
+        "where": "Board › PDF auswählen › Alle Seiten untereinander auslegen",
+        "body": "Neben „Alle Seiten auslegen“ gibt es einen zweiten Knopf: Er legt die Seiten eines PDFs in einer Spalte unter die erste, so wie du durch das PDF scrollst. Gut für lange Skripte und Lösungen. Was du auf eine Seite gezeichnet hast, wandert mit ihr."
+      }
+    ],
+    "smallTitle": "Außerdem",
+    "small": [
+      "Der neue Knopf ist ein Beitrag von Aaron Steiner, danke!"
+    ]
+  },
   "0.15.0": {
     "lead": "Anmeldung und Sicherheit sind jetzt in allen nex-Apps gleich: ein Abschnitt Sicherheit, Passkeys als zweiter Faktor auch für Konten ohne Passwort und Wiederherstellungscodes für jeden zweiten Faktor.",
     "sections": [

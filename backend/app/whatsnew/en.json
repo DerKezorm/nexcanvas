@@ -1,4 +1,18 @@
 {
+  "0.16.0": {
+    "lead": "Long PDFs can now be laid out one page below the other too, as when scrolling through them.",
+    "sections": [
+      {
+        "title": "Pages one below the other",
+        "where": "Board › select a PDF › Lay out all pages one below the other",
+        "body": "Next to “Lay out all pages” there is a second button: it lays the pages of a PDF out in one column below the first, as you scroll through the PDF. Handy for long scripts and solutions. What you drew on a page moves along with it."
+      }
+    ],
+    "smallTitle": "Also",
+    "small": [
+      "The new button was contributed by Aaron Steiner, thank you!"
+    ]
+  },
   "0.15.0": {
     "lead": "Sign-in and security are now the same in every nex app: one section Security, passkeys as the second factor for accounts without a password too, and recovery codes for every second factor.",
     "sections": [
