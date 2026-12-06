@@ -757,7 +757,8 @@
   "pdf": {
     "previous": "Vorige Seite",
     "next": "Nächste Seite",
-    "spread": "Alle Seiten auslegen"
+    "spread": "Alle Seiten auslegen",
+    "spreadColumn": "Alle Seiten untereinander auslegen"
   },
   "textBar": {
     "color": "Textfarbe",

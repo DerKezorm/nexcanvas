@@ -21,7 +21,16 @@ describe('laying out the pages of a PDF', () => {
   })
 
   it('puts up to four pages in a row, more in a block', () => {
-    expect([1, 2, 3, 4, 5, 9, 10, 20].map(spreadColumns)).toEqual([1, 2, 3, 4, 3, 3, 4, 5])
+    expect([1, 2, 3, 4, 5, 9, 10, 20].map((n) => spreadColumns(n))).toEqual([1, 2, 3, 4, 3, 3, 4, 5])
+  })
+
+  it('puts every page in one column when asked to', () => {
+    expect([1, 2, 5, 20].map((n) => spreadColumns(n, 'column'))).toEqual([1, 1, 1, 1])
+    const out = spreadPdf([pdf({ pages: 5 } as Partial<Item>), ink('on3', 3)], 'pdf', counter(), 'column')!
+    expect(out.filter((i) => i.kind === 'file').map((i) => [i.kind === 'file' && i.page, i.x, i.y])).toEqual(
+      [1, 2, 3, 4, 5].map((page) => [page, 100, 50 + (page - 1) * (400 + SPREAD_GAP)]),
+    )
+    expect(out.find((i) => i.id === 'on3')).toMatchObject({ x: 120, y: 60 + 2 * (400 + SPREAD_GAP), on: { item: 'new2', page: 3 } })
   })
 
   it('keeps the PDF on page one and puts every further page beside it', () => {
