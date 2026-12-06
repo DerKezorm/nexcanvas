@@ -597,7 +597,14 @@
     "featuresHint": "Was jedes Konto auf diesem Server nutzen darf.",
     "backupHolds": "Eine Sicherung enthält die Datenbank mit allen Boards, auch den gerade offenen, mit Bereichen, Konten und Einstellungen, dazu die Fotos und Dateien der Boards und den Schlüssel des Servers.",
     "partMedia": "Fotos und Dateien",
-    "restoreChanges": "Wiederherstellen würde {{add}} hinzufügen, {{change}} ändern und {{remove}} entfernen."
+    "restoreChanges": "Wiederherstellen würde {{add}} hinzufügen, {{change}} ändern und {{remove}} entfernen.",
+    "providerSpaces": {
+      "title": "Bereich für alle aus einem Anbieter",
+      "hint": "Wer sich zum ersten Mal über den Anbieter anmeldet, hat den Bereich sofort. Wer schon da ist, bekommt ihn beim Auswählen. Vorhandene Rechte nimmt das niemandem.",
+      "space": "Bereich für {{name}}",
+      "none": "Kein Bereich",
+      "right": "Recht"
+    }
   },
   "errors": {
     "avatar_not_a_picture": "Das ist kein Bild, das nexcanvas annimmt (JPEG, PNG, WebP, GIF, HEIC oder AVIF).",

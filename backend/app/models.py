@@ -298,6 +298,27 @@ class OidcProvider(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
 
+class ProviderSpace(Base):
+    """The space whoever signs in through a provider for the first time has a right in (``services/provider_spaces``).
+    At most one per provider."""
+
+    __tablename__ = "provider_spaces"
+
+    provider_id: Mapped[int] = mapped_column(ForeignKey("oidc_providers.id", ondelete="CASCADE"), primary_key=True)
+    space_id: Mapped[int] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(16), default=EDIT)
+
+
+class ProviderWelcome(Base):
+    """An account that was let into a space by its provider once. Taken out of the space, it is not let in again by
+    linking itself anew or by the space being chosen again."""
+
+    __tablename__ = "provider_welcomes"
+
+    space_id: Mapped[int] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE"), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
 class OidcLink(Base):
     """One identity at one provider, bound to one account. Found only by ``(provider_id, subject)``, never by an
     address: ``email`` is for display."""

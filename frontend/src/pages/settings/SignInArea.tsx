@@ -1,7 +1,8 @@
 /**
  * Server › Sign-in (plan "Einstellungen", Anmeldung), the whole page from the shared modules: konten's `SignInPage`
  * (the emergency hammer's notice, "Ready for the internet?", the card "Sign-in") with the module oidc's
- * `SignInProviders` after it ("Sign-in providers", "authentik in one step"). nexcanvas hands over its words, its
+ * `SignInProviders` after it ("Sign-in providers", "authentik in one step"), then nexcanvas' own card, the space of
+ * each provider. nexcanvas hands over its words, its
  * server's answers and how it calls it; order, wording, kinds and sizes come from the modules.
  *
  * The switches go to `/api/server/sign-in` (the module's rules: the password sign-in off only with an active provider,
@@ -18,6 +19,7 @@ import { problemText } from '../../lib/errors'
 import type { Readiness } from '../../vendor/nexkonten/konten'
 import { SignInPage, type AddressQuestion } from '../../vendor/nexkonten/SignInPage'
 import { SignInProviders, type ErrorOf, type OidcAdminCalls, type OidcProviderForm } from '../../vendor/nexoidc/SignInProviders'
+import { ProviderSpacesCard } from './ProviderSpacesCard'
 
 const APP = 'nexcanvas'
 
@@ -50,6 +52,21 @@ export function SignInArea() {
       return {}
     }
   })
+  // Providers added, changed or removed in their card: the card of their spaces asks again.
+  const [changes, setChanges] = useState(0)
+  const calls = useMemo<OidcAdminCalls>(() => {
+    const changed = <T,>(result: T): T => {
+      setChanges((count) => count + 1)
+      return result
+    }
+    return {
+      ...CALLS,
+      add: (form) => CALLS.add(form).then(changed),
+      save: (id, form) => CALLS.save(id, form).then(changed),
+      remove: (id) => CALLS.remove(id).then(changed),
+      authentik: (...values) => CALLS.authentik(...values).then(changed),
+    }
+  }, [])
   const load = useCallback(async () => {
     const [found, ready] = await Promise.all([signInApi.read(), signInApi.readiness().catch(() => null)])
     setView(found)
@@ -91,7 +108,12 @@ export function SignInArea() {
       saved={t('settings.saved')}
       open={opened}
       onOpenChange={(key, open) => setOpened(JSON.stringify({ ...opened, [key]: open }))}
-      providers={<SignInProviders t={translate} app={APP} apiPrefix="/api" calls={CALLS} errorOf={errorOf} publicUrl={view.public_url} onAddress={load} />}
+      providers={
+        <>
+          <SignInProviders t={translate} app={APP} apiPrefix="/api" calls={calls} errorOf={errorOf} publicUrl={view.public_url} onAddress={load} />
+          <ProviderSpacesCard key={changes} />
+        </>
+      }
     />
   )
 }

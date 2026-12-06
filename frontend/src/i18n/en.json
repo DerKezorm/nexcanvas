@@ -597,7 +597,14 @@
     "featuresHint": "What every account on this server may use.",
     "backupHolds": "A backup contains the database with every board, the open ones too, with spaces, accounts and settings, plus the photos and files of the boards and the server's key.",
     "partMedia": "Photos and files",
-    "restoreChanges": "Restoring would add {{add}}, change {{change}} and remove {{remove}}."
+    "restoreChanges": "Restoring would add {{add}}, change {{change}} and remove {{remove}}.",
+    "providerSpaces": {
+      "title": "Space for everybody from a provider",
+      "hint": "Whoever signs in through the provider for the first time has the space at once. Who is here already gets it when you choose it. Nobody loses a right they have.",
+      "space": "Space for {{name}}",
+      "none": "No space",
+      "right": "Right"
+    }
   },
   "errors": {
     "avatar_not_a_picture": "That is not a picture nexcanvas accepts (JPEG, PNG, WebP, GIF, HEIC or AVIF).",

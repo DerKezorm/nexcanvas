@@ -33,6 +33,7 @@ from ..models import (
     Account,
     OidcLink,
     OidcProvider,
+    ProviderSpace,
     Setting,
     utcnow,
 )
@@ -48,7 +49,7 @@ from ..vendor.nexoidc import (
     migrate,
     secret_context,
 )
-from . import accounts, settings_service
+from . import accounts, provider_spaces, settings_service
 from .konten_store import KontenStore
 from .konten_store import provider_picture as konten_provider_picture
 
@@ -294,6 +295,7 @@ class SqlStore:
                              issuer=link.issuer, email=link.email))
         self.db.flush()
         self._address(link.provider_id, link.account_id, link.email)
+        provider_spaces.welcome(self.db, link.provider_id, link.account_id)
 
     def remove_link(self, provider_id: int, account_id: int) -> bool:
         touched(self.db)
@@ -310,6 +312,8 @@ class SqlStore:
         touched(self.db)
         holders = set(self.db.scalars(select(OidcLink.account_id).where(OidcLink.provider_id == provider_id)))
         result = self.db.execute(delete(OidcLink).where(OidcLink.provider_id == provider_id))
+        # Another issuer now, or none: its people are not let into the space chosen for those of before.
+        self.db.execute(delete(ProviderSpace).where(ProviderSpace.provider_id == provider_id))
         self.db.flush()
         for account_id in holders:
             links_gone(self.db, account_id)

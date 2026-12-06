@@ -535,6 +535,11 @@ export const signInApi = {
 }
 
 /** The operator's sign-in providers (Settings, Server, Sign-in) and the authentik button. */
+export type ProviderSpaces = {
+  providers: { id: number; label: string; space_id: number | null; role: 'read' | 'edit' }[]
+  spaces: { id: number; name: string }[]
+}
+
 export const oidcAdminApi = {
   providers: () => api<OidcProvider[]>('/api/oidc/admin/providers'),
   addProvider: (form: OidcProviderForm) => api<OidcProvider>('/api/oidc/admin/providers', { method: 'POST', body: form }),
@@ -551,6 +556,11 @@ export const oidcAdminApi = {
   /** "Use it only": saves the address; 409 `public_url_change` asks first (send again with `confirm`). */
   authentikSaveAddress: (public_url: string, confirm = false) =>
     api<AuthentikAddress>('/api/oidc/authentik/address', { method: 'POST', body: { public_url, confirm } }),
+  /** The space of every provider, and the spaces to choose from. */
+  providerSpaces: () => api<ProviderSpaces>('/api/oidc/admin/spaces'),
+  /** The space people get by signing in through the provider; null for none. */
+  chooseSpace: (id: number, space_id: number | null, role: 'read' | 'edit') =>
+    api<void>(`/api/oidc/admin/providers/${id}/space`, { method: 'PUT', body: { space_id, role } }),
   /** Takes an account's link to a provider, with the operator's own password. */
   unlinkAccount: (accountId: number, providerId: number, current_password: string) =>
     api<void>(`/api/oidc/admin/accounts/${accountId}/links/${providerId}`, { method: 'DELETE', body: { current_password } }),

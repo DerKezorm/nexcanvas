@@ -19,6 +19,8 @@ Paths (all below ``/api/oidc``):
 | PUT | ``/admin/providers/order`` | operator: ``{"ids": [...]}`` |
 | PUT, DELETE | ``/admin/providers/{id}`` | operator: save (``dropped`` links), remove (``count``, ``only``) |
 | GET | ``/admin/providers/{id}/impact?issuer=`` | operator: the numbers for the two confirmations |
+| GET | ``/admin/spaces`` | operator: the space of every provider, and the spaces to choose from |
+| PUT | ``/admin/providers/{id}/space`` | operator: ``{"space_id", "role"}``, the space of a provider (null: none) |
 | GET | ``/{slug}/start[?invite=<token>][&next=<page>]`` | anybody: off to the provider |
 | GET | ``/{slug}/callback``, ``/callback`` | anybody: the return (the second belongs to the entry ``oidc``) |
 | GET | ``/me`` | signed in: every active entry with ``linked`` |
@@ -43,6 +45,7 @@ from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
 from ..config import get_settings
 from ..db import SessionLocal
@@ -57,10 +60,10 @@ from ..deps import (
     reauth_succeeded,
 )
 from ..errors import error
-from ..models import SIGN_IN_PASSWORD, SpaceNotice
+from ..models import EDIT, SIGN_IN_PASSWORD, Space, SpaceNotice
 from ..models import Account as AccountRow
 from ..security import SESSION_COOKIE, brake, session_account
-from ..services import accounts, kontenpost, logs, totp
+from ..services import accounts, kontenpost, logs, provider_spaces, rights, totp
 from ..services.konten_store import KontenStore
 from ..services.landing import safe_next
 from ..services.oidc_store import SqlStore, offered_address
@@ -121,6 +124,12 @@ class AddressIn(BaseModel):
     public_url: str = Field(max_length=400)
     #: The operator answered the question that came back as 409 ``public_url_change``.
     confirm: bool = False
+
+
+class ProviderSpaceIn(BaseModel):
+    #: None: nobody gets a space by signing in through the provider.
+    space_id: int | None = None
+    role: str = Field(default=EDIT, max_length=16)
 
 
 class OrderIn(BaseModel):
@@ -237,6 +246,37 @@ def remove_provider(provider_id: Annotated[int, Path(ge=1)], operator: OperatorA
             raise _form_error(exc) from exc
     logger.info("OIDC provider %s removed by=%s", provider_id, operator.name)
     return asdict(impact)
+
+
+@router.get("/admin/spaces", summary="The space of every provider, and the spaces to choose from")
+def spaces_of_providers(operator: OperatorAccount, db: DbSession) -> dict[str, Any]:
+    found = []
+    for entry in SqlStore(db).list_providers():
+        space = provider_spaces.chosen(db, entry.id)
+        found.append({"id": entry.id, "label": entry.label, "space_id": space.space_id if space else None,
+                      "role": space.role if space else EDIT})
+    # One another operator chose is named too, so the page shows what is set.
+    taken = {entry["space_id"] for entry in found}
+    spaces = provider_spaces.choices(db, operator)
+    spaces += [space for space in db.scalars(select(Space).where(Space.id.in_(taken))) if space not in spaces]
+    return {"providers": found, "spaces": [{"id": space.id, "name": space.name} for space in spaces]}
+
+
+@router.put("/admin/providers/{provider_id}/space", status_code=204,
+            summary="Choose the space people get by signing in through the provider")
+def choose_space(
+    provider_id: Annotated[int, Path(ge=1)], payload: ProviderSpaceIn, operator: OperatorAccount, db: DbSession
+) -> None:
+    entry = SqlStore(db).get_provider(provider_id)
+    if entry is None:
+        raise error("provider_unknown", "No such provider.", 404, field="id")
+    try:
+        provider_spaces.choose(db, operator, provider_id, payload.space_id, payload.role)
+    except rights.RightsError as exc:
+        raise error(exc.code, exc.text, exc.status) from exc
+    db.commit()
+    logger.info("Space of OIDC provider %s set space_id=%s role=%s by=%s", entry.slug, payload.space_id, payload.role,
+                operator.name)
 
 
 # --- Start and return --------------------------------------------------------------------------------------------
