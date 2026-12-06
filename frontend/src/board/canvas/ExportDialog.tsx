@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { Dialog } from '../../components/Dialog'
 import { Button } from '../../vendor/nexui'
 import { paintPattern, pictureColors } from '../background'
-import { bounds, center, contains, lineGeometry, type Rect } from '../geometry'
+import { bounds, center, contains, intersects, lineGeometry, outer, type Rect } from '../geometry'
 import { pdfOfPictures, type PdfPage } from '../pdf'
 import type { Background, FrameItem, Item, LineItem } from '../types'
+import { drawForPicture } from './pageDrawing'
 
 type Scope = 'board' | 'selection' | 'scenes'
 type Format = 'png' | 'pdf'
@@ -87,6 +88,10 @@ export function ExportDialog({ title, world, items, lines, selection, frames, ba
     const scale = Math.min(2, MAX_SIDE / Math.max(rect.w + pad * 2, rect.h + pad * 2))
     const width = Math.ceil((rect.w + pad * 2) * scale)
     const height = Math.ceil((rect.h + pad * 2) * scale)
+    // Pages of PDFs off the screen have no pixels until the picture asks for them.
+    const shown = { x: rect.x - pad, y: rect.y - pad, w: rect.w + pad * 2, h: rect.h + pad * 2 }
+    const pages = items.filter((i) => i.kind === 'file' && i.ext === 'pdf' && (!ids || ids.has(i.id)) && intersects(outer(i), shown))
+    const letGo = await drawForPicture(new Set(pages.map((i) => i.id)), scale)
     const before = el.style.getPropertyValue('--zoom')
     // Frame names are sized against the zoom on screen; in the picture they keep their size on the board.
     el.style.setProperty('--zoom', '1')
@@ -122,6 +127,7 @@ export function ExportDialog({ title, world, items, lines, selection, frames, ba
       return out
     } finally {
       el.style.setProperty('--zoom', before)
+      letGo()
     }
   }
 

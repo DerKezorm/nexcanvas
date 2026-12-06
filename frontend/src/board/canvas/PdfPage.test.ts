@@ -1,4 +1,4 @@
-import { drawScale, MAX_PIXELS, readOptions, sharpness } from './PdfPage'
+import { drawScale, MAX_PIXELS, pageSharpness, readOptions, sharpness } from './PdfPage'
 
 const a4 = { width: 595, height: 842 }
 
@@ -9,6 +9,14 @@ describe('how sharp a PDF page is drawn', () => {
     expect(sharpness(1.1)).toBeCloseTo(Math.SQRT2)
     expect(sharpness(2)).toBe(2)
     expect(sharpness(3)).toBe(4)
+  })
+
+  it('takes fewer pixels the further out, down to an eighth', () => {
+    expect(pageSharpness(2)).toBe(2)
+    expect(pageSharpness(1)).toBe(1)
+    expect(pageSharpness(0.6)).toBeCloseTo(Math.SQRT1_2)
+    expect(pageSharpness(0.25)).toBe(0.25)
+    expect(pageSharpness(0.01)).toBe(0.125)
   })
 
   it('draws a page wide on the screen as it is shown there, with the screen pixels', () => {
