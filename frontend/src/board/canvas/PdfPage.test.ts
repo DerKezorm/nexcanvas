@@ -1,4 +1,4 @@
-import { drawScale, MAX_PIXELS, readOptions, sharpness } from './PdfPage'
+import { canvasStyle, drawScale, MAX_PIXELS, pageSharpness, readOptions, sharpness } from './PdfPage'
 
 const a4 = { width: 595, height: 842 }
 
@@ -11,6 +11,14 @@ describe('how sharp a PDF page is drawn', () => {
     expect(sharpness(3)).toBe(4)
   })
 
+  it('takes fewer pixels the further out, down to an eighth', () => {
+    expect(pageSharpness(2)).toBe(2)
+    expect(pageSharpness(1)).toBe(1)
+    expect(pageSharpness(0.6)).toBeCloseTo(Math.SQRT1_2)
+    expect(pageSharpness(0.25)).toBe(0.25)
+    expect(pageSharpness(0.01)).toBe(0.125)
+  })
+
   it('draws a page wide on the screen as it is shown there, with the screen pixels', () => {
     expect(drawScale(a4, 595, 1, 1)).toBeCloseTo(1)
     expect(drawScale(a4, 595, 2, 2)).toBeCloseTo(4)
@@ -20,6 +28,17 @@ describe('how sharp a PDF page is drawn', () => {
     const scale = drawScale(a4, 595, 16, 2)
     expect(a4.width * scale * a4.height * scale).toBeLessThanOrEqual(MAX_PIXELS + 1)
     expect(a4.width * scale).toBeGreaterThan(2800)
+  })
+})
+
+describe('the canvas of a page', () => {
+  it('is as large as the zoom it is drawn for, and shrunk back to its place', () => {
+    expect(canvasStyle(4)).toMatchObject({ width: '400%', maxHeight: '400%', transform: 'scale(0.25)', transformOrigin: 'top center' })
+  })
+
+  it('keeps its size where the board is not zoomed in', () => {
+    expect(canvasStyle(1)).toBeUndefined()
+    expect(canvasStyle(0.25)).toBeUndefined()
   })
 })
 
