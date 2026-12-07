@@ -97,6 +97,19 @@ export function useDrawnZoom(steps: (zoom: number) => number = sharpness): numbe
   return drawnFor
 }
 
+/** A hint to draw pages without the graphics card. Safari on the iPad seems to give a canvas drawn with it a layer of its
+ * own, and to stretch the picture of that layer when the board is zoomed: the page gets blurred, and what lies on it. */
+const PLAIN: CanvasRenderingContext2DSettings = { willReadFrequently: true }
+
+/** The size of a page's canvas: as large as the zoom it is drawn for, shrunk back by a transform. A browser that does
+ * make a layer of it makes it that large, and has nothing to stretch. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function canvasStyle(drawnFor: number): React.CSSProperties | undefined {
+  if (!(drawnFor > 1)) return undefined
+  const size = `${drawnFor * 100}%`
+  return { width: size, maxHeight: size, flexShrink: 0, transform: `scale(${1 / drawnFor})`, transformOrigin: 'top center' }
+}
+
 /** The scale pdf.js draws a page with, for its width on the board, the zoom it is drawn for and the screen's pixels. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function drawScale(base: { width: number; height: number }, width: number, zoom: number, pixelRatio: number): number {
@@ -173,7 +186,7 @@ export function PdfPage({ item }: { item: FileItem }) {
       const fresh = document.createElement('canvas')
       fresh.width = Math.round(viewport.width)
       fresh.height = Math.round(viewport.height)
-      const context = fresh.getContext('2d')
+      const context = fresh.getContext('2d', PLAIN)
       if (!context) return
       try {
         const render = proxy.render({ canvas: fresh, canvasContext: context, viewport })
@@ -183,7 +196,7 @@ export function PdfPage({ item }: { item: FileItem }) {
         // Only now the shown page changes, so zooming never shows it blank.
         target.width = fresh.width
         target.height = fresh.height
-        target.getContext('2d')?.drawImage(fresh, 0, 0)
+        target.getContext('2d', PLAIN)?.drawImage(fresh, 0, 0)
       } catch {
         // Cancelled, or a page pdf.js cannot draw: what was shown stays.
       } finally {
@@ -223,7 +236,7 @@ export function PdfPage({ item }: { item: FileItem }) {
             <FileText className="h-10 w-10" />
           </div>
         ) : (
-          <canvas ref={canvas} className="h-auto max-h-full w-full object-contain" />
+          <canvas ref={canvas} className="h-auto max-h-full w-full object-contain" style={canvasStyle(drawnFor)} />
         )}
       </div>
       <div className="flex items-center gap-1 border-t border-ink-700 bg-ink-850 px-2 py-1.5" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
