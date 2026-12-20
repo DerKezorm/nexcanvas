@@ -4,8 +4,8 @@ sqlalchemy==2.1.1
 pydantic==2.13.5
 pydantic-settings==2.15.0
 python-multipart==0.0.32
-pillow==12.3.0
-pillow-heif==1.8.0
+pillow==13.0.0
+pillow-heif==1.8.1
 pypdf==6.19.0
 argon2-cffi==25.1.0
 cryptography==50.0.1
