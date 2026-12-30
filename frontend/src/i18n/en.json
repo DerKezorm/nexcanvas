@@ -998,9 +998,7 @@
     "sessions": {
       "done": "Every other browser is signed out."
     },
-    "linked": "Your account is linked to {{name}}.",
     "setupFirst": "The operator requires a second factor. Set it up here, then you can go on.",
-    "unlinked": "No longer linked to {{name}}.",
     "emailTake": "Take it",
     "emailTaken": "Address taken.",
     "emailDecline": "Don't ask again",

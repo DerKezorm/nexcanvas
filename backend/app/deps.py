@@ -245,7 +245,7 @@ OPERATOR_FRESH_MINUTES = FRESH_SIGN_IN_MINUTES
 def _fresh_from_provider(request: Request, db: Session, row: AccountRow) -> None:
     """An operator without a password here proves it is still them by a sign-in at the provider younger than
     ``OPERATOR_FRESH_MINUTES``: the browser session must be that new. Otherwise the refusal names the operator's
-    providers, and the page sends the browser there with ``fresh=1`` (``prompt=login``, ``max_age=0``) and back.
+    providers, and the page sends the browser there with ``fresh=1`` (``prompt=login``) and back.
     A token (a paired device, an MCP key) is never enough."""
     cookie = request.cookies.get(SESSION_COOKIE)
     session = None

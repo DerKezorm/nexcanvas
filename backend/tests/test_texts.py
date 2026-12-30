@@ -65,7 +65,7 @@ def test_the_scan_finds_the_codes_it_should() -> None:
     codes = server_codes()
     # One of each way in: error(), a typed error, a refusal of the middleware, a sign-in redirect and a code a
     # function hands back for a redirect.
-    assert {"not_found", "invalid_title", "client_required", "oidc_only_account", "token_invalid",
+    assert {"not_found", "invalid_title", "client_required", "fresh_sign_in_required", "token_invalid",
             "use_reset_link"} <= codes
     # A floor: the scan reads the whole server, not one file.
     assert len(codes) > 70

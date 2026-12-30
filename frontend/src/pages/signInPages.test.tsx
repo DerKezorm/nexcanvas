@@ -200,8 +200,8 @@ describe('the account page', () => {
 
   it('has a row per provider with its state; "Link" asks for the password first', async () => {
     await account('/settings/security', [
-      { slug: 'authentik', label: 'authentik', linked: true, managed: 'authentik' },
-      { slug: 'entra', label: 'Microsoft', linked: false, managed: '' },
+      { slug: 'authentik', label: 'authentik', linked: true, managed: 'authentik', only: false, confirm: 'password', confirm_label: '' },
+      { slug: 'entra', label: 'Microsoft', linked: false, managed: '', only: false, confirm: 'password', confirm_label: '' },
     ])
     const rows = [...box.querySelectorAll('[data-testid="my-providers"] li')]
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -222,7 +222,7 @@ describe('the account page', () => {
 
   it('back from linking names the provider by its button, not its short name', async () => {
     await account('/settings/security?linked=entra', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '' }])
-    expect(box.textContent).toContain(i18n.t('me.linked', { name: 'Microsoft' }))
+    expect(box.textContent).toContain(i18n.t('oidc.account.linkedTo', { name: 'Microsoft' }))
   })
 
   it('says that the profile is saved, and that a provider is linked, in one green notice of the shared kit, as nexmail does', async () => {
@@ -232,7 +232,7 @@ describe('the account page', () => {
       expect(line!.className).toContain('var(--nexui-ok)')
       return line!.textContent
     }
-    expect(plain(box.querySelector('[role="status"]'))).toBe(i18n.t('me.linked', { name: 'Microsoft' }))
+    expect(plain(box.querySelector('[role="status"]'))).toBe(i18n.t('oidc.account.linkedTo', { name: 'Microsoft' }))
 
     const shown = handler
     handler = (method, path, body) =>
@@ -247,7 +247,7 @@ describe('the account page', () => {
   })
 
   it('keeps the last link of an account without a password, and says so', async () => {
-    await account('/settings/security', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '' }], { sign_in: 'oidc' })
+    await account('/settings/security', [{ slug: 'entra', label: 'Microsoft', linked: true, managed: '', only: true, confirm: 'provider', confirm_label: 'Microsoft' }], { sign_in: 'oidc' })
     expect(buttons()).not.toContain(i18n.t('oidc.account.unlink'))
     expect(box.textContent).toContain(i18n.t('oidc.account.only', { name: 'Microsoft' }))
   })

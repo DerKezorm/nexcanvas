@@ -998,9 +998,7 @@
     "sessions": {
       "done": "Alle anderen Browser sind abgemeldet."
     },
-    "linked": "Dein Konto ist mit {{name}} verknüpft.",
     "setupFirst": "Der Betreiber verlangt einen zweiten Faktor. Richte ihn hier ein, dann geht es weiter.",
-    "unlinked": "Nicht mehr mit {{name}} verknüpft.",
     "emailTake": "Übernehmen",
     "emailTaken": "Adresse übernommen.",
     "emailDecline": "Nicht mehr fragen",

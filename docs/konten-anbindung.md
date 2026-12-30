@@ -6,6 +6,15 @@ Entscheidungen stehen in `nexcanvas-umbau/FRAGEN.md`, Abschnitt „Phase A (Kont
 
 ## 0. Was gebaut ist / was fehlt
 
+### Zweiter Anbieter ohne Passwort (0.16.3)
+
+Module oidc 1.4.0, konten 1.5.0, ui 1.8.1. `routers/oidc.py` nimmt `linking.start`, `linking.finish` und
+`linking.overview`: Ob ein Passwort nötig ist, entscheidet das Konto (`_has_password`), nie die Anfrage; beide Schritte der
+Rückkehr verlangen eine volle Sitzung (`_full_session`). Der Kasten unter „Sicherheit“ ist `MyProviders` des Moduls; die
+Rückkehr landet auf `/settings?linked=` oder `?error=` und geht von dort nach „Sicherheit“ (`areas.ts`). Der Knopf zur
+frischen Anmeldung (`lib/providers.ts` `signInAgain`) steht im Profil, in den Fenstern unter „Sicherheit“ und unter
+Betreiber-Handlungen (`Outcome.tsx`); `start?fresh=1` bittet den Anbieter mit `prompt=login`, ohne `max_age=0`.
+
 ### Durchgang „Module“, Phase A (29./30.11.2026)
 
 Aus `bauplaene` `8f51e0e`, je `tools/sync.py copy`, `check` grün (konten und post melden „module is at 1.2.0“: `bauplaene`

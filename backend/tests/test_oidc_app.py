@@ -1,18 +1,19 @@
 """nexcanvas' own side of sign-in through providers, around the shared contract tests (``tests/nexoidc``): the
 migration from the single provider of 0.3 (on its own and while coupled to the directory service), the address a provider gives,
-the operator's account list and unlinking, the password switch, the attempt cookie of two instances on one host, and
-the log.
+the operator's account list and unlinking, the password switch, the attempt cookie of two instances on one host, the
+log, how an account proves itself before it links another provider, and the way to a fresh sign-in.
 """
 
 from __future__ import annotations
 
 import logging
 import secrets
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 
 from app.config import get_settings
 from app.db import SessionLocal
@@ -23,12 +24,14 @@ from app.models import (
     SIGN_IN_OIDC,
     WRITE,
     Account,
+    AuthSession,
     Invite,
     Membership,
     OidcLink,
     OidcProvider,
     Space,
     SpaceNotice,
+    utcnow,
 )
 from app.routers.auth import PENDING_COOKIE
 from app.security import SESSION_COOKIE, decrypt_secret, encrypt_secret, hash_password, start_session
@@ -821,3 +824,128 @@ def test_an_account_through_trusted_providers_only_keeps_its_keys(
     assert _keys_wait(both) is True
     me = _session_of(both).get("/api/auth/me").json()
     assert me["factor_state"] == "required" and me["second_factor_setup_required"] is True
+
+
+# --- Another provider for the own account (oidc 1.4.0) ----------------------------------------------------------------
+
+
+def _lea_and_another_provider(client: TestClient, provider: FakeProvider, browser: TestClient) -> FakeProvider:
+    """``lea`` came through ``sso`` and has no password; ``new`` is a second active provider."""
+    add_provider(client, provider, label="Test SSO", auto_create=True)
+    other = provider.network.add(FakeProvider("https://new.example.com"))  # type: ignore[attr-defined]
+    other.person = {"sub": "lea-new", "preferred_username": "lea"}
+    add_provider(client, other, slug="new", label="New")
+    assert location(sign_in_via_oidc(browser, provider, sub="lea-old", preferred_username="lea")) == "/"
+    assert browser.get("/api/auth/me").json()["name"] == "lea"
+    return other
+
+
+def _subjects(name: str) -> set[str]:
+    with SessionLocal() as db:
+        return set(db.scalars(select(OidcLink.subject).join(Account, Account.id == OidcLink.account_id)
+                              .where(Account.name == name)))
+
+
+def _proofs(browser: TestClient) -> list[tuple[str, str, bool]]:
+    return [(row["confirm"], row["confirm_label"], row["only"]) for row in browser.get("/api/oidc/me").json()]
+
+
+def test_the_account_says_how_it_confirms_a_linking_never_the_request(
+    client: TestClient, operator: Account, provider: FakeProvider
+) -> None:
+    lea = fresh_browser()
+    other = _lea_and_another_provider(client, provider, lea)
+    make_account("tom")
+    tom = fresh_browser()
+    sign_in(tom, _row("tom"))
+    assert location(link(tom, provider, PASSWORD, sub="tom-old")) == "/settings?linked=sso"
+    assert _proofs(tom) == [("password", "", False), ("password", "", False)]
+    # tom has a password: none sent is a wrong one, although his provider could confirm him.
+    refused = tom.post("/api/oidc/new/link", json={"password": ""})
+    assert refused.status_code == 401 and refused.json()["detail"]["code"] == "wrong_password", refused.text
+    assert "set-cookie" not in refused.headers
+    straight = tom.post("/api/oidc/new/link", json={"password": PASSWORD}).json()["url"]
+    assert straight.startswith(f"{other.base}/authorize?")
+    assert _proofs(lea) == [("provider", "Test SSO", True), ("provider", "Test SSO", False)]
+    # lea has none: one sent along changes nothing, her provider confirms her.
+    for sent in ("", PASSWORD):
+        url = lea.post("/api/oidc/new/link", json={"password": sent}).json()["url"]
+        assert url.startswith(f"{provider.base}/authorize?") and "max_age=300" in url
+
+
+def test_an_account_without_a_password_moves_to_another_provider_and_keeps_its_last_way_in(
+    client: TestClient, operator: Account, provider: FakeProvider
+) -> None:
+    lea = fresh_browser()
+    other = _lea_and_another_provider(client, provider, lea)
+    started = lea.post("/api/oidc/new/link", json={"password": ""}).json()["url"]
+    onward = location(come_back(lea, provider, started))
+    assert _subjects("lea") == {"lea-old"}, "confirmed, not linked yet"
+    assert location(come_back(lea, other, onward)) == "/settings?linked=new"
+    assert _subjects("lea") == {"lea-old", "lea-new"}
+    assert lea.delete("/api/oidc/sso/link").status_code in (200, 204)
+    last = lea.delete("/api/oidc/new/link")
+    assert last.status_code == 409 and last.json()["detail"]["code"] == "oidc_only_account"
+    assert _subjects("lea") == {"lea-new"}
+    again = fresh_browser()
+    assert location(sign_in_via_oidc(again, other, slug="new", sub="lea-new")) == "/"
+    assert again.get("/api/auth/me").json()["name"] == "lea"
+
+
+@pytest.mark.parametrize(("step", "owes"), [("confirm", False), ("confirm", True), ("link", False), ("link", True)])
+def test_a_session_that_still_owes_its_second_factor_finishes_neither_step_of_a_linking(
+    client: TestClient, operator: Account, provider: FakeProvider, step: str, owes: bool
+) -> None:
+    _server(public_url=PUBLIC_HTTPS, two_factor_required=False)
+    lea = _https()
+    other = _lea_and_another_provider(client, provider, lea)
+    # The sign-in that counts here is one at a provider nexcanvas does not trust with the second factor.
+    with SessionLocal() as db:
+        db.execute(update(OidcProvider).values(trusts_second_factor=False))
+        db.commit()
+    assert location(sign_in_via_oidc(lea, provider, sub="lea-old", preferred_username="lea")) == "/"
+    url, fake = lea.post("/api/oidc/new/link", json={"password": ""}).json()["url"], provider
+    if step == "link":
+        url, fake = location(come_back(lea, provider, url)), other
+        assert url.startswith(f"{other.base}/authorize?")
+    # The operator asks a second factor of everybody while the browser is away at the provider.
+    _server(public_url=PUBLIC_HTTPS, two_factor_required=owes)
+    assert lea.get("/api/auth/me").json()["second_factor_setup_required"] is owes
+    onward = location(come_back(lea, fake, url))
+    if owes:
+        assert onward == "/settings?error=oidc_link_mismatch"
+    elif step == "confirm":
+        assert onward.startswith(f"{other.base}/authorize?")
+    else:
+        assert onward == "/settings?linked=new"
+    assert _subjects("lea") == ({"lea-old", "lea-new"} if step == "link" and not owes else {"lea-old"})
+
+
+# --- The way to a fresh sign-in ----------------------------------------------------------------------------------------
+
+
+def test_a_refused_change_without_a_password_names_the_provider_and_a_fresh_sign_in_there_opens_it(
+    client: TestClient, operator: Account, provider: FakeProvider
+) -> None:
+    lea = fresh_browser()
+    _lea_and_another_provider(client, provider, lea)
+    with SessionLocal() as db:
+        db.execute(update(AuthSession).where(AuthSession.account_id == _row("lea").id)
+                   .values(created_at=utcnow() - timedelta(minutes=6)))
+        db.commit()
+    changes = ({"name": "lea.new"}, {"email": "lea@example.com"})
+    for change in changes:
+        refused = lea.put("/api/me/profile", json=change)
+        assert refused.status_code == 403, refused.text
+        detail = refused.json()["detail"]
+        assert detail["code"] == "fresh_sign_in_required"
+        assert detail["providers"] == [{"slug": "sso", "label": "Test SSO"}]
+    plain = location(lea.get("/api/oidc/sso/start"))
+    assert "prompt=" not in plain, "an ordinary sign-in lets the provider's session through"
+    started = location(lea.get("/api/oidc/sso/start", params={"fresh": "1", "next": "/settings/profile"}))
+    assert oidc_helpers.fakes.query_of(started)["prompt"] == "login"
+    assert started.startswith(plain.split("?")[0]) and "max_age" not in started
+    assert location(come_back(lea, provider, started)) == "/settings/profile"
+    for change in changes:
+        saved = lea.put("/api/me/profile", json=change)
+        assert saved.status_code == 200, saved.text

@@ -6,7 +6,7 @@
 
 import type { Readiness } from '../vendor/nexkonten/konten'
 import type { Enrolment, SecurityCalls } from '../vendor/nexkonten/SecurityBoxes'
-import type { AuthentikAddress } from '../vendor/nexoidc/oidc'
+import type { AuthentikAddress, MyOidcProvider } from '../vendor/nexoidc/oidc'
 
 export class ApiError extends Error {
   constructor(
@@ -332,8 +332,9 @@ export type InviteOffer = {
   /** Whether a password may be chosen at all (the operator's switch). */
   password?: boolean
 }
-/** An active provider and whether the own account is linked to it. */
-export type MyProvider = ProviderButton & { linked: boolean; managed: string }
+/** An active provider for the box "Sign-in providers": whether the own account is linked to it, and how the account
+ * proves itself before it links it (the shared sign-in module, `linking.overview`). */
+export type MyProvider = MyOidcProvider
 /** A provider an account is linked to, as a mark in the operator's account list. */
 export type LinkedProvider = { id: number; slug: string; label: string; managed: string }
 /** An entry of the provider list as the operator sees it: never the secret, only whether one is stored. */
