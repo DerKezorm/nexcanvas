@@ -1,3 +1,3 @@
 """nexcanvas: a whiteboard in the browser, like Apple Freeform, for several people at once."""
 
-__version__ = "0.16.3"
+__version__ = "0.16.4"
